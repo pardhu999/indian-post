@@ -3,7 +3,6 @@
  * Centralized error handling and formatting
  */
 
-import { AxiosError } from 'axios';
 import { toast } from 'sonner';
 
 /**
@@ -40,34 +39,44 @@ export class ApiError extends Error {
  * Handle API errors and return formatted error
  */
 export function handleApiError(error: unknown): ApiError {
-  if (error instanceof AxiosError) {
-    const response = error.response;
-    
-    if (response) {
-      // Server responded with error
-      const errorData = response.data as ApiErrorResponse;
-      
-      return new ApiError(
-        errorData.message || error.message || 'An error occurred',
-        response.status,
-        errorData.code,
-        errorData.errors
-      );
-    } else if (error.request) {
-      // Request made but no response received
-      return new ApiError(
-        'Network error. Please check your connection.',
-        0,
-        'NETWORK_ERROR'
-      );
-    }
+  // If it's already an ApiError, return it
+  if (error instanceof ApiError) {
+    return error;
   }
   
-  // Unknown error
+  // Handle fetch Response errors
+  if (error instanceof Response) {
+    return new ApiError(
+      `HTTP ${error.status}: ${error.statusText}`,
+      error.status,
+      'HTTP_ERROR'
+    );
+  }
+  
+  // Handle network errors
+  if (error instanceof TypeError && error.message === 'Failed to fetch') {
+    return new ApiError(
+      'Network error. Please check your connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+  
+  // Handle timeout errors
+  if (error instanceof Error && error.name === 'AbortError') {
+    return new ApiError(
+      'Request timeout. Please try again.',
+      408,
+      'TIMEOUT'
+    );
+  }
+  
+  // Handle generic errors
   if (error instanceof Error) {
     return new ApiError(error.message, 500, 'UNKNOWN_ERROR');
   }
   
+  // Handle unknown errors
   return new ApiError('An unexpected error occurred', 500, 'UNKNOWN_ERROR');
 }
 
@@ -91,4 +100,3 @@ export function handleErrorWithToast(error: unknown, customMessage?: string) {
   showErrorToast(apiError, customMessage);
   return apiError;
 }
-
