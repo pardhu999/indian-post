@@ -28,11 +28,23 @@ export interface ClientResponse<T = any> {
 
 /**
  * Create full URL with query parameters
+ *
+ * IMPORTANT:
+ * - We build URLs manually instead of relying on the URL constructor with a
+ *   leading slash, because `new URL('/path', base)` will DROP any path segments
+ *   after the host (e.g. `/api/v1`) from the base URL.
+ * - Endpoints in `API_ENDPOINTS` are defined as absolute paths like `/databases`,
+ *   so we concatenate them onto `<BASE_URL>/<VERSION>` safely.
  */
 function buildUrl(endpoint: string, params?: Record<string, any>): string {
-  const baseURL = `${API_CONFIG.BASE_URL}/${API_CONFIG.VERSION}`;
-  const url = new URL(endpoint, baseURL);
-  
+  const base = API_CONFIG.VERSION
+    ? `${API_CONFIG.BASE_URL.replace(/\/$/, '')}/${API_CONFIG.VERSION.replace(/^\/|\/$/g, '')}`
+    : API_CONFIG.BASE_URL.replace(/\/$/, '');
+
+  // Ensure exactly one slash between base and endpoint
+  const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const url = new URL(base + path);
+
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
       if (value !== undefined && value !== null) {
@@ -44,7 +56,7 @@ function buildUrl(endpoint: string, params?: Record<string, any>): string {
       }
     });
   }
-  
+
   return url.toString();
 }
 

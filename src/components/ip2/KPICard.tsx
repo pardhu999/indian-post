@@ -82,7 +82,7 @@ export function KPICard({
       <Card 
         className={`
           group relative p-6 rounded-xl shadow-sm border transition-all duration-300 overflow-hidden
-          bg-gradient-to-br ${getBackgroundGradient(iconColor)}
+          bg-linear-to-br ${getBackgroundGradient(iconColor)}
           hover:shadow-lg hover:-translate-y-0.5
           ${loading ? 'animate-pulse' : ''}
         `}
@@ -95,7 +95,7 @@ export function KPICard({
       >
         {/* Shine Effect on Hover */}
         <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500">
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000" />
+          <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000" />
         </div>
         
         {/* Animated Background Pattern */}

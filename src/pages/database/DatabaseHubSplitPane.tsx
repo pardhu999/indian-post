@@ -66,15 +66,21 @@ import {
   FileJson,
   GitBranch,
 } from 'lucide-react';
-import { useState } from 'react';
-import { toast } from 'sonner@2.0.3';
-import { useLocalStorage } from '../../utils/performance';
+import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import { Progress } from '../../components/ui/progress';
 import { Switch } from '../../components/ui/switch';
 import { ScrollArea } from '../../components/ui/scroll-area';
 import { TreeView } from '../../components/ip2/TreeView';
 import { generateDatabaseHierarchy, HierarchyNode } from '../../utils/databaseHierarchy';
 import { Textarea } from '../../components/ui/textarea';
+import {
+  connectionsService,
+  DatabaseConnection as ApiConnection,
+  DatabaseObjectsResponse,
+  TableDetailsResponse,
+  CreateConnectionRequest,
+} from '../../api/services/database/connections.service';
 
 // Database definitions - Complete catalog of 20+ databases
 const databases = [
@@ -398,20 +404,80 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
     username: '',
     password: '',
     useSSL: false,
+    credentialsJson: '',
+    projectId: '',
   });
 
-  const [activeConnections, setActiveConnections] = useLocalStorage<Connection[]>(
-    'database_connections',
-    []
-  );
+  const [activeConnections, setActiveConnections] = useState<Connection[]>([]);
+
+  const isSQLite = selectedDatabase?.id === 'sqlite';
+  const isOracle = selectedDatabase?.id === 'oracle';
+  const isDynamoDB = selectedDatabase?.id === 'dynamodb';
+  const isCassandra = selectedDatabase?.id === 'cassandra';
+  const isRedis = selectedDatabase?.id === 'redis';
+  const isBigQuery = selectedDatabase?.id === 'bigquery';
+  const isFirestore = selectedDatabase?.id === 'firebase';
+  const isInflux = selectedDatabase?.id === 'influxdb';
+  const isNeo4j = selectedDatabase?.id === 'neo4j';
+
+  // Load existing connections from backend on mount
+  useEffect(() => {
+    const loadConnections = async () => {
+      try {
+        const apiConnections = await connectionsService.getAll();
+
+        const mapped: Connection[] = apiConnections.map((conn: ApiConnection) => {
+          const dbDef = databases.find(d => d.id === conn.db_type);
+          return {
+            id: conn.id,
+            dbType: dbDef?.name || conn.db_type,
+            dbTypeId: conn.db_type,
+            dbName: conn.database || conn.name,
+            host: conn.host || 'N/A',
+            port: dbDef?.defaultPort || '0',
+            username: '',
+            connectionString: '',
+            status: conn.status === 'active' ? 'connected' : 'disconnected',
+            lastSync: 'Just now',
+            health: 100,
+          };
+        });
+
+        setActiveConnections(mapped);
+      } catch (error) {
+        console.error('Failed to load database connections', error);
+        toast.error('Failed to load database connections');
+      }
+    };
+
+    loadConnections();
+  }, []);
 
   // Form validation
   const validateForm = (): boolean => {
     if (!selectedDatabase) return false;
-    if (!connectionForm.host) return false;
-    if (!connectionForm.port) return false;
-    if (selectedDatabase.requiresDatabase && !connectionForm.database) return false;
-    if (selectedDatabase.requiresAuth && !connectionForm.username) return false;
+
+    if (isBigQuery || isFirestore) {
+      if (!connectionForm.credentialsJson) return false;
+      if (!connectionForm.projectId) return false;
+      return true;
+    }
+
+    if (isDynamoDB) {
+      if (!connectionForm.host) return false; // region
+      if (!connectionForm.username) return false; // access key id
+      if (!connectionForm.password) return false; // secret access key
+      return true;
+    }
+
+    if (!isSQLite && !isDynamoDB && !isBigQuery && !isFirestore && !isInflux && !connectionForm.host) return false;
+    if (!isSQLite && !isDynamoDB && !isBigQuery && !isFirestore && !isInflux && !connectionForm.port) return false;
+    if (selectedDatabase.requiresDatabase && !isNeo4j && !isBigQuery && !isFirestore && !isInflux && !connectionForm.database) return false;
+    if (isCassandra && !connectionForm.database) return false;
+    if (isRedis && !connectionForm.database) return false; // Redis DB
+    if (!isSQLite && !isDynamoDB && !isRedis && !isBigQuery && !isFirestore && !isInflux && selectedDatabase.requiresAuth && !connectionForm.username) {
+      return false;
+    }
     return true;
   };
 
@@ -473,10 +539,15 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
     }
   };
 
-  // Connect database
+  // Connect database via backend
   const handleConnect = async () => {
     if (!validateForm()) {
       toast.error('Please fix the form errors before connecting');
+      return;
+    }
+
+    if (!selectedDatabase) {
+      toast.error('Please select a database type');
       return;
     }
 
@@ -484,24 +555,93 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
     const toastId = toast.loading('Establishing connection...');
 
     try {
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      const isSQLiteDb = selectedDatabase.id === 'sqlite';
 
-      const newConnection: Connection = {
-        id: Date.now().toString(),
-        dbType: selectedDatabase?.name || '',
-        dbTypeId: selectedDatabase?.id || '',
-        dbName: connectionForm.database || 'default',
-        host: connectionForm.host,
-        port: connectionForm.port,
-        username: connectionForm.username,
-        connectionString: `${selectedDatabase?.id}://${connectionForm.host}:${connectionForm.port}`,
-        status: 'connected',
-        lastSync: 'Just now',
-        health: 100,
+      let connectionPayload: CreateConnectionRequest['connection'];
+
+      if (isSQLiteDb) {
+        connectionPayload = {
+          file_path: connectionForm.database,
+          ssl: connectionForm.useSSL,
+        };
+      } else if (selectedDatabase.id === 'dynamodb') {
+        // DynamoDB uses region and AWS credentials
+        connectionPayload = {
+          region: connectionForm.host,
+          access_key: connectionForm.username,
+          secret_key: connectionForm.password,
+          ssl: connectionForm.useSSL,
+        };
+      } else if (selectedDatabase.id === 'cassandra') {
+        // For Cassandra, treat keyspace (stored in database field) as database for backend
+        connectionPayload = {
+          host: connectionForm.host,
+          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
+          database: connectionForm.database,
+          username: connectionForm.username,
+          password: connectionForm.password,
+          ssl: connectionForm.useSSL,
+        };
+      } else if (selectedDatabase.id === 'oracle') {
+        // For Oracle, send service_name instead of database
+        connectionPayload = {
+          host: connectionForm.host,
+          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
+          service_name: connectionForm.database,
+          username: connectionForm.username,
+          password: connectionForm.password,
+          ssl: connectionForm.useSSL,
+        };
+      } else if (selectedDatabase.id === 'bigquery' || selectedDatabase.id === 'firebase') {
+        // BigQuery and Firestore use credentials JSON and project ID
+        connectionPayload = {
+          credentials_json: connectionForm.credentialsJson,
+          project_id: connectionForm.projectId,
+          ssl: connectionForm.useSSL,
+        };
+      } else if (selectedDatabase.id === 'influxdb') {
+        // InfluxDB uses URL, Org, and Token
+        connectionPayload = {
+          host: connectionForm.host,
+          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
+          org: connectionForm.database,
+          token: connectionForm.username,
+          ssl: connectionForm.useSSL,
+        };
+      } else {
+        connectionPayload = {
+          host: connectionForm.host,
+          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
+          database: connectionForm.database,
+          username: connectionForm.username,
+          password: connectionForm.password,
+          ssl: connectionForm.useSSL,
+        };
+      }
+
+      const payload: CreateConnectionRequest = {
+        db_type: selectedDatabase.id as ApiConnection['db_type'],
+        connection: connectionPayload,
       };
 
-      setActiveConnections([...activeConnections, newConnection]);
-      
+      const created = await connectionsService.create(payload);
+
+      const newConnection: Connection = {
+        id: created.id,
+        dbType: selectedDatabase.name,
+        dbTypeId: selectedDatabase.id,
+        dbName: connectionForm.database || created.name,
+        host: connectionForm.host,
+        port: connectionForm.port || selectedDatabase.defaultPort || '0',
+        username: connectionForm.username,
+        connectionString: `${selectedDatabase.id}://${connectionForm.host}:${connectionForm.port || selectedDatabase.defaultPort}`,
+        status: created.status === 'connected' ? 'connected' : 'disconnected',
+        lastSync: 'Just now',
+        health: created.status === 'connected' ? 100 : 0,
+      };
+
+      setActiveConnections(prev => [...prev, newConnection]);
+
       toast.success('Connected successfully!', {
         description: `${newConnection.dbName} is now active`,
         id: toastId,
@@ -515,16 +655,19 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
         username: '',
         password: '',
         useSSL: false,
+        credentialsJson: '',
+        projectId: '',
       });
       setTestResult(null);
     } catch (error) {
+      console.error('Failed to connect', error);
       toast.error('Failed to connect', { id: toastId });
     } finally {
       setIsConnecting(false);
     }
   };
 
-  // Handle exploring database (opens split pane)
+  // Handle exploring database (opens split pane, loads live schema where possible)
   const handleExploreDatabase = async (connection: Connection) => {
     setCurrentConnection(connection);
     setShowHierarchy(true);
@@ -534,9 +677,34 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
     const toastId = toast.loading('Loading database schema...');
 
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      const hierarchy = generateDatabaseHierarchy(connection.dbTypeId, connection.dbName);
+      let hierarchy: HierarchyNode | null = null;
+
+      try {
+        // Try to load real objects from backend first
+        const objects: DatabaseObjectsResponse = await connectionsService.getObjects(connection.id);
+
+        hierarchy = {
+          id: `db-${connection.id}`,
+          name: objects.database_info.name,
+          type: 'database',
+          children: Object.entries(objects.schemas).map(([schemaName, details]) => ({
+            id: `schema-${schemaName}`,
+            name: schemaName,
+            type: 'schema',
+            children: [
+              ...details.tables.map((tableName) => ({
+                id: `table-${schemaName}-${tableName}`,
+                name: tableName,
+                type: 'table' as const,
+              })),
+            ],
+          })),
+        };
+      } catch {
+        // Fallback to simulated hierarchy if backend objects are not available
+        hierarchy = generateDatabaseHierarchy(connection.dbTypeId, connection.dbName);
+      }
+
       setHierarchyData(hierarchy);
 
       const countTables = (node: HierarchyNode): number => {
@@ -550,9 +718,10 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
         return count;
       };
 
-      const tableCount = countTables(hierarchy);
+      const tableCount = hierarchy ? countTables(hierarchy) : 0;
       toast.success(`Loaded database hierarchy (${tableCount} objects)`, { id: toastId });
     } catch (error) {
+      console.error('Failed to load database schema', error);
       toast.error('Failed to load database schema', { id: toastId });
     } finally {
       setIsLoadingHierarchy(false);
@@ -569,35 +738,33 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
     setSearchQuery('');
 
     try {
-      await new Promise(resolve => setTimeout(resolve, 800));
-      
-      // Generate mock table data
-      const mockColumns = [
-        { name: 'id', type: 'INTEGER', nullable: false, primaryKey: true },
-        { name: 'name', type: 'VARCHAR(255)', nullable: false },
-        { name: 'email', type: 'VARCHAR(255)', nullable: false },
-        { name: 'department', type: 'VARCHAR(100)', nullable: true },
-        { name: 'created_at', type: 'TIMESTAMP', nullable: false },
-        { name: 'is_active', type: 'BOOLEAN', nullable: false },
-      ];
+      if (!currentConnection) {
+        throw new Error('No active connection');
+      }
 
-      const mockData = Array.from({ length: 50 }, (_, i) => ({
-        id: i + 1,
-        name: `Employee ${i + 1}`,
-        email: `emp${i + 1}@indiapost.gov.in`,
-        department: ['HR', 'IT', 'Finance', 'Operations'][Math.floor(Math.random() * 4)],
-        created_at: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        is_active: Math.random() > 0.3,
+      // Fetch live table schema; backend currently does not provide row data
+      const details: TableDetailsResponse = await connectionsService.getTableDetails(
+        currentConnection.id,
+        tableName
+      );
+
+      const columns = details.columns.map((col) => ({
+        name: col.name,
+        type: col.data_type,
+        nullable: col.nullable,
+        primaryKey: col.constraints?.includes('PRIMARY KEY') ?? false,
       }));
 
-      setTableColumns(mockColumns);
-      setTableData(mockData);
+      setTableColumns(columns);
+      // No mock/sample rows – wait for real backend support
+      setTableData([]);
       setTableMetadata({
-        rowCount: 15847,
-        size: '2.4 MB',
-        lastUpdated: '2 hours ago',
+        rowCount: 0,
+        size: '-',
+        lastUpdated: '-',
       });
     } catch (error) {
+      console.error('Failed to load table data', error);
       toast.error('Failed to load table data');
     } finally {
       setIsLoadingTableData(false);
@@ -651,25 +818,9 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
     }
 
     setIsExecutingQuery(true);
-    const toastId = toast.loading('Executing query...');
-
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      const success = Math.random() > 0.2;
-      
-      if (success) {
-        toast.success('Query executed successfully', {
-          description: `${Math.floor(Math.random() * 100)} rows affected`,
-          id: toastId,
-        });
-      } else {
-        toast.error('Query execution failed', {
-          description: 'Syntax error near line 1',
-          id: toastId,
-        });
-      }
-    } catch (error) {
-      toast.error('Failed to execute query', { id: toastId });
+      // Backend query execution endpoint not wired yet for this view
+      toast.info('Query execution is not yet connected to the backend API');
     } finally {
       setIsExecutingQuery(false);
     }
@@ -1242,37 +1393,77 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
           </DialogHeader>
 
           <div className="space-y-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
+            {/* Host / Region / URL */}
+            {!isDynamoDB && !isBigQuery && !isFirestore && (
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="host">{isInflux ? 'URL *' : 'Host'}</Label>
+                  <Input
+                    id="host"
+                    value={connectionForm.host}
+                    onChange={(e) => setConnectionForm({ ...connectionForm, host: e.target.value })}
+                    placeholder={isInflux ? 'http://localhost:8086' : 'localhost'}
+                    className="border-[#E0E3E6]"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="port">Port</Label>
+                  <Input
+                    id="port"
+                    value={connectionForm.port}
+                    onChange={(e) => setConnectionForm({ ...connectionForm, port: e.target.value })}
+                    placeholder={selectedDatabase?.defaultPort}
+                    className="border-[#E0E3E6]"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* DynamoDB Region */}
+            {isDynamoDB && (
               <div>
-                <Label htmlFor="host">Host</Label>
+                <Label htmlFor="region">Region *</Label>
                 <Input
-                  id="host"
+                  id="region"
                   value={connectionForm.host}
                   onChange={(e) => setConnectionForm({ ...connectionForm, host: e.target.value })}
-                  placeholder="localhost"
+                  placeholder="ap-south-1"
                   className="border-[#E0E3E6]"
                 />
               </div>
-              <div>
-                <Label htmlFor="port">Port</Label>
-                <Input
-                  id="port"
-                  value={connectionForm.port}
-                  onChange={(e) => setConnectionForm({ ...connectionForm, port: e.target.value })}
-                  placeholder={selectedDatabase?.defaultPort}
-                  className="border-[#E0E3E6]"
-                />
-              </div>
-            </div>
+            )}
 
-            {selectedDatabase?.requiresDatabase && (
+            {/* Database / Service Name / Keyspace / Org */}
+            {selectedDatabase?.requiresDatabase && !isDynamoDB && !isBigQuery && !isFirestore && (
               <div>
-                <Label htmlFor="database">Database Name</Label>
+                <Label htmlFor="database">
+                  {isSQLite
+                    ? 'Database File Path *'
+                    : isOracle
+                      ? 'Service Name *'
+                      : isCassandra
+                        ? 'Keyspace *'
+                        : isNeo4j
+                          ? 'Database Name'
+                          : isInflux
+                            ? 'Org *'
+                            : 'Database Name *'}
+                </Label>
                 <Input
                   id="database"
                   value={connectionForm.database}
                   onChange={(e) => setConnectionForm({ ...connectionForm, database: e.target.value })}
-                  placeholder="my_database"
+                  placeholder={
+                    isSQLite
+                      ? 'path/to/database.sqlite'
+                      : isOracle
+                        ? 'your_service_name'
+                        : isCassandra
+                          ? 'your_keyspace'
+                          : isInflux
+                            ? 'your_org'
+                            : 'my_database'
+                  }
                   className="border-[#E0E3E6]"
                 />
               </div>
@@ -1280,27 +1471,76 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
 
             {selectedDatabase?.requiresAuth && (
               <>
-                <div>
-                  <Label htmlFor="username">Username</Label>
-                  <Input
-                    id="username"
-                    value={connectionForm.username}
-                    onChange={(e) => setConnectionForm({ ...connectionForm, username: e.target.value })}
-                    placeholder="admin"
-                    className="border-[#E0E3E6]"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="password">Password</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    value={connectionForm.password}
-                    onChange={(e) => setConnectionForm({ ...connectionForm, password: e.target.value })}
-                    placeholder="••••••••"
-                    className="border-[#E0E3E6]"
-                  />
-                </div>
+                {!isRedis && !isBigQuery && !isFirestore && (
+                  <div>
+                    <Label htmlFor="username">
+                      {isDynamoDB ? 'Access Key ID *' : isInflux ? 'Token *' : 'Username'}
+                    </Label>
+                    <Input
+                      id="username"
+                      value={connectionForm.username}
+                      onChange={(e) => setConnectionForm({ ...connectionForm, username: e.target.value })}
+                      placeholder={isDynamoDB ? 'AKIA...' : isInflux ? 'influx_token' : 'admin'}
+                      className="border-[#E0E3E6]"
+                    />
+                  </div>
+                )}
+
+                {isRedis && (
+                  <div>
+                    <Label htmlFor="redis-db">
+                      DB (varchar) *
+                    </Label>
+                    <Input
+                      id="redis-db"
+                      value={connectionForm.database}
+                      onChange={(e) => setConnectionForm({ ...connectionForm, database: e.target.value })}
+                      placeholder="0"
+                      className="border-[#E0E3E6]"
+                    />
+                  </div>
+                )}
+                {!isBigQuery && !isFirestore && !isInflux && (
+                  <div>
+                    <Label htmlFor="password">
+                      {isDynamoDB ? 'Secret Access Key *' : 'Password'}
+                    </Label>
+                    <Input
+                      id="password"
+                      type="password"
+                      value={connectionForm.password}
+                      onChange={(e) => setConnectionForm({ ...connectionForm, password: e.target.value })}
+                      placeholder="••••••••"
+                      className="border-[#E0E3E6]"
+                    />
+                  </div>
+                )}
+
+                {/* BigQuery / Firestore credentials & project ID */}
+                {(isBigQuery || isFirestore) && (
+                  <>
+                    <div>
+                      <Label htmlFor="bq-credentials">Credential *</Label>
+                      <Input
+                        id="bq-credentials"
+                        value={connectionForm.credentialsJson}
+                        onChange={(e) => setConnectionForm({ ...connectionForm, credentialsJson: e.target.value })}
+                        placeholder="./service_account.json"
+                        className="border-[#E0E3E6]"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="bq-project">Project ID *</Label>
+                      <Input
+                        id="bq-project"
+                        value={connectionForm.projectId}
+                        onChange={(e) => setConnectionForm({ ...connectionForm, projectId: e.target.value })}
+                        placeholder="my-bigquery-project"
+                        className="border-[#E0E3E6]"
+                      />
+                    </div>
+                  </>
+                )}
               </>
             )}
 

@@ -4,11 +4,13 @@
  */
 
 export const API_CONFIG = {
-  // Base API URL - Update this with your actual API endpoint
-  BASE_URL: 'http://localhost:3001/api',
+  // Base API URL - Updated to point to the FastAPI backend
+  // Backend base: http://192.168.100.136:8000/api/v1
+  // We keep versioning separate so the client can build URLs consistently.
+  BASE_URL: 'http://192.168.100.136:8000',
   
-  // API Version
-  VERSION: 'v1',
+  // API Version (path segment after BASE_URL)
+  VERSION: 'api/v1',
   
   // Request timeout in milliseconds
   TIMEOUT: 30000,
@@ -92,16 +94,19 @@ export const API_ENDPOINTS = {
   
   // Database endpoints
   DATABASE: {
-    CONNECTIONS: '/database/connections',
-    CREATE_CONNECTION: '/database/connections',
-    GET_CONNECTION: (id: string) => `/database/connections/${id}`,
-    UPDATE_CONNECTION: (id: string) => `/database/connections/${id}`,
-    DELETE_CONNECTION: (id: string) => `/database/connections/${id}`,
-    TEST_CONNECTION: (id: string) => `/database/connections/${id}/test`,
-    HIERARCHY: (id: string) => `/database/connections/${id}/hierarchy`,
-    QUERY: (id: string) => `/database/connections/${id}/query`,
-    TABLES: (id: string) => `/database/connections/${id}/tables`,
-    TABLE_DATA: (id: string, table: string) => `/database/connections/${id}/tables/${table}`,
+    // List all database connections
+    CONNECTIONS: '/databases',
+    // Create/connect a new database
+    CONNECT: '/databases/connect',
+    // Get a single database connection (summary)
+    GET_CONNECTION: (id: string) => `/databases/${id}`,
+    // Delete a database connection
+    DELETE_CONNECTION: (id: string) => `/databases/${id}`,
+    // Get database objects (schemas, tables, views, etc.)
+    OBJECTS: (id: string) => `/databases/${id}/objects`,
+    // Get table details (columns, ddl, indexes, constraints)
+    TABLE_DETAILS: (id: string, table: string) =>
+      `/databases/${id}/tables/${encodeURIComponent(table)}/details`,
   },
   
   // Mail & Logistics

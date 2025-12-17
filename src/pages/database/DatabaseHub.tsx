@@ -85,13 +85,11 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { toast } from 'sonner@2.0.3';
-import { useLocalStorage } from '../../utils/performance';
+import { toast } from 'sonner';
 import { Progress } from '../../components/ui/progress';
 import { Switch } from '../../components/ui/switch';
-import { ScrollArea } from '../../components/ui/scroll-area';
-import { TreeView } from '../../components/ip2/TreeView';
-import { generateDatabaseHierarchy, HierarchyNode } from '../../utils/databaseHierarchy';
+// ScrollArea and other advanced viewers are not used directly in this hub view.
+import { connectionsService, DatabaseConnection as ApiConnection, CreateConnectionRequest } from '../../api/services/database/connections.service';
 
 // Comprehensive database definitions
 const databases = [
@@ -361,7 +359,7 @@ interface DatabaseTable {
   type?: string;
 }
 
-// Active connections interface
+// Active connections interface (UI model)
 interface Connection {
   id: string;
   dbType: string;
@@ -707,63 +705,71 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
     host: '',
     port: '',
     database: '',
+    keyspace: '',
+    account: '',
+    warehouse: '',
+    schema: '',
+    credentialsJson: '',
+    projectId: '',
     username: '',
     password: '',
     useSSL: false,
     connectionTimeout: '30',
   });
 
-  // Persist connections to localStorage
-  const [activeConnections, setActiveConnections] = useLocalStorage<Connection[]>('ip2-database-connections', [
-    {
-      id: '1',
-      dbType: 'PostgreSQL',
-      dbTypeId: 'postgresql',
-      dbName: 'Mail Operations DB',
-      host: 'mail-db.indiapost.gov.in',
-      port: '5432',
-      username: 'mail_admin',
-      status: 'active',
-      lastSync: '2 min ago',
-      health: 98,
-      useSSL: true,
-      createdAt: Date.now() - 86400000,
-    },
-    {
-      id: '2',
-      dbType: 'MongoDB',
-      dbTypeId: 'mongodb',
-      dbName: 'Banking System',
-      host: 'banking-api.indiapost.gov.in',
-      port: '27017',
-      username: 'bank_user',
-      status: 'active',
-      lastSync: '5 min ago',
-      health: 95,
-      useSSL: true,
-      createdAt: Date.now() - 172800000,
-    },
-    {
-      id: '3',
-      dbType: 'Redis',
-      dbTypeId: 'redis',
-      dbName: 'Session Cache',
-      host: 'cache.indiapost.gov.in',
-      port: '6379',
-      username: 'cache_user',
-      status: 'active',
-      lastSync: '1 min ago',
-      health: 99,
-      useSSL: false,
-      createdAt: Date.now() - 259200000,
-    },
-  ]);
+  // Active connections loaded from backend
+  const [activeConnections, setActiveConnections] = useState<Connection[]>([]);
 
   // Animation state
   const [newConnectionId, setNewConnectionId] = useState<string | null>(null);
   const [celebrationParticles, setCelebrationParticles] = useState<Array<{ id: number; x: number; y: number }>>([]);
 
   const categories = ['All', 'Relational', 'NoSQL', 'Cache', 'Search', 'Graph', 'Time-Series', 'Cloud'];
+
+  const isSQLite = selectedDatabase?.id === 'sqlite';
+  const isOracle = selectedDatabase?.id === 'oracle';
+  const isCassandra = selectedDatabase?.id === 'cassandra';
+  const isDynamoDB = selectedDatabase?.id === 'dynamodb';
+  const isRedis = selectedDatabase?.id === 'redis';
+  const isSnowflake = selectedDatabase?.id === 'snowflake';
+  const isBigQuery = selectedDatabase?.id === 'bigquery';
+  const isFirestore = selectedDatabase?.id === 'firebase';
+  const isInflux = selectedDatabase?.id === 'influxdb';
+  const isNeo4j = selectedDatabase?.id === 'neo4j';
+
+  // Load connections from backend on mount
+  useEffect(() => {
+    const loadConnections = async () => {
+      try {
+        const apiConnections = await connectionsService.getAll();
+
+        const mapped: Connection[] = apiConnections.map((conn: ApiConnection) => {
+          const dbDef = databases.find(d => d.id === conn.db_type);
+          return {
+            id: conn.id,
+            dbType: dbDef?.name || conn.db_type,
+            dbTypeId: conn.db_type,
+            dbName: conn.database || conn.name,
+            host: conn.host || 'N/A',
+            port: '5432',
+            username: '', // backend summary does not expose username
+            status: conn.status === 'active' ? 'active' : 'error',
+            lastSync: 'Just now',
+            health: 100,
+            useSSL: dbDef?.requiresSSL ?? false,
+            createdAt: Date.now(),
+          };
+        });
+
+        setActiveConnections(mapped);
+      } catch (error) {
+        console.error('Failed to load database connections', error);
+        toast.error('Failed to load database connections');
+      }
+    };
+
+    loadConnections();
+  }, []);
   
   const filteredDatabases = selectedCategory === 'All' 
     ? databases 
@@ -775,6 +781,12 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
       host: '',
       port: db.defaultPort !== 'N/A' ? db.defaultPort : '',
       database: '',
+      keyspace: '',
+      account: '',
+      warehouse: '',
+      schema: '',
+      credentialsJson: '',
+      projectId: '',
       username: '',
       password: '',
       useSSL: db.requiresSSL,
@@ -789,30 +801,112 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
 
-    if (!connectionForm.host.trim()) {
-      errors.host = 'Host is required';
-    } else if (!/^[a-zA-Z0-9.-]+$/.test(connectionForm.host) && !/^(\d{1,3}\.){3}\d{1,3}$/.test(connectionForm.host)) {
-      errors.host = 'Invalid host format';
+    if (!isSQLite && !isDynamoDB && !isSnowflake && !isBigQuery && !isFirestore) {
+      if (!connectionForm.host.trim()) {
+        errors.host = 'Host is required';
+      } else if (!/^[a-zA-Z0-9.-]+$/.test(connectionForm.host) && !/^(\d{1,3}\.){3}\d{1,3}$/.test(connectionForm.host)) {
+        errors.host = 'Invalid host format';
+      }
+
+      if (!connectionForm.port.trim() && selectedDatabase?.defaultPort !== 'N/A') {
+        errors.port = 'Port is required';
+      } else if (connectionForm.port && !/^\d+$/.test(connectionForm.port)) {
+        errors.port = 'Port must be a number';
+      } else if (connectionForm.port && (parseInt(connectionForm.port) < 1 || parseInt(connectionForm.port) > 65535)) {
+        errors.port = 'Port must be between 1 and 65535';
+      }
     }
 
-    if (!connectionForm.port.trim() && selectedDatabase?.defaultPort !== 'N/A') {
-      errors.port = 'Port is required';
-    } else if (connectionForm.port && !/^\d+$/.test(connectionForm.port)) {
-      errors.port = 'Port must be a number';
-    } else if (connectionForm.port && (parseInt(connectionForm.port) < 1 || parseInt(connectionForm.port) > 65535)) {
-      errors.port = 'Port must be between 1 and 65535';
+    if (
+      !isDynamoDB &&
+      !isSnowflake &&
+      !isNeo4j &&
+      !isInflux &&
+      selectedDatabase?.requiresDatabase &&
+      !connectionForm.database.trim()
+    ) {
+      if (isSQLite) {
+        errors.database = 'Database file path is required';
+      } else if (isCassandra) {
+        errors.database = 'Keyspace is required';
+      } else if (isOracle) {
+        errors.database = 'Service name is required';
+      } else {
+        errors.database = 'Database name is required';
+      }
     }
 
-    if (selectedDatabase?.requiresDatabase && !connectionForm.database.trim()) {
-      errors.database = 'Database name is required';
+    if (isDynamoDB) {
+      if (!connectionForm.host.trim()) {
+        errors.host = 'Region is required';
+      }
+      if (!connectionForm.username.trim()) {
+        errors.username = 'Access Key ID is required';
+      }
+      if (!connectionForm.password.trim()) {
+        errors.password = 'Secret Access Key is required';
+      }
     }
 
-    if (selectedDatabase?.requiresAuth && !connectionForm.username.trim()) {
+    if (isSnowflake) {
+      if (!connectionForm.username.trim()) {
+        errors.username = 'User is required';
+      }
+      if (!connectionForm.password.trim()) {
+        errors.password = 'Password is required';
+      }
+      if (!connectionForm.account.trim()) {
+        errors.account = 'Account is required';
+      }
+    }
+
+    if (isInflux) {
+      if (!connectionForm.host.trim()) {
+        errors.host = 'URL is required';
+      }
+      if (!connectionForm.username.trim()) {
+        errors.username = 'Token is required';
+      }
+      if (!connectionForm.database.trim()) {
+        errors.database = 'Org is required';
+      }
+    }
+
+    if (
+      !isDynamoDB &&
+      !isSnowflake &&
+      !isRedis &&
+      !isBigQuery &&
+      !isFirestore &&
+      selectedDatabase?.requiresAuth &&
+      !connectionForm.username.trim()
+    ) {
       errors.username = 'Username is required';
     }
 
-    if (selectedDatabase?.requiresAuth && !connectionForm.password) {
+    if (
+      !isDynamoDB &&
+      !isSnowflake &&
+      !isBigQuery &&
+      !isFirestore &&
+      !isInflux &&
+      selectedDatabase?.requiresAuth &&
+      !connectionForm.password
+    ) {
       errors.password = 'Password is required';
+    }
+
+    if (isRedis && !connectionForm.database.trim()) {
+      errors.database = 'Database name is required';
+    }
+
+    if (isBigQuery || isFirestore) {
+      if (!connectionForm.credentialsJson.trim()) {
+        errors.credentialsJson = 'Credential is required';
+      }
+      if (!connectionForm.projectId.trim()) {
+        errors.projectId = 'Project ID is required';
+      }
     }
 
     setFormErrors(errors);
@@ -921,30 +1015,34 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
     return versions[dbId] || '1.0.0';
   };
 
-  // Generate connection string (password masked)
+  // Generate connection string for display only (credentials masked)
   const generateConnectionString = (): string => {
     const db = selectedDatabase;
     if (!db) return '';
 
     const ssl = connectionForm.useSSL ? '?ssl=true' : '';
+    // Never show real credentials in the UI; use placeholders only
+    const userPlaceholder = connectionForm.username ? '<username>' : '';
     const password = '••••••••';
 
     switch (db.id) {
       case 'postgresql':
-        return `postgresql://${connectionForm.username}:${password}@${connectionForm.host}:${connectionForm.port}/${connectionForm.database}${ssl}`;
+        return `postgresql://${userPlaceholder && `${userPlaceholder}:`}${password}@${connectionForm.host}:${connectionForm.port}/${connectionForm.database}${ssl}`;
       case 'mysql':
       case 'mariadb':
-        return `mysql://${connectionForm.username}:${password}@${connectionForm.host}:${connectionForm.port}/${connectionForm.database}${ssl}`;
+        return `mysql://${userPlaceholder && `${userPlaceholder}:`}${password}@${connectionForm.host}:${connectionForm.port}/${connectionForm.database}${ssl}`;
       case 'mongodb':
-        return `mongodb://${connectionForm.username}:${password}@${connectionForm.host}:${connectionForm.port}/${connectionForm.database}${ssl}`;
+        return `mongodb://${userPlaceholder && `${userPlaceholder}:`}${password}@${connectionForm.host}:${connectionForm.port}/${connectionForm.database}${ssl}`;
       case 'redis':
-        return `redis://${connectionForm.username}:${password}@${connectionForm.host}:${connectionForm.port}`;
+        return `redis://${userPlaceholder && `${userPlaceholder}:`}${password}@${connectionForm.host}:${connectionForm.port}`;
+      case 'sqlite':
+        return `sqlite:${connectionForm.database}`;
       default:
         return `${db.id}://${connectionForm.host}:${connectionForm.port}`;
     }
   };
 
-  // Handle actual connection (save to localStorage)
+  // Handle actual connection (save via backend API)
   const handleConnect = async () => {
     if (!validateForm()) {
       toast.error('Please fix the form errors before connecting');
@@ -963,55 +1061,115 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
     const toastId = toast.loading('Establishing connection...');
 
     try {
-      // Simulate multi-step connection process
-      await new Promise(resolve => setTimeout(resolve, 600));
-      toast.loading('Initializing database driver...', { id: toastId });
-      
-      await new Promise(resolve => setTimeout(resolve, 600));
-      toast.loading('Connecting to database...', { id: toastId });
-      
-      await new Promise(resolve => setTimeout(resolve, 600));
-      toast.loading('Verifying credentials...', { id: toastId });
-      
-      await new Promise(resolve => setTimeout(resolve, 500));
-
-      // Check for duplicate connections
-      const duplicate = activeConnections.find(
-        conn => conn.host === connectionForm.host && 
-                conn.port === connectionForm.port && 
-                conn.dbName === connectionForm.database
-      );
-
-      if (duplicate) {
-        toast.warning('Connection already exists', {
-          description: 'A connection with these details is already active',
-          id: toastId,
-        });
-        setIsConnecting(false);
-        return;
+      if (!selectedDatabase) {
+        throw new Error('No database type selected');
       }
+
+      const isSQLiteDb = selectedDatabase.id === 'sqlite';
+
+      let connectionPayload: CreateConnectionRequest['connection'];
+
+      if (isSQLiteDb) {
+        connectionPayload = {
+          file_path: connectionForm.database,
+          ssl: connectionForm.useSSL,
+        };
+      } else if (selectedDatabase.id === 'dynamodb') {
+        // DynamoDB uses region and AWS credentials
+        connectionPayload = {
+          region: connectionForm.host,
+          access_key: connectionForm.username,
+          secret_key: connectionForm.password,
+          ssl: connectionForm.useSSL,
+        };
+      } else if (selectedDatabase.id === 'cassandra') {
+        // For Cassandra, treat keyspace (stored in database field) as database for backend
+        connectionPayload = {
+          host: connectionForm.host,
+          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
+          database: connectionForm.database,
+          username: connectionForm.username,
+          password: connectionForm.password,
+          ssl: connectionForm.useSSL,
+        };
+      } else if (selectedDatabase.id === 'oracle') {
+        // For Oracle, send service_name instead of database
+        connectionPayload = {
+          host: connectionForm.host,
+          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
+          service_name: connectionForm.database,
+          username: connectionForm.username,
+          password: connectionForm.password,
+          ssl: connectionForm.useSSL,
+        };
+      } else if (selectedDatabase.id === 'snowflake') {
+        // Snowflake uses account, warehouse, database, schema plus user/password
+        connectionPayload = {
+          host: connectionForm.host,
+          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
+          account: connectionForm.account,
+          warehouse: connectionForm.warehouse,
+          database: connectionForm.database,
+          schema: connectionForm.schema,
+          username: connectionForm.username,
+          password: connectionForm.password,
+          ssl: connectionForm.useSSL,
+        };
+      } else if (selectedDatabase.id === 'bigquery' || selectedDatabase.id === 'firebase') {
+        // BigQuery and Firestore use credentials JSON and project ID
+        connectionPayload = {
+          credentials_json: connectionForm.credentialsJson,
+          project_id: connectionForm.projectId,
+          ssl: connectionForm.useSSL,
+        };
+      } else if (selectedDatabase.id === 'influxdb') {
+        // InfluxDB uses URL, Org, and Token
+        connectionPayload = {
+          host: connectionForm.host,
+          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
+          org: connectionForm.database,
+          token: connectionForm.username,
+          ssl: connectionForm.useSSL,
+        };
+      } else {
+        connectionPayload = {
+          host: connectionForm.host,
+          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
+          database: connectionForm.database,
+          username: connectionForm.username,
+          password: connectionForm.password,
+          ssl: connectionForm.useSSL,
+        };
+      }
+
+      const payload: CreateConnectionRequest = {
+        db_type: selectedDatabase.id as ApiConnection['db_type'],
+        connection: connectionPayload,
+      };
+
+      const created = await connectionsService.create(payload);
 
       // Generate connection string (sanitized for display)
       const connectionString = generateConnectionString();
 
       const newConnection: Connection = {
-        id: Date.now().toString(),
-        dbType: selectedDatabase?.name || '',
-        dbTypeId: selectedDatabase?.id || '',
-        dbName: connectionForm.database || 'default',
+        id: created.id,
+        dbType: selectedDatabase.name,
+        dbTypeId: selectedDatabase.id,
+        dbName: connectionForm.database || created.name,
         host: connectionForm.host,
-        port: connectionForm.port || selectedDatabase?.defaultPort || '0',
+        port: connectionForm.port || selectedDatabase.defaultPort || '0',
         username: connectionForm.username,
-        status: 'active',
+        status: created.status === 'connected' ? 'active' : 'error',
         lastSync: 'Just now',
-        health: 100,
+        health: created.status === 'connected' ? 100 : 0,
         useSSL: connectionForm.useSSL,
         createdAt: Date.now(),
         lastTestedAt: testResult ? Date.now() : undefined,
         connectionString,
       };
 
-      setActiveConnections([newConnection, ...activeConnections]);
+      setActiveConnections(prev => [newConnection, ...prev]);
       
       // Trigger celebration animation
       setNewConnectionId(newConnection.id);
@@ -1042,6 +1200,12 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
         host: '',
         port: '',
         database: '',
+        keyspace: '',
+        account: '',
+        warehouse: '',
+        schema: '',
+        credentialsJson: '',
+        projectId: '',
         username: '',
         password: '',
         useSSL: false,
@@ -1064,15 +1228,21 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
     setSelectedDatabase(null);
     setTestResult(null);
     setFormErrors({});
-    setConnectionForm({
-      host: '',
-      port: '',
-      database: '',
-      username: '',
-      password: '',
-      useSSL: false,
-      connectionTimeout: '30',
-    });
+      setConnectionForm({
+        host: '',
+        port: '',
+        database: '',
+        keyspace: '',
+        account: '',
+        warehouse: '',
+        schema: '',
+        credentialsJson: '',
+        projectId: '',
+        username: '',
+        password: '',
+        useSSL: false,
+        connectionTimeout: '30',
+      });
   };
 
   const handleViewDetails = (connection: Connection) => {
@@ -1096,12 +1266,19 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
 
 
 
-  const handleDisconnect = (connectionId: string) => {
+  const handleDisconnect = async (connectionId: string) => {
     const connection = activeConnections.find(c => c.id === connectionId);
-    setActiveConnections(activeConnections.filter(c => c.id !== connectionId));
-    toast.success('Connection removed', {
-      description: `${connection?.dbName} has been disconnected`,
-    });
+
+    try {
+      await connectionsService.delete(connectionId);
+      setActiveConnections(activeConnections.filter(c => c.id !== connectionId));
+      toast.success('Connection removed', {
+        description: `${connection?.dbName} has been disconnected`,
+      });
+    } catch (error) {
+      console.error('Failed to delete connection', error);
+      toast.error('Failed to remove connection');
+    }
   };
 
   const handleSyncConnection = (connection: Connection) => {
@@ -2026,39 +2203,101 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
           </DialogHeader>
 
           <div className="space-y-4 py-4">
-            {/* Host */}
-            <div>
-              <Label htmlFor="host" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                Host / Server Address *
-              </Label>
-              <Input
-                id="host"
-                value={connectionForm.host}
-                onChange={(e) => {
-                  setConnectionForm({ ...connectionForm, host: e.target.value });
-                  if (formErrors.host) setFormErrors({ ...formErrors, host: '' });
-                }}
-                placeholder="localhost or IP address"
-                className={`border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807] ${
-                  formErrors.host ? 'border-red-500' : ''
-                }`}
-              />
-              {formErrors.host && (
-                <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
-                  <AlertCircle className="w-3 h-3" />
-                  {formErrors.host}
-                </p>
-              )}
-            </div>
+            {/* Host / Region / URL (not used for SQLite, Snowflake, BigQuery, or Firestore) */}
+            {!isSQLite && !isDynamoDB && !isSnowflake && !isBigQuery && !isFirestore && (
+              <div>
+                <Label htmlFor="host" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                  {isInflux ? 'URL *' : 'Host / Server Address *'}
+                </Label>
+                <Input
+                  id="host"
+                  name="db-host"
+                  autoComplete="off"
+                  value={connectionForm.host}
+                  onChange={(e) => {
+                    setConnectionForm({ ...connectionForm, host: e.target.value });
+                    if (formErrors.host) setFormErrors({ ...formErrors, host: '' });
+                  }}
+                  placeholder={isInflux ? 'http://localhost:8086' : 'localhost or IP address'}
+                  className={`border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807] ${
+                    formErrors.host ? 'border-red-500' : ''
+                  }`}
+                />
+                {formErrors.host && (
+                  <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" />
+                    {formErrors.host}
+                  </p>
+                )}
+              </div>
+            )}
 
-            {/* Port */}
-            {selectedDatabase?.defaultPort !== 'N/A' && (
+           {/* Cassandra Keyspace - separate field */}
+           {selectedDatabase?.id === 'cassandra' && (
+             <div>
+               <Label htmlFor="keyspace" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                 Keyspace *
+               </Label>
+               <Input
+                 id="keyspace"
+                 value={connectionForm.database}
+                 onChange={(e) => {
+                   setConnectionForm({ ...connectionForm, database: e.target.value });
+                   if (formErrors.database) setFormErrors({ ...formErrors, database: '' });
+                 }}
+                 placeholder="your_keyspace"
+                 className={`border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807] ${
+                   formErrors.database ? 'border-red-500' : ''
+                 }`}
+               />
+               {formErrors.database && (
+                 <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+                   <AlertCircle className="w-3 h-3" />
+                   {formErrors.database}
+                 </p>
+               )}
+             </div>
+           )}
+
+            {/* DynamoDB Region */}
+            {isDynamoDB && (
+              <div>
+                <Label htmlFor="region" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                  Region *
+                </Label>
+                <Input
+                  id="region"
+                  name="aws-region"
+                  autoComplete="off"
+                  value={connectionForm.host}
+                  onChange={(e) => {
+                    setConnectionForm({ ...connectionForm, host: e.target.value });
+                    if (formErrors.host) setFormErrors({ ...formErrors, host: '' });
+                  }}
+                  placeholder="ap-south-1"
+                  className={`border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807] ${
+                    formErrors.host ? 'border-red-500' : ''
+                  }`}
+                />
+                {formErrors.host && (
+                  <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" />
+                    {formErrors.host}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Port (not used for SQLite or Snowflake) */}
+            {!isSQLite && !isDynamoDB && !isSnowflake && selectedDatabase?.defaultPort !== 'N/A' && (
               <div>
                 <Label htmlFor="port" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
                   Port *
                 </Label>
                 <Input
                   id="port"
+                  name="db-port"
+                  autoComplete="off"
                   value={connectionForm.port}
                   onChange={(e) => {
                     setConnectionForm({ ...connectionForm, port: e.target.value });
@@ -2078,20 +2317,38 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
               </div>
             )}
 
-            {/* Database Name */}
-            {selectedDatabase?.requiresDatabase && (
+            {/* Database Name / Service Name / File Path / Org */}
+            {selectedDatabase?.requiresDatabase && !isDynamoDB && (
               <div>
                 <Label htmlFor="database" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                  Database Name *
+                  {isSQLite
+                    ? 'Database File Path *'
+                    : isOracle
+                      ? 'Service Name *'
+                      : isSnowflake || isNeo4j
+                        ? 'Database Name'
+                        : isInflux
+                          ? 'Org *'
+                          : 'Database Name *'}
                 </Label>
                 <Input
                   id="database"
+                  name="db-name"
+                  autoComplete="off"
                   value={connectionForm.database}
                   onChange={(e) => {
                     setConnectionForm({ ...connectionForm, database: e.target.value });
                     if (formErrors.database) setFormErrors({ ...formErrors, database: '' });
                   }}
-                  placeholder="your_database_name"
+                  placeholder={
+                    isSQLite
+                      ? 'path/to/database.sqlite'
+                      : isOracle
+                        ? 'your_service_name'
+                        : isInflux
+                          ? 'your_org'
+                          : 'your_database_name'
+                  }
                   className={`border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807] ${
                     formErrors.database ? 'border-red-500' : ''
                   }`}
@@ -2105,42 +2362,188 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
               </div>
             )}
 
-            {/* Username */}
-            {selectedDatabase?.requiresAuth && (
-              <div>
-                <Label htmlFor="username" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                  Username *
-                </Label>
-                <Input
-                  id="username"
-                  value={connectionForm.username}
-                  onChange={(e) => {
-                    setConnectionForm({ ...connectionForm, username: e.target.value });
-                    if (formErrors.username) setFormErrors({ ...formErrors, username: '' });
-                  }}
-                  placeholder="database_user"
-                  className={`border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807] ${
-                    formErrors.username ? 'border-red-500' : ''
-                  }`}
-                />
-                {formErrors.username && (
-                  <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
-                    <AlertCircle className="w-3 h-3" />
-                    {formErrors.username}
-                  </p>
-                )}
-              </div>
+            {/* Snowflake-specific fields */}
+            {isSnowflake && (
+              <>
+                <div>
+                  <Label htmlFor="sf-account" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                    Account *
+                  </Label>
+                  <Input
+                    id="sf-account"
+                    autoComplete="off"
+                    value={connectionForm.account}
+                    onChange={(e) => {
+                      setConnectionForm({ ...connectionForm, account: e.target.value });
+                      if (formErrors.account) setFormErrors({ ...formErrors, account: '' });
+                    }}
+                    placeholder="myaccount"
+                    className={`border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807] ${
+                      formErrors.account ? 'border-red-500' : ''
+                    }`}
+                  />
+                  {formErrors.account && (
+                    <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+                      <AlertCircle className="w-3 h-3" />
+                      {formErrors.account}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <Label htmlFor="sf-warehouse" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                    Warehouse
+                  </Label>
+                  <Input
+                    id="sf-warehouse"
+                    autoComplete="off"
+                    value={connectionForm.warehouse}
+                    onChange={(e) => setConnectionForm({ ...connectionForm, warehouse: e.target.value })}
+                    placeholder="COMPUTE_WH"
+                    className="border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807]"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="sf-schema" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                    Schema
+                  </Label>
+                  <Input
+                    id="sf-schema"
+                    autoComplete="off"
+                    value={connectionForm.schema}
+                    onChange={(e) => setConnectionForm({ ...connectionForm, schema: e.target.value })}
+                    placeholder="PUBLIC"
+                    className="border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807]"
+                  />
+                </div>
+              </>
             )}
 
-            {/* Password */}
+            {/* Username / Access Key ID / Redis DB / BigQuery & Firestore extras */}
             {selectedDatabase?.requiresAuth && (
+              <>
+                {/* For Redis, repurpose this slot as DB (varchar); for Influx, this is Token */}
+                {!isRedis && !isBigQuery && !isFirestore && (
+                  <div>
+                    <Label htmlFor="username" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                      {isDynamoDB ? 'Access Key ID *' : isInflux ? 'Token *' : 'Username *'}
+                    </Label>
+                    <Input
+                      id="username"
+                      name={isDynamoDB ? 'aws-access-key-id' : 'db-username'}
+                      autoComplete="off"
+                      value={connectionForm.username}
+                      onChange={(e) => {
+                        setConnectionForm({ ...connectionForm, username: e.target.value });
+                        if (formErrors.username) setFormErrors({ ...formErrors, username: '' });
+                      }}
+                      placeholder={isDynamoDB ? 'AKIA...' : isInflux ? 'influx_token' : 'database_user'}
+                      className={`border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807] ${
+                        formErrors.username ? 'border-red-500' : ''
+                      }`}
+                    />
+                    {formErrors.username && (
+                      <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+                        <AlertCircle className="w-3 h-3" />
+                        {formErrors.username}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {isRedis && (
+                  <div>
+                    <Label htmlFor="redis-db" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                      Database Name *
+                    </Label>
+                    <Input
+                      id="redis-db"
+                      autoComplete="off"
+                      value={connectionForm.database}
+                      onChange={(e) => {
+                        setConnectionForm({ ...connectionForm, database: e.target.value });
+                        if (formErrors.database) setFormErrors({ ...formErrors, database: '' });
+                      }}
+                      placeholder="0"
+                      className={`border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807] ${
+                        formErrors.database ? 'border-red-500' : ''
+                      }`}
+                    />
+                    {formErrors.database && (
+                      <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+                        <AlertCircle className="w-3 h-3" />
+                        {formErrors.database}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* BigQuery / Firestore credentials & project ID */}
+                {(isBigQuery || isFirestore) && (
+                  <>
+                    <div>
+                    <Label htmlFor="bq-credentials" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                        Credential *
+                      </Label>
+                      <Input
+                        id="bq-credentials"
+                        autoComplete="off"
+                        value={connectionForm.credentialsJson}
+                        onChange={(e) => {
+                          setConnectionForm({ ...connectionForm, credentialsJson: e.target.value });
+                          if (formErrors.credentialsJson) setFormErrors({ ...formErrors, credentialsJson: '' });
+                        }}
+                        placeholder="./service_account.json"
+                        className={`border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807] ${
+                          formErrors.credentialsJson ? 'border-red-500' : ''
+                        }`}
+                      />
+                      {formErrors.credentialsJson && (
+                        <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+                          <AlertCircle className="w-3 h-3" />
+                          {formErrors.credentialsJson}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <Label htmlFor="bq-project" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                        Project ID *
+                      </Label>
+                      <Input
+                        id="bq-project"
+                        autoComplete="off"
+                        value={connectionForm.projectId}
+                        onChange={(e) => {
+                          setConnectionForm({ ...connectionForm, projectId: e.target.value });
+                          if (formErrors.projectId) setFormErrors({ ...formErrors, projectId: '' });
+                        }}
+                        placeholder="my-bigquery-project"
+                        className={`border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807] ${
+                          formErrors.projectId ? 'border-red-500' : ''
+                        }`}
+                      />
+                      {formErrors.projectId && (
+                        <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+                          <AlertCircle className="w-3 h-3" />
+                          {formErrors.projectId}
+                        </p>
+                      )}
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+
+            {/* Password / Secret Access Key (hidden for BigQuery, Firestore & Influx) */}
+            {selectedDatabase?.requiresAuth && !isBigQuery && !isFirestore && !isInflux && (
               <div>
                 <Label htmlFor="password" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                  Password *
+                   {isDynamoDB ? 'Secret Access Key *' : 'Password *'}
                 </Label>
                 <Input
                   id="password"
                   type="password"
+                   name={isDynamoDB ? 'aws-secret-access-key' : 'db-password'}
+                   autoComplete={isDynamoDB ? 'off' : 'new-password'}
                   value={connectionForm.password}
                   onChange={(e) => {
                     setConnectionForm({ ...connectionForm, password: e.target.value });

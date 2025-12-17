@@ -926,10 +926,10 @@ curl -X POST http://localhost:8000/api/v1/agent/execute \\
               disabled={isBuilding}
             />
 
-            <Button
+              <Button
               onClick={handleBuildAgent}
               disabled={isBuilding || !userRequest.trim()}
-              className="w-full bg-gradient-to-r from-[#C21807] to-[#F5C518] hover:opacity-90 gap-2"
+              className="w-full bg-linear-to-r from-[#C21807] to-[#F5C518] hover:opacity-90 gap-2"
             >
               {isBuilding ? (
                 <>
@@ -1358,7 +1358,7 @@ curl -X POST http://localhost:8000/api/v1/agent/execute \\
                       </div>
                       <ScrollArea className="flex-1">
                         <div className="p-4">
-                          <pre className="text-sm font-mono text-[#1A1A1A] bg-[#0B1B34] text-[#2ECC71] p-4 rounded-lg overflow-x-auto">
+                          <pre className="text-sm font-mono text-[#2ECC71] bg-[#0B1B34] p-4 rounded-lg overflow-x-auto">
                             {generatedCode[selectedFileIndex]?.content}
                           </pre>
                         </div>
