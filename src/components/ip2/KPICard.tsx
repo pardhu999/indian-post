@@ -1,6 +1,6 @@
 import { LucideIcon, TrendingUp, TrendingDown } from 'lucide-react';
 import { Card } from '../ui/card';
-import { motion } from 'motion/react';
+import { motion } from 'framer-motion';
 import { useState } from 'react';
 
 interface KPICardProps {
@@ -102,7 +102,7 @@ export function KPICard({
         <div className="absolute inset-0 opacity-5 group-hover:opacity-10 transition-opacity duration-300">
           <motion.div 
             className="absolute top-0 right-0 w-32 h-32 rounded-full blur-3xl transform translate-x-8 -translate-y-8"
-            style={{ backgroundColor: iconColor }}
+            style={{ backgroundColor: iconColor } as any}
             animate={{ 
               scale: [1, 1.1, 1],
             }}
@@ -118,7 +118,7 @@ export function KPICard({
         {Icon && (
           <motion.div 
             className="absolute top-4 right-4 w-12 h-12 rounded-full flex items-center justify-center"
-            style={{ backgroundColor: `${iconColor}10` }}
+            style={{ backgroundColor: `${iconColor}10` } as any}
             whileHover={{ scale: 1.15, rotate: 5 }}
             transition={{ type: "spring", stiffness: 400, damping: 10 }}
           >

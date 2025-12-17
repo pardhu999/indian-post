@@ -114,7 +114,7 @@ export function BottomConsole({ isOpen, onToggle }: BottomConsoleProps) {
               </div>
             ))}
             <div className="flex items-center gap-2 mt-2">
-              <span className="text-[#F5C518]">>>></span>
+              <span className="text-[#F5C518]">{'>>>'}</span>
               <input
                 type="text"
                 className="flex-1 bg-transparent outline-none text-gray-300"

@@ -455,7 +455,7 @@ export function FraudDetection() {
             title="Active Alerts"
             value={stats.activeAlerts.toString()}
             change={`${Math.floor(stats.activeAlerts * 0.3)} require immediate action`}
-            changeType="warning"
+            changeType="negative"
             icon={AlertTriangle}
             iconColor="#D32F2F"
           />

@@ -150,7 +150,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
       { label: 'Port', key: 'port', type: 'number', required: true, default: 587 },
       { label: 'Username', key: 'user', type: 'text', required: true },
       { label: 'Password', key: 'password', type: 'password', required: true },
-      { label: 'Use TLS', key: 'secure', type: 'boolean', default: true },
+      { label: 'Use TLS', key: 'secure', type: 'boolean', required: false, default: true },
     ]
   },
   {
@@ -164,7 +164,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
       { label: 'Port', key: 'port', type: 'number', required: true, default: 993 },
       { label: 'Username', key: 'user', type: 'text', required: true },
       { label: 'Password', key: 'password', type: 'password', required: true },
-      { label: 'Use TLS', key: 'tls', type: 'boolean', default: true },
+      { label: 'Use TLS', key: 'tls', type: 'boolean', required: false, default: true },
     ]
   },
 
@@ -413,7 +413,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
       { label: 'Database', key: 'database', type: 'text', required: true },
       { label: 'Username', key: 'user', type: 'text', required: true, placeholder: 'postgres' },
       { label: 'Password', key: 'password', type: 'password', required: true },
-      { label: 'Use SSL/TLS', key: 'ssl', type: 'boolean', default: false },
+      { label: 'Use SSL/TLS', key: 'ssl', type: 'boolean',required: false, default: false },
       { label: 'Schema', key: 'schema', type: 'text', required: false, default: 'public' },
     ],
     docsUrl: 'https://www.postgresql.org/docs/'
@@ -430,7 +430,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
       { label: 'Database', key: 'database', type: 'text', required: true },
       { label: 'Username', key: 'user', type: 'text', required: true, placeholder: 'root' },
       { label: 'Password', key: 'password', type: 'password', required: true },
-      { label: 'Use SSL', key: 'ssl', type: 'boolean', default: false },
+      { label: 'Use SSL', key: 'ssl', type: 'boolean',required: false, default: false },
     ]
   },
   {
