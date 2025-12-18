@@ -184,8 +184,8 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
       {/* Mobile Bottom Navigation */}
       <MobileNav activePage={activePage} onPageChange={onPageChange} />
 
-      {/* Contextual Help - Fixed Button */}
-      <ContextualHelp />
+      {/* Contextual Help - Fixed Button (hidden on RAG console to avoid overlapping chat) */}
+      {activePage !== 'rag' && <ContextualHelp />}
     </div>
   );
 }

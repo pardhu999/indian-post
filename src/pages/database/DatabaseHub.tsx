@@ -1,6 +1,6 @@
 import { PageHeader } from '../../components/ip2/PageHeader';
-import { Card } from '../../components/ui/card';
-import { motion, AnimatePresence } from 'motion/react';
+  import { Card } from '../../components/ui/card';
+  import { motion, AnimatePresence } from 'framer-motion'; 
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
@@ -85,7 +85,7 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { toast } from 'sonner@2.0.3';
+import { toast } from 'sonner';
 import { useLocalStorage } from '../../utils/performance';
 import { Progress } from '../../components/ui/progress';
 import { Switch } from '../../components/ui/switch';

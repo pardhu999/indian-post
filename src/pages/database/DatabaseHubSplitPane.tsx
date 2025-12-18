@@ -67,7 +67,7 @@ import {
   GitBranch,
 } from 'lucide-react';
 import { useState } from 'react';
-import { toast } from 'sonner@2.0.3';
+import { toast } from 'sonner';
 import { useLocalStorage } from '../../utils/performance';
 import { Progress } from '../../components/ui/progress';
 import { Switch } from '../../components/ui/switch';

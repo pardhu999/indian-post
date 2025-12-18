@@ -4,19 +4,27 @@
  */
 
 export const API_CONFIG = {
-  // Base API URL - Update this with your actual API endpoint
-  BASE_URL: 'http://localhost:3001/api',
+  /**
+   * Backend integration has been removed.
+   *
+   * These values are kept only so that existing imports continue to work
+   * and do not break TypeScript. They are not used by the API client
+   * to make any real HTTP requests.
+   */
+
+  // Base API URL (left empty to avoid accidental calls)
+  BASE_URL: '',
   
-  // API Version
+  // API Version (kept for compatibility only)
   VERSION: 'v1',
   
-  // Request timeout in milliseconds
+  // Request timeout in milliseconds (no-op now)
   TIMEOUT: 30000,
   
-  // Retry configuration
+  // Retry configuration (no-op now)
   RETRY: {
-    MAX_RETRIES: 3,
-    RETRY_DELAY: 1000,
+    MAX_RETRIES: 0,
+    RETRY_DELAY: 0,
   },
 } as const;
 

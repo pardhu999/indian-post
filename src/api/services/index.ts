@@ -5,7 +5,6 @@
 
 // Core services
 export { dashboardService } from './core/dashboard.service';
-export { analyticsService } from './core/analytics.service';
 
 // AI/ML services
 export { agentsService } from './ai-ml/agents.service';

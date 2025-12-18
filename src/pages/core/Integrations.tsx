@@ -28,8 +28,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog';
-import { toast } from 'sonner@2.0.3';
+import { toast } from 'sonner';
 import { credentialDefinitions, credentialCategories, CredentialDefinition } from '../../utils/credentialDefinitions';
+import { createSlackOAuthCredential, SlackOAuthCredentialRequest } from '../../api/services/credential/slackapi';
+import { createMondayOAuthCredential, MondayOAuthCredentialRequest } from '../../api/services/credential/mondayoauth';
 
 interface SavedCredential {
   id: string;
@@ -700,16 +702,56 @@ function CredentialForm({
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!validateForm()) {
       toast.error('Please fill in all required fields');
       return;
     }
 
+    // If this is Monday.com OAuth2, persist the credential via backend API
+    if (credential.id === 'monday-oauth2') {
+      const payload: MondayOAuthCredentialRequest = {
+        credential_name: credentialName,
+        client_id: formData.clientId,
+        client_secret: formData.clientSecret,
+        oauth_scopes: formData.scope || '',
+        redirect_url: formData.redirectUri || '',
+        provider: 'monday-oauth2',
+      };
+
+      try {
+        await createMondayOAuthCredential(payload);
+        toast.success('Monday.com OAuth2 credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save Monday.com OAuth2 credential to backend');
+        return;
+      }
+    }
+
+    // If this is Slack OAuth2, also persist the credential via backend API
+    if (credential.id === 'slack-oauth2') {
+      const payload: SlackOAuthCredentialRequest = {
+        credential_name: credentialName,
+        client_id: formData.clientId,
+        client_secret: formData.clientSecret,
+        oauth_scopes: formData.scope,
+        redirect_url: formData.redirectUri,
+        provider: 'slack-oauth2',
+      };
+
+      try {
+        await createSlackOAuthCredential(payload);
+        toast.success('Slack OAuth2 credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save Slack OAuth2 credential to backend');
+        return;
+      }
+    }
+
     onSave({
       name: credentialName,
       type: credential.id,
-      data: formData
+      data: formData,
     });
   };
 

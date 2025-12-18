@@ -594,7 +594,9 @@ export function RAGConsole() {
             </Button>
           </div>
 
-          <div className="flex h-[calc(100vh-520px)]">
+          {/* Main chat layout */}
+          {/* Increased height so the chat area is more prominent and fully visible */}
+          <div className="flex h-[calc(100vh-420px)] min-h-[420px]">
             {/* History Sidebar */}
             {!isChatExpanded && (
               <div className="w-64 border-r border-[#E0E3E6] p-4 overflow-y-auto">

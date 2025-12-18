@@ -1319,7 +1319,7 @@ const generateCouchDBHierarchy = (connectionName: string): HierarchyNode => {
 const generateArangoDBHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'server',
-    name: 'ArangoDB 3.11',
+    name: connectionName || 'ArangoDB 3.11',
     type: 'server',
     children: [
       {
@@ -1374,7 +1374,7 @@ const generateArangoDBHierarchy = (connectionName: string): HierarchyNode => {
 const generateMemcachedHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'cluster',
-    name: 'Memcached Cluster',
+    name: `Memcached Cluster - ${connectionName}`,
     type: 'server',
     children: [
       {
