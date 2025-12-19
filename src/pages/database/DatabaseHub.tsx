@@ -763,7 +763,6 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
 
         setActiveConnections(mapped);
       } catch (error) {
-        console.error('Failed to load database connections', error);
         toast.error('Failed to load database connections');
       }
     };
@@ -1209,7 +1208,6 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
         description: `${connection?.dbName} has been disconnected`,
       });
     } catch (error) {
-      console.error('Failed to delete connection', error);
       toast.error('Failed to remove connection');
     }
   };

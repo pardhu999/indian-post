@@ -141,7 +141,6 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
         // Backend currently does not provide row data here; keep empty until wired.
         setRows([]);
       } catch (error) {
-        console.error('Failed to load table details', error);
         toast.error('Failed to load table details');
       } finally {
         setIsLoading(false);
@@ -176,7 +175,6 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
       setRows([]);
       toast.success('Table metadata refreshed');
     } catch (error) {
-      console.error('Failed to refresh table details', error);
       toast.error('Failed to refresh table details');
     }
   };
