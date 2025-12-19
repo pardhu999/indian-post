@@ -4,10 +4,8 @@
  */
 
 export const API_CONFIG = {
-// Base API URL - Updated to point to the FastAPI backend
-// Database service base: http://192.168.100.136:8001/api/v1
-  // We keep versioning separate so the client can build URLs consistently.
-BASE_URL: 'http://192.168.100.136:8001',
+  // Base API URL - Updated to point to the RAG backend
+  BASE_URL: 'http://192.168.100.202:8001',
   
   // API Version (path segment after BASE_URL)
   VERSION: 'api/v1',
@@ -74,7 +72,7 @@ export const API_ENDPOINTS = {
   },
   
   RAG: {
-    QUERY: '/rag/query',
+    QUERY: '/api/query',
     SOURCES: '/rag/sources',
     HISTORY: '/rag/history',
   },
