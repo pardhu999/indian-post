@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Search, Plus, Key, ChevronDown, Shield, Database, Cloud, Zap, Mail, MessageSquare, CreditCard, Users, BarChart3, Code, Lock, Package, Settings, Filter, Edit2, Trash2, RefreshCw, Copy, Download, Upload, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Search, Plus, Key, Shield, Database, Cloud, Zap, Mail, MessageSquare, CreditCard, Users, BarChart3, Code, Lock, Package, Settings, Filter, Edit2, Trash2, RefreshCw, Copy, Download, Upload, CheckCircle } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
@@ -30,8 +30,7 @@ import {
 } from '../../components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { credentialDefinitions, credentialCategories, CredentialDefinition } from '../../utils/credentialDefinitions';
-import { createSlackOAuthCredential, SlackOAuthCredentialRequest } from '../../api/services/credential/slackapi';
-import { createMondayOAuthCredential, MondayOAuthCredentialRequest } from '../../api/services/credential/mondayoauth';
+import { createSMTPCredential, SMTPCredentialRequest, createTelegramCredential, TelegramCredentialRequest, createAirtableCredential, AirtableCredentialRequest, createJWTCredential, JWTCredentialRequest, createOAuthCredential, OAuthCredentialRequest, createApiTokenCredential, ApiTokenCredentialRequest, getIntegrationUrls, IntegrationUrl, getIntegrationRedirects, IntegrationRedirect, createTwilioCredential, TwilioCredentialRequest, createHuggingFaceCredential, HuggingFaceCredentialRequest, createGroqCredential, GroqCredentialRequest, createOpenAICredential, OpenAICredentialRequest, createTrelloCredential, TrelloCredentialRequest, createGitHubCredential, GitHubCredentialRequest, createGitLabCredential, GitLabCredentialRequest } from '../../api/services/credential/integrationapi';
 
 interface SavedCredential {
   id: string;
@@ -52,37 +51,212 @@ export default function Integrations() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [credentialToDelete, setCredentialToDelete] = useState<SavedCredential | null>(null);
   const [testingCredentialId, setTestingCredentialId] = useState<string | null>(null);
+  const [integrationUrls, setIntegrationUrls] = useState<IntegrationUrl[]>([]);
+  const [integrationRedirects, setIntegrationRedirects] = useState<IntegrationRedirect[]>([]);
   
   // Saved credentials with state management
-  const [savedCredentials, setSavedCredentials] = useState<SavedCredential[]>([
-    {
-      id: '1',
-      name: 'Production Gmail',
-      type: 'gmail-oauth2',
-      definition: credentialDefinitions.find(c => c.id === 'gmail-oauth2')!,
-      createdAt: '2024-01-15',
-      lastUsed: '2024-01-16',
-      status: 'active'
-    },
-    {
-      id: '2',
-      name: 'Main Database',
-      type: 'postgres',
-      definition: credentialDefinitions.find(c => c.id === 'postgres')!,
-      createdAt: '2024-01-10',
-      lastUsed: '2024-01-16',
-      status: 'active'
-    },
-    {
-      id: '3',
-      name: 'OpenAI GPT-4',
-      type: 'openai',
-      definition: credentialDefinitions.find(c => c.id === 'openai')!,
-      createdAt: '2024-01-12',
-      lastUsed: '2024-01-16',
-      status: 'active'
-    },
-  ]);
+  const [savedCredentials, setSavedCredentials] = useState<SavedCredential[]>([]);
+
+  // Fetch integration URLs and redirects from backend
+  useEffect(() => {
+    const fetchIntegrationData = async () => {
+      try {
+        const [urls, redirects] = await Promise.all([
+          getIntegrationUrls(0, 100),
+          getIntegrationRedirects(0, 100)
+        ]);
+        setIntegrationUrls(urls);
+        setIntegrationRedirects(redirects);
+      } catch (error) {
+        console.error('Failed to fetch integration data:', error);
+        toast.error('Failed to load integration data', {
+          description: 'Some integration data may not be available'
+        });
+      }
+    };
+
+    fetchIntegrationData();
+  }, []);
+
+  // Helper function to match integration URLs with credential definitions by name
+  const getUrlForCredential = (credential: CredentialDefinition): string | null => {
+    if (!integrationUrls.length) return null;
+    
+    const credentialNameLower = credential.name.toLowerCase();
+    
+    // Try exact match first
+    let matchedUrl = integrationUrls.find(url => 
+      url.is_active && url.name.toLowerCase() === credentialNameLower
+    );
+    
+    // Try matching by removing common suffixes/prefixes
+    if (!matchedUrl) {
+      const normalizedCredential = credentialNameLower
+        .replace(/\s+(oauth2?|api|token|key|auth|bearer)\s*/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      
+      matchedUrl = integrationUrls.find(url => {
+        if (!url.is_active) return false;
+        const normalizedUrl = url.name.toLowerCase()
+          .replace(/\s+(apps?|dashboard|console|management|developer|admin|center|signup|library|tokens?|keys?|settings?)\s*/gi, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        
+        return normalizedUrl === normalizedCredential || 
+               normalizedUrl.includes(normalizedCredential) ||
+               normalizedCredential.includes(normalizedUrl);
+      });
+    }
+    
+    // Try keyword-based matching
+    if (!matchedUrl) {
+      const credentialKeywords = credentialNameLower
+        .split(/\s+/)
+        .filter(k => k.length > 2 && !['api', 'oauth', 'oauth2', 'token', 'key', 'auth', 'bearer', 'basic'].includes(k));
+      
+      matchedUrl = integrationUrls.find(url => {
+        if (!url.is_active) return false;
+        const urlNameLower = url.name.toLowerCase();
+        
+        // Check if any significant keyword from credential matches URL name
+        return credentialKeywords.some(keyword => {
+          if (keyword.length < 3) return false;
+          return urlNameLower.includes(keyword);
+        });
+      });
+    }
+    
+    // Special case mappings for common services
+    if (!matchedUrl) {
+      const specialMappings: Record<string, string[]> = {
+        'slack': ['slack apps', 'slack api'],
+        'gmail': ['google cloud', 'google'],
+        'google': ['google cloud', 'google'],
+        'telegram': ['telegram app', 'telegram'],
+        'discord': ['discord'],
+        'facebook': ['facebook developer', 'facebook'],
+        'linkedin': ['linkedin developer', 'linkedin'],
+        'github': ['github developer', 'github'],
+        'gitlab': ['gitlab'],
+        'openai': ['openai api'],
+        'anthropic': ['anthropic console'],
+        'notion': ['notion integrations'],
+        'airtable': ['airtable api'],
+        'monday': ['monday.com developer'],
+        'twilio': ['twilio console'],
+        'intercom': ['intercom developer'],
+        'zoho': ['zoho api'],
+        'salesforce': ['salesforce developer'],
+        'atlassian': ['atlassian developer'],
+        'calendly': ['calendly developer'],
+        'helpscout': ['helpscout developer'],
+        'gohighlevel': ['gohighlevel developers'],
+        'salesmate': ['salesmate developer'],
+        'groq': ['groq api'],
+        'huggingface': ['hugging face'],
+        'circleci': ['circleci user'],
+      };
+      
+      for (const [key, patterns] of Object.entries(specialMappings)) {
+        if (credentialNameLower.includes(key)) {
+          matchedUrl = integrationUrls.find(url => 
+            url.is_active && patterns.some(pattern => url.name.toLowerCase().includes(pattern))
+          );
+          if (matchedUrl) break;
+        }
+      }
+    }
+    
+    return matchedUrl?.url || null;
+  };
+
+  // Helper function to match integration redirect URIs with credential definitions by name
+  const getRedirectUriForCredential = (credential: CredentialDefinition): string | null => {
+    if (!integrationRedirects.length) return null;
+    
+    const credentialNameLower = credential.name.toLowerCase();
+    
+    // Try exact match first
+    let matchedRedirect = integrationRedirects.find(redirect => 
+      redirect.integration_name.toLowerCase() === credentialNameLower
+    );
+    
+    // Try matching by removing common suffixes/prefixes
+    if (!matchedRedirect) {
+      const normalizedCredential = credentialNameLower
+        .replace(/\s+(oauth2?|api|token|key|auth|bearer)\s*/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      
+      matchedRedirect = integrationRedirects.find(redirect => {
+        const normalizedRedirect = redirect.integration_name.toLowerCase()
+          .replace(/\s+(oauth2?|api|token|key|auth|bearer)\s*/gi, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        
+        return normalizedRedirect === normalizedCredential || 
+               normalizedRedirect.includes(normalizedCredential) ||
+               normalizedCredential.includes(normalizedRedirect);
+      });
+    }
+    
+    // Try keyword-based matching
+    if (!matchedRedirect) {
+      const credentialKeywords = credentialNameLower
+        .split(/\s+/)
+        .filter(k => k.length > 2 && !['api', 'oauth', 'oauth2', 'token', 'key', 'auth', 'bearer', 'basic'].includes(k));
+      
+      matchedRedirect = integrationRedirects.find(redirect => {
+        const redirectNameLower = redirect.integration_name.toLowerCase();
+        
+        // Check if any significant keyword from credential matches redirect name
+        return credentialKeywords.some(keyword => {
+          if (keyword.length < 3) return false;
+          return redirectNameLower.includes(keyword);
+        });
+      });
+    }
+    
+    // Special case mappings for common services
+    if (!matchedRedirect) {
+      const specialMappings: Record<string, string[]> = {
+        'google': ['google oauth2'],
+        'gmail': ['google oauth2'],
+        'slack': ['slack oauth2'],
+        'microsoft': ['microsoft oauth2'],
+        'linkedin': ['linkedin oauth2'],
+        'calendly': ['calendly oauth2'],
+        'monday': ['monday.com oauth2'],
+        'trello': ['trello'],
+        'notion': ['notion'],
+        'airtable': ['airtable oauth2'],
+        'zoho': ['zoho oauth2'],
+        'salesforce': ['salesforce oauth2'],
+        'zendesk': ['zendesk oauth2'],
+        'intercom': ['intercom'],
+        'helpscout': ['helpscout oauth2'],
+        'gohighlevel': ['highlevel oauth2'],
+        'highlevel': ['highlevel oauth2'],
+        'salesmate': ['salesmate'],
+        'facebook': ['facebook graph', 'facebook lead'],
+        'github': ['github oauth2'],
+        'gitlab': ['gitlab oauth2'],
+        'circleci': ['circleci'],
+      };
+      
+      for (const [key, patterns] of Object.entries(specialMappings)) {
+        if (credentialNameLower.includes(key)) {
+          matchedRedirect = integrationRedirects.find(redirect => 
+            patterns.some(pattern => redirect.integration_name.toLowerCase().includes(pattern))
+          );
+          if (matchedRedirect) break;
+        }
+      }
+    }
+    
+    return matchedRedirect?.redirect_uri || null;
+  };
 
   // Add new credential
   const handleAddCredential = (credentialData: { name: string; type: string; data: Record<string, any> }) => {
@@ -415,6 +589,8 @@ export default function Integrations() {
                     <CredentialForm
                       credential={selectedCredentialType}
                       editingCredential={editingCredential}
+                      integrationUrl={getUrlForCredential(selectedCredentialType)}
+                      redirectUri={getRedirectUriForCredential(selectedCredentialType)}
                       onBack={() => {
                         setSelectedCredentialType(null);
                         setEditingCredential(null);
@@ -661,17 +837,40 @@ export default function Integrations() {
 function CredentialForm({ 
   credential, 
   editingCredential,
+  integrationUrl,
+  redirectUri,
   onBack, 
   onSave 
 }: { 
   credential: CredentialDefinition;
   editingCredential?: SavedCredential | null;
+  integrationUrl?: string | null;
+  redirectUri?: string | null;
   onBack: () => void; 
   onSave: (data: { name: string; type: string; data: Record<string, any> }) => void; 
 }) {
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [credentialName, setCredentialName] = useState(editingCredential?.name || '');
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Initialize redirect URI if available and field exists
+  useEffect(() => {
+    if (redirectUri && credential.fields) {
+      const redirectField = credential.fields.find(f => 
+        f.key === 'redirectUri' || f.key === 'redirect_uri' || f.label.toLowerCase().includes('redirect')
+      );
+      if (redirectField) {
+        setFormData(prev => {
+          // Only set if not already set or if it's empty
+          if (!prev[redirectField.key]) {
+            return { ...prev, [redirectField.key]: redirectUri };
+          }
+          return prev;
+        });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [redirectUri, credential.id]);
 
   const handleFieldChange = (key: string, value: any) => {
     setFormData(prev => ({ ...prev, [key]: value }));
@@ -708,42 +907,254 @@ function CredentialForm({
       return;
     }
 
-    // If this is Monday.com OAuth2, persist the credential via backend API
-    if (credential.id === 'monday-oauth2') {
-      const payload: MondayOAuthCredentialRequest = {
+    // If this is an OAuth2 integration that uses the shared backend endpoint
+    const sharedOAuthCredentialIds = [
+      'gmail-oauth2',
+      'slack-oauth2',
+      'discord-oauth2',
+      'whatsapp-oauth',
+      'notion-oauth2',
+      'airtable-oauth2',
+      'monday-oauth2',
+      'google-oauth2',
+      'google-drive-oauth2',
+      'google-sheets-oauth2',
+      'google-calendar-oauth2',
+      'google-docs-oauth2',
+      'google-slides-oauth2',
+      'pipedrive-oauth2',
+      'linkedin-oauth2',
+      'github-oauth2',
+    ];
+
+    if (sharedOAuthCredentialIds.includes(credential.id)) {
+      const payload: OAuthCredentialRequest = {
         credential_name: credentialName,
         client_id: formData.clientId,
         client_secret: formData.clientSecret,
         oauth_scopes: formData.scope || '',
-        redirect_url: formData.redirectUri || '',
-        provider: 'monday-oauth2',
       };
 
       try {
-        await createMondayOAuthCredential(payload);
-        toast.success('Monday.com OAuth2 credential saved to backend');
+        await createOAuthCredential(payload);
+        toast.success(`${credential.name} credential saved to backend`);
       } catch (error) {
-        toast.error('Failed to save Monday.com OAuth2 credential to backend');
+        toast.error(`Failed to save ${credential.name} credential to backend`);
         return;
       }
     }
 
-    // If this is Slack OAuth2, also persist the credential via backend API
-    if (credential.id === 'slack-oauth2') {
-      const payload: SlackOAuthCredentialRequest = {
+    // If this is an API token integration that uses the shared API credentials endpoint
+    const sharedApiTokenCredentialIds = [
+      'slack-api',
+      'facebook-graph',
+      'intercom-api',
+    ];
+
+    if (sharedApiTokenCredentialIds.includes(credential.id)) {
+      const payload: ApiTokenCredentialRequest = {
         credential_name: credentialName,
-        client_id: formData.clientId,
-        client_secret: formData.clientSecret,
-        oauth_scopes: formData.scope,
-        redirect_url: formData.redirectUri,
-        provider: 'slack-oauth2',
+        access_token: formData.accessToken,
       };
 
       try {
-        await createSlackOAuthCredential(payload);
-        toast.success('Slack OAuth2 credential saved to backend');
+        await createApiTokenCredential(payload);
+        toast.success(`${credential.name} credential saved to backend`);
       } catch (error) {
-        toast.error('Failed to save Slack OAuth2 credential to backend');
+        toast.error(`Failed to save ${credential.name} credential to backend`);
+        return;
+      }
+    }
+
+    // If this is SMTP, persist the credential via backend API
+    if (credential.id === 'smtp') {
+      const payload: SMTPCredentialRequest = {
+        credential_name: credentialName,
+        host: formData.host,
+        port: formData.port,
+        username: formData.user || formData.username, // Map 'user' field to 'username'
+        password: formData.password,
+      };
+
+      try {
+        await createSMTPCredential(payload);
+        toast.success('SMTP credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save SMTP credential to backend');
+        return;
+      }
+    }
+
+    // If this is Telegram API, persist the credential via backend API
+    if (credential.id === 'telegram-api') {
+      const payload: TelegramCredentialRequest = {
+        credential_name: credentialName,
+        bot_token: formData.botToken,
+      };
+
+      try {
+        await createTelegramCredential(payload);
+        toast.success('Telegram credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save Telegram credential to backend');
+        return;
+      }
+    }
+
+    // If this is Airtable API, persist the credential via backend API
+    if (credential.id === 'airtable-api') {
+      const payload: AirtableCredentialRequest = {
+        credential_name: credentialName,
+        api_key: formData.apiKey,
+      };
+
+      try {
+        await createAirtableCredential(payload);
+        toast.success('Airtable credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save Airtable credential to backend');
+        return;
+      }
+    }
+
+    // If this is JWT Auth, persist the credential via backend API
+    if (credential.id === 'jwt-auth') {
+      let parsedPayload: Record<string, any> | null = null;
+
+      try {
+        parsedPayload = JSON.parse(formData.payload);
+      } catch (_error) {
+        toast.error('Invalid JSON in Token Payload. Please provide valid JSON.');
+        return;
+      }
+
+      const payload: JWTCredentialRequest = {
+        credential_name: credentialName,
+        secret_key: formData.secretKey,
+        payload: parsedPayload || {},
+      };
+
+      try {
+        await createJWTCredential(payload);
+        toast.success('JWT Auth credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save JWT Auth credential to backend');
+        return;
+      }
+    }
+
+    // If this is Twilio API, persist the credential via backend API
+    if (credential.id === 'twilio-api') {
+      const payload: TwilioCredentialRequest = {
+        credential_name: credentialName,
+        account_sid: formData.accountSid,
+        auth_token: formData.authToken,
+      };
+
+      try {
+        await createTwilioCredential(payload);
+        toast.success('Twilio credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save Twilio credential to backend');
+        return;
+      }
+    }
+
+    // If this is HuggingFace API, persist the credential via backend API
+    if (credential.id === 'huggingface') {
+      const payload: HuggingFaceCredentialRequest = {
+        credential_name: credentialName,
+        api_token: formData.apiKey, // Map apiKey to api_token
+      };
+
+      try {
+        await createHuggingFaceCredential(payload);
+        toast.success('HuggingFace credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save HuggingFace credential to backend');
+        return;
+      }
+    }
+
+    // If this is Groq API, persist the credential via backend API
+    if (credential.id === 'groq') {
+      const payload: GroqCredentialRequest = {
+        credential_name: credentialName,
+        api_key: formData.apiKey, // Map apiKey to api_key
+      };
+
+      try {
+        await createGroqCredential(payload);
+        toast.success('Groq credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save Groq credential to backend');
+        return;
+      }
+    }
+
+    // If this is OpenAI API, persist the credential via backend API
+    if (credential.id === 'openai') {
+      const payload: OpenAICredentialRequest = {
+        credentialName: credentialName,
+        apiKey: formData.apiKey,
+        organizationId: formData.organizationId || undefined, // Optional field
+      };
+
+      try {
+        await createOpenAICredential(payload);
+        toast.success('OpenAI credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save OpenAI credential to backend');
+        return;
+      }
+    }
+
+    // If this is Trello API, persist the credential via backend API
+    if (credential.id === 'trello-api') {
+      const payload: TrelloCredentialRequest = {
+        credentialName: credentialName,
+        apiKey: formData.apiKey,
+        apiToken: formData.apiToken,
+      };
+
+      try {
+        await createTrelloCredential(payload);
+        toast.success('Trello credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save Trello credential to backend');
+        return;
+      }
+    }
+
+    // If this is GitHub API, persist the credential via backend API
+    if (credential.id === 'github-api') {
+      const payload: GitHubCredentialRequest = {
+        credentialName: credentialName,
+        personalAccessToken: formData.accessToken, // Map accessToken to personalAccessToken
+      };
+
+      try {
+        await createGitHubCredential(payload);
+        toast.success('GitHub credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save GitHub credential to backend');
+        return;
+      }
+    }
+
+    // If this is GitLab API, persist the credential via backend API
+    if (credential.id === 'gitlab-api') {
+      const payload: GitLabCredentialRequest = {
+        credentialName: credentialName,
+        personalAccessToken: formData.accessToken, // Map accessToken to personalAccessToken
+        serverUrl: formData.server || 'https://gitlab.com', // Map server to serverUrl, default to gitlab.com
+      };
+
+      try {
+        await createGitLabCredential(payload);
+        toast.success('GitLab credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save GitLab credential to backend');
         return;
       }
     }
@@ -888,6 +1299,32 @@ function CredentialForm({
           </div>
         ))}
       </div>
+
+      {/* Integration URL */}
+      {integrationUrl && (
+        <div className="space-y-2">
+          <label className="text-sm text-gray-700">
+            Integration URL
+          </label>
+          <div className="flex items-center gap-2">
+            <Input
+              type="url"
+              value={integrationUrl}
+              readOnly
+              className="flex-1 bg-gray-50"
+            />
+            <a
+              href={integrationUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-blue-600 hover:text-blue-700 underline text-sm whitespace-nowrap"
+            >
+              Open in new tab
+            </a>
+          </div>
+          <p className="text-xs text-gray-500">Click to open the integration setup page in a new tab</p>
+        </div>
+      )}
 
       {/* Documentation Link */}
       {credential.docsUrl && (

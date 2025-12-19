@@ -32,10 +32,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Connect to Gmail for sending and reading emails',
     fields: [
-      { label: 'Client ID', key: 'clientId', type: 'text', required: true, placeholder: '123456.apps.googleusercontent.com' },
-      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true, placeholder: 'GOCSPX-abc123xyz' },
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'OAuth Scope', key: 'scope', type: 'text', required: true, default: 'https://mail.google.com/' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'text', required: true, readonly: true, placeholder: 'https://your-app.com/oauth2/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'text', required: false, readonly: true },
     ],
     docsUrl: 'https://developers.google.com/gmail/api'
   },
@@ -46,10 +46,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Connect to Slack for messaging and workspace management',
     fields: [
-      { label: 'Client ID', key: 'clientId', type: 'text', required: true, placeholder: '1234567890.1234567890' },
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
-      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, placeholder: 'chat:write,channels:read', description: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, description: 'Comma-separated scopes' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false },
     ]
   },
   {
@@ -59,7 +59,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Connect to Slack using Bot/User tokens',
     fields: [
-      { label: 'Access Token', key: 'accessToken', type: 'password', required: true, placeholder: 'xoxb-your-token' },
+      { label: 'Access Token', key: 'accessToken', type: 'password', required: true },
     ]
   },
   {
@@ -82,7 +82,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     fields: [
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
-      { label: 'Redirect URI', key: 'redirectUri', type: 'url', required: true },
+      { label: 'Redirect URI', key: 'redirectUri', type: 'url', required: false },
     ]
   },
   {
@@ -92,7 +92,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Custom',
     description: 'Send messages to Discord via webhook',
     fields: [
-      { label: 'Webhook URL', key: 'webhookUrl', type: 'url', required: true, placeholder: 'https://discord.com/api/webhooks/...' },
+      { label: 'Webhook URL', key: 'webhookUrl', type: 'url', required: true },
     ]
   },
   {
@@ -102,7 +102,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Connect to Telegram Bot API',
     fields: [
-      { label: 'Bot Token', key: 'botToken', type: 'password', required: true, placeholder: '123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11' },
+      { label: 'Bot Token', key: 'botToken', type: 'password', required: true },
     ]
   },
   {
@@ -146,7 +146,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Basic Auth',
     description: 'Send emails via SMTP protocol',
     fields: [
-      { label: 'Host', key: 'host', type: 'text', required: true, placeholder: 'smtp.gmail.com' },
+      { label: 'Host', key: 'host', type: 'text', required: true },
       { label: 'Port', key: 'port', type: 'number', required: true, default: 587 },
       { label: 'Username', key: 'user', type: 'text', required: true },
       { label: 'Password', key: 'password', type: 'password', required: true },
@@ -160,7 +160,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Basic Auth',
     description: 'Read emails via IMAP protocol',
     fields: [
-      { label: 'Host', key: 'host', type: 'text', required: true, placeholder: 'imap.gmail.com' },
+      { label: 'Host', key: 'host', type: 'text', required: true },
       { label: 'Port', key: 'port', type: 'number', required: true, default: 993 },
       { label: 'Username', key: 'user', type: 'text', required: true },
       { label: 'Password', key: 'password', type: 'password', required: true },
@@ -176,7 +176,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Access Notion databases, pages, and blocks',
     fields: [
-      { label: 'Integration Token', key: 'accessToken', type: 'password', required: true, placeholder: 'secret_abc123xyz' },
+      { label: 'Integration Token', key: 'accessToken', type: 'password', required: true },
       { label: 'Notion API Version', key: 'notionVersion', type: 'text', required: true, default: '2022-06-28' },
     ],
     docsUrl: 'https://developers.notion.com'
@@ -190,7 +190,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     fields: [
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
-      { label: 'Redirect URI', key: 'redirectUri', type: 'url', required: true },
+      { label: 'Redirect URI', key: 'redirectUri', type: 'url', required: false },
     ]
   },
   {
@@ -200,7 +200,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Connect to Airtable bases and tables',
     fields: [
-      { label: 'API Key', key: 'apiKey', type: 'password', required: true, placeholder: 'key...' },
+      { label: 'API Key', key: 'apiKey', type: 'password', required: true },
     ]
   },
   {
@@ -330,7 +330,8 @@ export const credentialDefinitions: CredentialDefinition[] = [
     fields: [
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
-      { label: 'Scopes', key: 'scope', type: 'textarea', required: true, placeholder: 'One scope per line' },
+      { label: 'Scopes', key: 'scope', type: 'textarea', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
     ]
   },
   {
@@ -341,7 +342,8 @@ export const credentialDefinitions: CredentialDefinition[] = [
     description: 'Server-to-server Google authentication',
     fields: [
       { label: 'Service Account Email', key: 'email', type: 'text', required: true },
-      { label: 'Private Key', key: 'privateKey', type: 'textarea', required: true, placeholder: '-----BEGIN PRIVATE KEY-----\n...' },
+      { label: 'Private Key', key: 'privateKey', type: 'textarea', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
     ]
   },
   {
@@ -353,6 +355,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     fields: [
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
     ]
   },
   {
@@ -364,6 +367,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     fields: [
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
     ]
   },
   {
@@ -375,6 +379,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     fields: [
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
     ]
   },
   {
@@ -386,6 +391,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     fields: [
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
     ]
   },
   {
@@ -397,6 +403,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     fields: [
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
     ]
   },
 
@@ -408,10 +415,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Database',
     description: 'Connect to PostgreSQL database',
     fields: [
-      { label: 'Host', key: 'host', type: 'text', required: true, placeholder: 'localhost' },
+      { label: 'Host', key: 'host', type: 'text', required: true },
       { label: 'Port', key: 'port', type: 'number', required: true, default: 5432 },
       { label: 'Database', key: 'database', type: 'text', required: true },
-      { label: 'Username', key: 'user', type: 'text', required: true, placeholder: 'postgres' },
+      { label: 'Username', key: 'user', type: 'text', required: true },
       { label: 'Password', key: 'password', type: 'password', required: true },
       { label: 'Use SSL/TLS', key: 'ssl', type: 'boolean',required: false, default: false },
       { label: 'Schema', key: 'schema', type: 'text', required: false, default: 'public' },
@@ -425,10 +432,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Database',
     description: 'Connect to MySQL database',
     fields: [
-      { label: 'Host', key: 'host', type: 'text', required: true, placeholder: 'localhost' },
+      { label: 'Host', key: 'host', type: 'text', required: true },
       { label: 'Port', key: 'port', type: 'number', required: true, default: 3306 },
       { label: 'Database', key: 'database', type: 'text', required: true },
-      { label: 'Username', key: 'user', type: 'text', required: true, placeholder: 'root' },
+      { label: 'Username', key: 'user', type: 'text', required: true },
       { label: 'Password', key: 'password', type: 'password', required: true },
       { label: 'Use SSL', key: 'ssl', type: 'boolean',required: false, default: false },
     ]
@@ -440,7 +447,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Database',
     description: 'Connect to MongoDB database',
     fields: [
-      { label: 'Connection String', key: 'connectionString', type: 'text', required: true, placeholder: 'mongodb://localhost:27017' },
+      { label: 'Connection String', key: 'connectionString', type: 'text', required: true },
       { label: 'Database Name', key: 'database', type: 'text', required: false },
     ]
   },
@@ -451,7 +458,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Database',
     description: 'Connect to Redis in-memory database',
     fields: [
-      { label: 'Host', key: 'host', type: 'text', required: true, placeholder: 'localhost' },
+      { label: 'Host', key: 'host', type: 'text', required: true },
       { label: 'Port', key: 'port', type: 'number', required: true, default: 6379 },
       { label: 'Password', key: 'password', type: 'password', required: false },
       { label: 'Database Index', key: 'database', type: 'number', required: false, default: 0 },
@@ -478,7 +485,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Basic Auth',
     description: 'Search and analytics engine',
     fields: [
-      { label: 'Base URL', key: 'baseUrl', type: 'url', required: true, placeholder: 'http://localhost:9200' },
+      { label: 'Base URL', key: 'baseUrl', type: 'url', required: true },
       { label: 'Username', key: 'username', type: 'text', required: false },
       { label: 'Password', key: 'password', type: 'password', required: false },
     ]
@@ -492,7 +499,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'GPT models and AI services',
     fields: [
-      { label: 'API Key', key: 'apiKey', type: 'password', required: true, placeholder: 'sk-...' },
+      { label: 'API Key', key: 'apiKey', type: 'password', required: true },
       { label: 'Organization ID', key: 'organizationId', type: 'text', required: false },
     ],
     docsUrl: 'https://platform.openai.com/docs'
@@ -515,6 +522,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     description: 'Google Gemini AI models',
     fields: [
       { label: 'API Key', key: 'apiKey', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
     ]
   },
   {
@@ -606,7 +614,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Custom',
     description: 'Local AI model hosting',
     fields: [
-      { label: 'Base URL', key: 'baseUrl', type: 'url', required: true, placeholder: 'http://localhost:11434' },
+      { label: 'Base URL', key: 'baseUrl', type: 'url', required: true },
     ]
   },
   {
@@ -677,7 +685,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     description: 'Pipedrive sales CRM',
     fields: [
       { label: 'API Token', key: 'apiToken', type: 'password', required: true },
-      { label: 'Company Domain', key: 'domain', type: 'text', required: true, placeholder: 'company-name' },
+      { label: 'Company Domain', key: 'domain', type: 'text', required: true },
     ]
   },
   {
@@ -698,7 +706,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'API Key',
     description: 'Marketing automation platform',
     fields: [
-      { label: 'API URL', key: 'apiUrl', type: 'url', required: true, placeholder: 'https://youraccoun.api-us1.com' },
+      { label: 'API URL', key: 'apiUrl', type: 'url', required: true },
       { label: 'API Key', key: 'apiKey', type: 'password', required: true },
     ]
   },
@@ -754,7 +762,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     fields: [
       { label: 'Access Key ID', key: 'accessKeyId', type: 'text', required: true },
       { label: 'Secret Access Key', key: 'secretAccessKey', type: 'password', required: true },
-      { label: 'Region', key: 'region', type: 'text', required: true, placeholder: 'us-east-1' },
+      { label: 'Region', key: 'region', type: 'text', required: true },
       { label: 'Bucket Name', key: 'bucket', type: 'text', required: false },
     ]
   },
@@ -767,7 +775,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     fields: [
       { label: 'Access Key ID', key: 'accessKeyId', type: 'text', required: true },
       { label: 'Secret Access Key', key: 'secretAccessKey', type: 'password', required: true },
-      { label: 'Region', key: 'region', type: 'text', required: true, placeholder: 'us-east-1' },
+      { label: 'Region', key: 'region', type: 'text', required: true },
     ]
   },
   {
@@ -833,7 +841,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     description: 'GitLab repository management',
     fields: [
       { label: 'Personal Access Token', key: 'accessToken', type: 'password', required: true },
-      { label: 'GitLab Server URL', key: 'server', type: 'url', required: false, placeholder: 'https://gitlab.com' },
+      { label: 'GitLab Server URL', key: 'server', type: 'url', required: false },
     ]
   },
   {
@@ -899,7 +907,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Payment processing',
     fields: [
-      { label: 'Secret Key', key: 'secretKey', type: 'password', required: true, placeholder: 'sk_test_...' },
+      { label: 'Secret Key', key: 'secretKey', type: 'password', required: true },
     ]
   },
   {
@@ -924,7 +932,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'API Key',
     description: 'Shopify store management',
     fields: [
-      { label: 'Shop Name', key: 'shopName', type: 'text', required: true, placeholder: 'your-store' },
+      { label: 'Shop Name', key: 'shopName', type: 'text', required: true },
       { label: 'API Key', key: 'apiKey', type: 'text', required: true },
       { label: 'Password', key: 'password', type: 'password', required: true },
     ]
@@ -994,7 +1002,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Custom',
     description: 'Custom Header Authentication',
     fields: [
-      { label: 'Header Name', key: 'name', type: 'text', required: true, placeholder: 'X-API-Key' },
+      { label: 'Header Name', key: 'name', type: 'text', required: true },
       { label: 'Header Value', key: 'value', type: 'password', required: true },
     ]
   },
@@ -1044,7 +1052,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     description: 'JSON Web Token Authentication',
     fields: [
       { label: 'Secret Key', key: 'secretKey', type: 'password', required: true },
-      { label: 'Token Payload (JSON)', key: 'payload', type: 'textarea', required: true, placeholder: '{"sub": "user_id"}' },
+      { label: 'Token Payload (JSON)', key: 'payload', type: 'textarea', required: true },
     ]
   },
   {
@@ -1054,7 +1062,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Custom',
     description: 'Custom authentication method',
     fields: [
-      { label: 'Authentication Details (JSON)', key: 'authData', type: 'textarea', required: true, placeholder: '{"key": "value"}' },
+      { label: 'Authentication Details (JSON)', key: 'authData', type: 'textarea', required: true },
     ]
   },
 
@@ -1150,7 +1158,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Custom',
     description: 'Apache Kafka event streaming',
     fields: [
-      { label: 'Brokers', key: 'brokers', type: 'text', required: true, placeholder: 'localhost:9092' },
+      { label: 'Brokers', key: 'brokers', type: 'text', required: true },
       { label: 'Client ID', key: 'clientId', type: 'text', required: false },
       { label: 'SASL Username', key: 'username', type: 'text', required: false },
       { label: 'SASL Password', key: 'password', type: 'password', required: false },
@@ -1163,7 +1171,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Custom',
     description: 'MQTT messaging protocol',
     fields: [
-      { label: 'Broker URL', key: 'brokerUrl', type: 'text', required: true, placeholder: 'mqtt://localhost:1883' },
+      { label: 'Broker URL', key: 'brokerUrl', type: 'text', required: true },
       { label: 'Client ID', key: 'clientId', type: 'text', required: false },
       { label: 'Username', key: 'username', type: 'text', required: false },
       { label: 'Password', key: 'password', type: 'password', required: false },
@@ -1180,7 +1188,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     fields: [
       { label: 'Email', key: 'email', type: 'text', required: true },
       { label: 'API Token', key: 'apiToken', type: 'password', required: true },
-      { label: 'Domain', key: 'domain', type: 'text', required: true, placeholder: 'your-domain.atlassian.net' },
+      { label: 'Domain', key: 'domain', type: 'text', required: true },
     ]
   },
   {
@@ -1190,7 +1198,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Zendesk customer support',
     fields: [
-      { label: 'Subdomain', key: 'subdomain', type: 'text', required: true, placeholder: 'your-company' },
+      { label: 'Subdomain', key: 'subdomain', type: 'text', required: true },
       { label: 'Email', key: 'email', type: 'text', required: true },
       { label: 'API Token', key: 'apiToken', type: 'password', required: true },
     ]
@@ -1265,7 +1273,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Supabase backend platform',
     fields: [
-      { label: 'Project URL', key: 'url', type: 'url', required: true, placeholder: 'https://xxx.supabase.co' },
+      { label: 'Project URL', key: 'url', type: 'url', required: true },
       { label: 'API Key', key: 'apiKey', type: 'password', required: true },
     ]
   },

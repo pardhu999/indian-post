@@ -1,0 +1,832 @@
+/**
+ * SMTP Integration Credentials Service
+ *
+ * Integrates with the backend SMTP credentials API:
+ *
+ * POST http://192.168.100.116:8000/integrations/smtp/config
+ */
+
+import { ApiError } from '../../errors/handler';
+
+const SMTP_INTEGRATION_BASE_URL = 'http://192.168.100.208:8000';
+
+export interface SMTPCredentialRequest {
+  credential_name: string;
+  host: string;
+  port: number;
+  username: string;
+  password: string;
+}
+
+export interface SMTPCredentialResponse {
+  id?: string;
+  credential_name: string;
+  host?: string;
+  port?: number;
+  username?: string;
+  created_at?: string;
+  // Include the raw backend payload so callers can inspect additional fields if needed
+  [key: string]: any;
+}
+
+export interface TelegramCredentialRequest {
+  credential_name: string;
+  bot_token: string;
+}
+
+export interface TelegramCredentialResponse {
+  id?: string;
+  credential_name: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface AirtableCredentialRequest {
+  credential_name: string;
+  api_key: string;
+}
+
+export interface AirtableCredentialResponse {
+  id?: string;
+  credential_name: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface JWTCredentialRequest {
+  credential_name: string;
+  secret_key: string;
+  payload: Record<string, any>;
+}
+
+export interface JWTCredentialResponse {
+  id?: string;
+  credential_name: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface OAuthCredentialRequest {
+  credential_name: string;
+  client_id: string;
+  client_secret: string;
+  oauth_scopes: string;
+}
+
+export interface OAuthCredentialResponse {
+  id?: string;
+  credential_name: string;
+  provider?: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface ApiTokenCredentialRequest {
+  credential_name: string;
+  access_token: string;
+}
+
+export interface ApiTokenCredentialResponse {
+  id?: string;
+  credential_name: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface IntegrationUrl {
+  id: number;
+  name: string;
+  url: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface IntegrationUrlsResponse {
+  urls: IntegrationUrl[];
+}
+
+export interface IntegrationRedirect {
+  id: number;
+  integration_name: string;
+  redirect_uri: string;
+  created_at: string;
+}
+
+export interface TwilioCredentialRequest {
+  credential_name: string;
+  account_sid: string;
+  auth_token: string;
+}
+
+export interface TwilioCredentialResponse {
+  id?: string;
+  credential_name: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface HuggingFaceCredentialRequest {
+  credential_name: string;
+  api_token: string;
+}
+
+export interface HuggingFaceCredentialResponse {
+  id?: string;
+  credential_name: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface GroqCredentialRequest {
+  credential_name: string;
+  api_key: string;
+}
+
+export interface GroqCredentialResponse {
+  id?: string;
+  credential_name: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface OpenAICredentialRequest {
+  credentialName: string;
+  apiKey: string;
+  organizationId?: string;
+}
+
+export interface OpenAICredentialResponse {
+  id?: string;
+  credentialName?: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface TrelloCredentialRequest {
+  credentialName: string;
+  apiKey: string;
+  apiToken: string;
+}
+
+export interface TrelloCredentialResponse {
+  id?: string;
+  credentialName?: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface GitHubCredentialRequest {
+  credentialName: string;
+  personalAccessToken: string;
+}
+
+export interface GitHubCredentialResponse {
+  id?: string;
+  credentialName?: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface GitLabCredentialRequest {
+  credentialName: string;
+  personalAccessToken: string;
+  serverUrl: string;
+}
+
+export interface GitLabCredentialResponse {
+  id?: string;
+  credentialName?: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+/**
+ * Create SMTP credential in backend
+ */
+export async function createSMTPCredential(
+  payload: SMTPCredentialRequest
+): Promise<SMTPCredentialResponse> {
+  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/smtp/config`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach SMTP credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `SMTP credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'SMTP_ERROR', data?.errors);
+  }
+
+  return data as SMTPCredentialResponse;
+}
+
+/**
+ * Create Telegram credential in backend
+ */
+export async function createTelegramCredential(
+  payload: TelegramCredentialRequest
+): Promise<TelegramCredentialResponse> {
+  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/telegram/config`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Telegram credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Telegram credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'TELEGRAM_ERROR', data?.errors);
+  }
+
+  return data as TelegramCredentialResponse;
+}
+
+/**
+ * Create Airtable credential in backend
+ */
+export async function createAirtableCredential(
+  payload: AirtableCredentialRequest
+): Promise<AirtableCredentialResponse> {
+  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/airtable/config`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Airtable credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Airtable credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'AIRTABLE_ERROR', data?.errors);
+  }
+
+  return data as AirtableCredentialResponse;
+}
+
+/**
+ * Create JWT Auth credential in backend
+ */
+export async function createJWTCredential(
+  payload: JWTCredentialRequest
+): Promise<JWTCredentialResponse> {
+  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/jwt/configure`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach JWT Auth credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `JWT Auth credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'JWT_ERROR', data?.errors);
+  }
+
+  return data as JWTCredentialResponse;
+}
+
+/**
+ * Create generic OAuth2 credential in backend
+ * Used by multiple OAuth integrations (Gmail, Slack, Discord, etc.)
+ */
+export async function createOAuthCredential(
+  payload: OAuthCredentialRequest
+): Promise<OAuthCredentialResponse> {
+  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/oauth-credentials/`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach OAuth credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `OAuth credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'OAUTH_ERROR', data?.errors);
+  }
+
+  return data as OAuthCredentialResponse;
+}
+
+/**
+ * Create generic API token credential in backend
+ * Used by token-based APIs like Slack API, Facebook Graph API, Intercom API
+ */
+export async function createApiTokenCredential(
+  payload: ApiTokenCredentialRequest
+): Promise<ApiTokenCredentialResponse> {
+  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/api-credentials/`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach API token credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `API token credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'API_TOKEN_ERROR', data?.errors);
+  }
+
+  return data as ApiTokenCredentialResponse;
+}
+
+/**
+ * Fetch integration URLs from backend
+ * GET /integrations/urls/
+ */
+export async function getIntegrationUrls(
+  skip: number = 0,
+  limit: number = 100
+): Promise<IntegrationUrl[]> {
+  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/urls/?skip=${skip}&limit=${limit}`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        accept: 'application/json',
+      },
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach integration URLs service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Failed to fetch integration URLs with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'INTEGRATION_URLS_ERROR', data?.errors);
+  }
+
+  // Backend returns array directly
+  return Array.isArray(data) ? data as IntegrationUrl[] : [];
+}
+
+/**
+ * Fetch integration redirect URIs from backend
+ * GET /integrations/integration-redirects/
+ */
+export async function getIntegrationRedirects(
+  skip: number = 0,
+  limit: number = 100
+): Promise<IntegrationRedirect[]> {
+  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/integration-redirects/?skip=${skip}&limit=${limit}`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        accept: 'application/json',
+      },
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach integration redirects service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Failed to fetch integration redirects with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'INTEGRATION_REDIRECTS_ERROR', data?.errors);
+  }
+
+  // Backend returns array directly
+  return Array.isArray(data) ? data as IntegrationRedirect[] : [];
+}
+
+/**
+ * Create Twilio credential in backend
+ * POST /api/twilio/credentials
+ */
+export async function createTwilioCredential(
+  payload: TwilioCredentialRequest
+): Promise<TwilioCredentialResponse> {
+  const url = `${SMTP_INTEGRATION_BASE_URL}/api/twilio/credentials`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Twilio credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Twilio credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'TWILIO_ERROR', data?.errors);
+  }
+
+  return data as TwilioCredentialResponse;
+}
+
+/**
+ * Create HuggingFace credential in backend
+ * POST /api/huggingface/credentials
+ */
+export async function createHuggingFaceCredential(
+  payload: HuggingFaceCredentialRequest
+): Promise<HuggingFaceCredentialResponse> {
+  const url = `${SMTP_INTEGRATION_BASE_URL}/api/huggingface/credentials`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach HuggingFace credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `HuggingFace credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'HUGGINGFACE_ERROR', data?.errors);
+  }
+
+  return data as HuggingFaceCredentialResponse;
+}
+
+/**
+ * Create Groq credential in backend
+ * POST /groq/credentials/save
+ */
+export async function createGroqCredential(
+  payload: GroqCredentialRequest
+): Promise<GroqCredentialResponse> {
+  const url = `${SMTP_INTEGRATION_BASE_URL}/groq/credentials/save`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Groq credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Groq credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'GROQ_ERROR', data?.errors);
+  }
+
+  return data as GroqCredentialResponse;
+}
+
+/**
+ * Create OpenAI credential in backend
+ * POST /api/credentials/openai/save
+ */
+export async function createOpenAICredential(
+  payload: OpenAICredentialRequest
+): Promise<OpenAICredentialResponse> {
+  const url = `${SMTP_INTEGRATION_BASE_URL}/api/credentials/openai/save`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach OpenAI credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `OpenAI credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'OPENAI_ERROR', data?.errors);
+  }
+
+  return data as OpenAICredentialResponse;
+}
+
+/**
+ * Create Trello credential in backend
+ * POST /api/trello/save-credential
+ */
+export async function createTrelloCredential(
+  payload: TrelloCredentialRequest
+): Promise<TrelloCredentialResponse> {
+  const url = `${SMTP_INTEGRATION_BASE_URL}/api/trello/save-credential`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Trello credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Trello credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'TRELLO_ERROR', data?.errors);
+  }
+
+  return data as TrelloCredentialResponse;
+}
+
+/**
+ * Create GitHub credential in backend
+ * POST /api/github/save-credential
+ */
+export async function createGitHubCredential(
+  payload: GitHubCredentialRequest
+): Promise<GitHubCredentialResponse> {
+  const url = `${SMTP_INTEGRATION_BASE_URL}/api/github/save-credential`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach GitHub credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `GitHub credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'GITHUB_ERROR', data?.errors);
+  }
+
+  return data as GitHubCredentialResponse;
+}
+
+/**
+ * Create GitLab credential in backend
+ * POST /api/gitlab/save-credential
+ */
+export async function createGitLabCredential(
+  payload: GitLabCredentialRequest
+): Promise<GitLabCredentialResponse> {
+  const url = `${SMTP_INTEGRATION_BASE_URL}/api/gitlab/save-credential`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach GitLab credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `GitLab credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'GITLAB_ERROR', data?.errors);
+  }
+
+  return data as GitLabCredentialResponse;
+}
+
+export default {
+  createSMTPCredential,
+  createTelegramCredential,
+  createAirtableCredential,
+  createJWTCredential,
+  createOAuthCredential,
+  createApiTokenCredential,
+  getIntegrationUrls,
+  getIntegrationRedirects,
+  createTwilioCredential,
+  createHuggingFaceCredential,
+  createGroqCredential,
+  createOpenAICredential,
+  createTrelloCredential,
+  createGitHubCredential,
+  createGitLabCredential,
+};
+
+

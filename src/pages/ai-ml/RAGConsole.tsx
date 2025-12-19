@@ -1,3 +1,4 @@
+import React, { useState, useRef, useEffect } from 'react';
 import { PageHeader } from '../../components/ip2/PageHeader';
 import { Card } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
@@ -73,7 +74,6 @@ import {
   Maximize2,
   Minimize2
 } from 'lucide-react';
-import { useState, useRef, useEffect } from 'react';
 import { toast } from 'sonner';
 
 interface Message {
@@ -137,6 +137,7 @@ export function RAGConsole() {
     model: 'gpt-4'
   });
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [stats, setStats] = useState({
     totalQueries: 1248,
     avgResponseTime: 1.2,
@@ -144,6 +145,7 @@ export function RAGConsole() {
     knowledgeBases: 4
   });
   const [isChatExpanded, setIsChatExpanded] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [selectedHistoryItem, setSelectedHistoryItem] = useState<number | null>(null);
 
   const chatHistory = [
@@ -341,7 +343,21 @@ export function RAGConsole() {
   };
 
   const handleUploadDocuments = () => {
-    toast.info('Opening document upload dialog...');
+    if (fileInputRef.current) {
+      fileInputRef.current.click();
+    }
+  };
+
+  const handleFileChange = (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(false);
+    toast.info(`File selected: ${file.name}`);
+    // Reset the input so the same file can be selected again if needed
+    event.target.value = '';
   };
 
   const handleSearchSources = (query: string) => {
@@ -376,6 +392,14 @@ export function RAGConsole() {
 
   return (
     <div className="p-8 bg-[#F4F6FA] min-h-screen">
+      {/* Hidden file input for document upload */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        className="hidden"
+        onChange={handleFileChange}
+      />
       <PageHeader
         title="Unified RAG Console"
         subtitle="Conversational AI interface for querying organizational knowledge"
@@ -515,9 +539,10 @@ export function RAGConsole() {
                 size="sm"
                 onClick={handleUploadDocuments}
                 className="gap-2"
+                disabled={isUploading}
               >
                 <Upload className="w-4 h-4" />
-                Upload
+                {isUploading ? 'Uploading...' : 'Upload'}
               </Button>
             </div>
           </div>
