@@ -8,9 +8,7 @@ import {
   Download, 
   Trash2, 
   ChevronDown,
-  ChevronUp,
-  Search,
-  Filter
+  ChevronUp
 } from 'lucide-react';
 
 interface LogEntry {

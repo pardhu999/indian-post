@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Terminal, X, ChevronUp, ChevronDown, Trash2 } from 'lucide-react';
+import { Terminal, ChevronUp, ChevronDown, Trash2 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../ui/tabs';
 
 const consoleOutput = [

@@ -585,7 +585,7 @@ export function FraudDetection() {
       </div>
 
       {/* Trend Analysis */}
-      <Card className="p-6 bg-white rounded-xl shadow-sm border-none mb-6">
+        <Card className="p-6 bg-white rounded-xl shadow-sm border-none mb-6">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-[20px] font-medium text-[#1A1A1A]">Detection Trends</h3>
           <div className="flex items-center gap-2">
@@ -868,7 +868,7 @@ export function FraudDetection() {
               </TabsContent>
 
               <TabsContent value="analysis" className="space-y-4 py-4">
-                <div className="p-4 bg-gradient-to-br from-[#C21807]/10 to-[#F5C518]/10 rounded-lg">
+                <div className="p-4 bg-linear-to-br from-[#C21807]/10 to-[#F5C518]/10 rounded-lg">
                   <div className="flex items-center gap-2 mb-3">
                     <Brain className="w-5 h-5 text-[#C21807]" />
                     <h4 className="font-semibold text-[#1A1A1A]">AI Analysis</h4>

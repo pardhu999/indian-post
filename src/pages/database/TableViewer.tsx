@@ -36,7 +36,6 @@ import {
   ArrowLeft,
   Download,
   RefreshCw,
-  Filter,
   Search,
   ChevronLeft,
   ChevronRight,
@@ -55,19 +54,14 @@ import {
   HardDrive,
   Clock,
   Eye,
-  Edit,
-  Trash2,
-  Plus,
   FileCode,
-  Copy,
-  CheckCircle2,
-  AlertCircle,
   Loader2,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { toast } from 'sonner@2.0.3';
+import { toast } from 'sonner';
 import { ScrollArea } from '../../components/ui/scroll-area';
 import { Textarea } from '../../components/ui/textarea';
+import { connectionsService, TableDetailsResponse } from '../../api/services/database/connections.service';
 
 interface Column {
   name: string;
@@ -95,72 +89,15 @@ interface TableViewerProps {
   tableName?: string;
 }
 
-// Generate sample data based on column type
-const generateSampleData = (columns: Column[], rowCount: number = 10): any[] => {
-  const data: any[] = [];
-  
-  for (let i = 0; i < rowCount; i++) {
-    const row: any = {};
-    columns.forEach(column => {
-      const type = column.type.toLowerCase();
-      
-      if (column.name === 'id' || column.name.includes('_id') || column.primaryKey) {
-        row[column.name] = i + 1;
-      } else if (type.includes('varchar') || type.includes('text') || type.includes('string')) {
-        if (column.name.includes('email')) {
-          row[column.name] = `user${i + 1}@indiapost.gov.in`;
-        } else if (column.name.includes('name')) {
-          row[column.name] = `Sample Name ${i + 1}`;
-        } else if (column.name.includes('address')) {
-          row[column.name] = `${i + 1}, Sample Street, New Delhi`;
-        } else if (column.name.includes('status')) {
-          const statuses = ['active', 'pending', 'completed', 'cancelled'];
-          row[column.name] = statuses[Math.floor(Math.random() * statuses.length)];
-        } else {
-          row[column.name] = `Sample Data ${i + 1}`;
-        }
-      } else if (type.includes('int') || type.includes('number')) {
-        row[column.name] = Math.floor(Math.random() * 10000);
-      } else if (type.includes('decimal') || type.includes('float')) {
-        row[column.name] = (Math.random() * 10000).toFixed(2);
-      } else if (type.includes('bool')) {
-        row[column.name] = Math.random() > 0.5;
-      } else if (type.includes('date') || type.includes('time')) {
-        const date = new Date();
-        date.setDate(date.getDate() - Math.floor(Math.random() * 30));
-        row[column.name] = date.toISOString().split('T')[0];
-      } else if (type.includes('object') || type.includes('json')) {
-        row[column.name] = '{ "key": "value" }';
-      } else {
-        row[column.name] = column.nullable && Math.random() > 0.7 ? null : `Data ${i + 1}`;
-      }
-    });
-    data.push(row);
-  }
-  
-  return data;
-};
-
-// Default table data if not provided
-const defaultTableData: TableData = {
-  name: 'users',
-  rowCount: 15847,
-  size: '2.4 MB',
-  lastUpdated: '2 hours ago',
-  columns: [
-    { name: 'id', type: 'INTEGER', nullable: false, primaryKey: true },
-    { name: 'username', type: 'VARCHAR(255)', nullable: false },
-    { name: 'email', type: 'VARCHAR(255)', nullable: false },
-    { name: 'password_hash', type: 'VARCHAR(255)', nullable: false },
-    { name: 'created_at', type: 'TIMESTAMP', nullable: false, defaultValue: 'CURRENT_TIMESTAMP' },
-    { name: 'updated_at', type: 'TIMESTAMP', nullable: true },
-    { name: 'is_active', type: 'BOOLEAN', nullable: false, defaultValue: 'true' },
-  ],
-};
-
 export function TableViewer({ onNavigate, connectionId, connectionName, dbType, tableName }: TableViewerProps) {
-  const [tableData, setTableData] = useState<TableData>(defaultTableData);
-  const [sampleData, setSampleData] = useState<any[]>([]);
+  const [tableData, setTableData] = useState<TableData>({
+    name: tableName || 'table',
+    rowCount: 0,
+    size: '-',
+    lastUpdated: '-',
+    columns: [],
+  });
+  const [rows, setRows] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('data');
   const [searchQuery, setSearchQuery] = useState('');
@@ -173,31 +110,75 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
   const [showExportDialog, setShowExportDialog] = useState(false);
 
   useEffect(() => {
-    loadTableData();
-  }, [tableName]);
+    const load = async () => {
+      if (!connectionId || !tableName) {
+        setIsLoading(false);
+        return;
+      }
 
-  const loadTableData = async () => {
-    setIsLoading(true);
-    
-    // Simulate loading delay
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    // If table name is provided, use it, otherwise use default
-    if (tableName) {
-      setTableData({ ...defaultTableData, name: tableName });
-    }
-    
-    // Generate sample data
-    const data = generateSampleData(tableData.columns, 50);
-    setSampleData(data);
-    
-    setIsLoading(false);
-  };
+      setIsLoading(true);
+
+      try {
+        const details: TableDetailsResponse = await connectionsService.getTableDetails(
+          connectionId,
+          tableName
+        );
+
+        setTableData({
+          name: details.table_name,
+          rowCount: 0,
+          size: '-',
+          lastUpdated: '-',
+          columns: details.columns.map((col) => ({
+            name: col.name,
+            type: col.type,
+            nullable: col.nullable,
+            primaryKey: col.constraints?.includes('PRIMARY KEY') ?? false,
+            defaultValue: col.default || undefined,
+          })),
+        });
+
+        // Backend currently does not provide row data here; keep empty until wired.
+        setRows([]);
+      } catch (error) {
+        console.error('Failed to load table details', error);
+        toast.error('Failed to load table details');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    load();
+  }, [connectionId, tableName]);
 
   const handleRefresh = async () => {
+    if (!connectionId || !tableName) return;
+
     toast.loading('Refreshing table data...');
-    await loadTableData();
-    toast.success('Table data refreshed');
+    try {
+      const details: TableDetailsResponse = await connectionsService.getTableDetails(
+        connectionId,
+        tableName
+      );
+
+      setTableData((prev) => ({
+        ...prev,
+        name: details.table_name,
+        columns: details.columns.map((col) => ({
+          name: col.name,
+          type: col.type,
+          nullable: col.nullable,
+          primaryKey: col.constraints?.includes('PRIMARY KEY') ?? false,
+          defaultValue: col.default || undefined,
+        })),
+      }));
+
+      setRows([]);
+      toast.success('Table metadata refreshed');
+    } catch (error) {
+      console.error('Failed to refresh table details', error);
+      toast.error('Failed to refresh table details');
+    }
   };
 
   const handleBack = () => {
@@ -223,7 +204,7 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
   };
 
   // Filter data based on search
-  const filteredData = sampleData.filter(row => {
+  const filteredData = rows.filter(row => {
     if (!searchQuery) return true;
     return Object.values(row).some(value => 
       String(value).toLowerCase().includes(searchQuery.toLowerCase())
@@ -243,30 +224,11 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
       return;
     }
 
+    // Simulate executing state; real backend wiring can reuse this.
     setIsExecutingQuery(true);
-    const toastId = toast.loading('Executing query...');
-
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      // Simulate query execution
-      const success = Math.random() > 0.2;
-      
-      if (success) {
-        toast.success('Query executed successfully', {
-          description: `${Math.floor(Math.random() * 100)} rows affected`,
-          id: toastId,
-        });
-        setShowQueryDialog(false);
-        await loadTableData();
-      } else {
-        toast.error('Query execution failed', {
-          description: 'Syntax error near line 1',
-          id: toastId,
-        });
-      }
-    } catch (error) {
-      toast.error('Failed to execute query', { id: toastId });
+      // Backend query execution is not wired yet; avoid fake results.
+      toast.info('Query execution API is not configured yet. No mock data will be shown.');
     } finally {
       setIsExecutingQuery(false);
     }
@@ -710,7 +672,7 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
           {/* Statistics Tab */}
           <TabsContent value="stats" className="p-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Card className="p-6 bg-gradient-to-br from-[#C21807]/5 to-[#C21807]/10 border-none">
+              <Card className="p-6 bg-linear-to-br from-[#C21807]/5 to-[#C21807]/10 border-none">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-12 h-12 rounded-lg bg-[#C21807]/20 flex items-center justify-center">
                     <Activity className="w-6 h-6 text-[#C21807]" />
@@ -736,7 +698,7 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
                 </div>
               </Card>
 
-              <Card className="p-6 bg-gradient-to-br from-[#2E7D32]/5 to-[#2E7D32]/10 border-none">
+              <Card className="p-6 bg-linear-to-br from-[#2E7D32]/5 to-[#2E7D32]/10 border-none">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-12 h-12 rounded-lg bg-[#2E7D32]/20 flex items-center justify-center">
                     <TrendingUp className="w-6 h-6 text-[#2E7D32]" />

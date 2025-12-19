@@ -15,9 +15,8 @@ import {
   Edit3,
   Copy,
   Trash2,
-  TrendingUp,
   Activity,
-  Calendar
+  Calendar,
 } from 'lucide-react';
 
 interface AgentCardProps {
@@ -53,7 +52,7 @@ export function AgentCard({ agent, onEdit, onDuplicate, onDelete, onToggleStatus
     <Card className="p-5 bg-white hover:shadow-lg transition-all border border-[#E0E3E6] group cursor-pointer">
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-start gap-3">
-          <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-[#C21807] to-[#F5C518] flex items-center justify-center flex-shrink-0">
+          <div className="w-12 h-12 rounded-lg bg-linear-to-br from-[#C21807] to-[#F5C518] flex items-center justify-center shrink-0">
             <Bot className="w-6 h-6 text-white" />
           </div>
           <div>

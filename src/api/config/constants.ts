@@ -80,7 +80,7 @@ export const API_ENDPOINTS = {
   },
   
   RAG: {
-    QUERY: '/rag/query',
+    QUERY: '/api/query',
     SOURCES: '/rag/sources',
     HISTORY: '/rag/history',
   },
@@ -98,18 +98,29 @@ export const API_ENDPOINTS = {
     ANALYZE: '/fraud/analyze',
   },
   
-  // Database endpoints
+  // Database endpoints (FastAPI database service)
   DATABASE: {
-    CONNECTIONS: '/database/connections',
-    CREATE_CONNECTION: '/database/connections',
-    GET_CONNECTION: (id: string) => `/database/connections/${id}`,
-    UPDATE_CONNECTION: (id: string) => `/database/connections/${id}`,
-    DELETE_CONNECTION: (id: string) => `/database/connections/${id}`,
-    TEST_CONNECTION: (id: string) => `/database/connections/${id}/test`,
-    HIERARCHY: (id: string) => `/database/connections/${id}/hierarchy`,
-    QUERY: (id: string) => `/database/connections/${id}/query`,
-    TABLES: (id: string) => `/database/connections/${id}/tables`,
-    TABLE_DATA: (id: string, table: string) => `/database/connections/${id}/tables/${table}`,
+    /**
+     * NOTE:
+     * Backend routes are mounted under `/database`:
+     * - POST   /api/v1/database/connect
+     * - GET    /api/v1/database/databases
+     * - GET    /api/v1/database/databases/{dbId}/hierarchy
+     * - GET    /api/v1/database/databases/{dbId}/object-details?table_name=...
+     * - DELETE /api/v1/database/databases/{dbId}
+     */
+    // List all database connections
+    CONNECTIONS: '/database/databases',
+    // Create/connect a new database
+    CONNECT: '/database/connect',
+    // Get a single database connection (summary)
+    GET_CONNECTION: (id: string) => `/database/databases/${id}`,
+    // Delete a database connection
+    DELETE_CONNECTION: (id: string) => `/database/databases/${id}`,
+    // Get database hierarchy (tables, views, functions, triggers)
+    OBJECTS: (id: string) => `/database/databases/${id}/hierarchy`,
+    // Get table details (columns, ddl, indexes, constraints) via query param
+    TABLE_DETAILS_BASE: (id: string) => `/database/databases/${id}/object-details`,
   },
   
   // Mail & Logistics

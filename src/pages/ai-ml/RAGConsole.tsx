@@ -4,9 +4,7 @@ import { Card } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
-import { Textarea } from '../../components/ui/textarea';
 import { Badge } from '../../components/ui/badge';
-import { Progress } from '../../components/ui/progress';
 import {
   Dialog,
   DialogContent,
@@ -28,12 +26,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '../../components/ui/tabs';
 import { 
   MessageCircle, 
   Send, 
@@ -49,32 +41,20 @@ import {
   Trash2,
   MoreVertical,
   Plus,
-  Search,
-  Filter,
   TrendingUp,
-  BarChart3,
-  Users,
   Clock,
-  Zap,
-  Brain,
-  ChevronDown,
   FileSearch,
-  AlertCircle,
-  CheckCircle2,
   XCircle,
-  Sparkles,
   History,
   Share2,
   Bookmark,
   ThumbsUp,
   ThumbsDown,
   ExternalLink,
-  Eye,
-  Play,
-  Maximize2,
-  Minimize2
+  Maximize2
 } from 'lucide-react';
 import { toast } from 'sonner';
+import ragConsoleApi from '@/api/services/rag/ragconsoleapi';
 
 interface Message {
   id: number;
@@ -102,14 +82,6 @@ const initialKnowledgeSources: KnowledgeSource[] = [
   { name: 'Training Materials', icon: BookOpen, records: '678', status: 'active', lastSync: '15 mins ago', size: '32.1 MB' },
 ];
 
-const suggestedQuestions = [
-  'What is the complaint resolution process?',
-  'Show delivery SLA for priority mail',
-  'Explain banking transaction limits',
-  'How to handle RTI requests?',
-  'What are the fraud detection policies?',
-  'How to process international shipments?',
-];
 
 export function RAGConsole() {
   const [messages, setMessages] = useState<Message[]>([
@@ -139,23 +111,34 @@ export function RAGConsole() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [stats, setStats] = useState({
-    totalQueries: 1248,
-    avgResponseTime: 1.2,
-    accuracy: 96.5,
-    knowledgeBases: 4
+    totalQueries: 0,
+    avgResponseTime: 0,
+    accuracy: 0,
+    knowledgeBases: 0
   });
   const [isChatExpanded, setIsChatExpanded] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [selectedHistoryItem, setSelectedHistoryItem] = useState<number | null>(null);
-
-  const chatHistory = [
-    { id: 1, date: 'Today, 2:30 PM', query: 'What is the complaint resolution process?', responses: 3 },
-    { id: 2, date: 'Today, 11:45 AM', query: 'Show delivery SLA for priority mail', responses: 2 },
-    { id: 3, date: 'Yesterday, 4:20 PM', query: 'Explain banking transaction limits', responses: 4 },
-    { id: 4, date: 'Yesterday, 10:15 AM', query: 'How to handle RTI requests?', responses: 2 },
-    { id: 5, date: 'Dec 14, 3:15 PM', query: 'International shipment processing', responses: 5 },
-    { id: 6, date: 'Dec 14, 9:30 AM', query: 'Fraud detection policies', responses: 3 },
-  ];
+  const [sessionId] = useState(() => {
+    // Get or create session ID from localStorage
+    let sessionId = localStorage.getItem('rag_session_id');
+    if (!sessionId) {
+      sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      localStorage.setItem('rag_session_id', sessionId);
+    }
+    return sessionId;
+  });
+  const [userId] = useState(() => {
+    // Get or create user ID from localStorage
+    let userId = localStorage.getItem('rag_user_id');
+    if (!userId) {
+      userId = `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      localStorage.setItem('rag_user_id', userId);
+    }
+    return userId;
+  });
+  const [responseTimes, setResponseTimes] = useState<number[]>([]);
+  const [chatHistory, setChatHistory] = useState<Array<{ id: number; date: string; query: string; responses: number }>>([]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -165,67 +148,82 @@ export function RAGConsole() {
     scrollToBottom();
   }, [messages]);
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!input.trim()) {
       toast.error('Please enter a question');
       return;
     }
 
+    const queryText = input.trim();
     const userMessage: Message = {
       id: messages.length + 1,
       type: 'user',
-      content: input,
+      content: queryText,
       timestamp: new Date().toLocaleTimeString(),
     };
 
     setMessages([...messages, userMessage]);
     setInput('');
     setIsTyping(true);
-    setStats({ ...stats, totalQueries: stats.totalQueries + 1 });
 
-    // Simulate AI response
-    setTimeout(() => {
+    try {
+      const response = await ragConsoleApi.query({
+        session_id: sessionId,
+        user_id: userId,
+        query: queryText,
+      });
+
+      const backendResponseTime = response.response_time_ms / 1000; // Convert to seconds
+
+      // Map backend response to frontend format
       const aiResponse: Message = {
         id: messages.length + 2,
         type: 'ai',
-        content: generateResponse(input),
-        sources: [
-          { name: 'Mail Operations Manual', confidence: 96, url: '#manual' },
-          { name: 'Service Guidelines 2024', confidence: 92, url: '#guidelines' },
-          { name: 'Departmental Circular DB', confidence: 88, url: '#circulars' },
-        ],
+        content: response.data.summary || response.data.title || 'No response received',
+        sources: response.data.sources?.map((source: any, idx: number) => ({
+          name: source.name || `Source ${idx + 1}`,
+          confidence: source.confidence || 0,
+          url: source.url,
+        })) || [],
         timestamp: new Date().toLocaleTimeString(),
       };
-      
+
       setMessages(prev => [...prev, aiResponse]);
-      setIsTyping(false);
+      
+      // Update stats
+      const newResponseTimes = [...responseTimes, backendResponseTime];
+      setResponseTimes(newResponseTimes);
+      const avgResponseTime = newResponseTimes.reduce((a, b) => a + b, 0) / newResponseTimes.length;
+      
+      setStats(prev => ({
+        totalQueries: prev.totalQueries + 1,
+        avgResponseTime: parseFloat(avgResponseTime.toFixed(2)),
+        accuracy: prev.accuracy, // Keep existing or calculate from sources
+        knowledgeBases: prev.knowledgeBases,
+      }));
+
+      // Update chat history
+      const historyItem = {
+        id: Date.now(),
+        date: new Date().toLocaleString(),
+        query: queryText,
+        responses: 1,
+      };
+      setChatHistory(prev => [historyItem, ...prev].slice(0, 20)); // Keep last 20
+
       toast.success('Response generated successfully');
-    }, 1500);
-  };
-
-  const generateResponse = (query: string) => {
-    const lowerQuery = query.toLowerCase();
-    
-    if (lowerQuery.includes('complaint')) {
-      return 'The complaint resolution process requires initial categorization, severity assessment, and automated routing to the appropriate team. Average resolution time is 48 hours. All complaints are logged in the centralized system with unique tracking IDs.';
-    } else if (lowerQuery.includes('delivery') || lowerQuery.includes('sla')) {
-      return 'Priority mail SLA: Domestic - 24-48 hours, International - 3-7 days. Express delivery - Same day within city, Next day intercity. All deliveries are tracked in real-time with automatic notifications.';
-    } else if (lowerQuery.includes('banking') || lowerQuery.includes('transaction')) {
-      return 'Banking transaction limits: Individual - ₹2 lakh per day, Business - ₹10 lakh per day. All transactions above ₹50,000 require additional verification. NEFT/RTGS available 24/7 with instant confirmation.';
-    } else if (lowerQuery.includes('rti')) {
-      return 'RTI requests must be processed within 30 days. Applications should be submitted via the official portal or in person at designated offices. Public Information Officers are responsible for timely responses.';
-    } else if (lowerQuery.includes('fraud')) {
-      return 'Fraud detection uses AI-powered algorithms monitoring transactions in real-time. Suspicious activities trigger automatic alerts. All staff must complete quarterly fraud awareness training.';
-    } else if (lowerQuery.includes('international') || lowerQuery.includes('shipment')) {
-      return 'International shipments require customs declaration forms, proper packaging, and prohibited items check. Processing time: 2-3 business days. Track using international tracking number.';
-    } else {
-      return `Based on the departmental knowledge base: I found relevant information about "${query}". This data is current as of the latest sync and has been verified across multiple sources.`;
+    } catch (error: any) {
+      const errorMessage: Message = {
+        id: messages.length + 2,
+        type: 'ai',
+        content: `Error: ${error?.message || 'Failed to get response from RAG system'}`,
+        timestamp: new Date().toLocaleTimeString(),
+      };
+      setMessages(prev => [...prev, errorMessage]);
+      toast.error(error?.message || 'Failed to get response');
+    } finally {
+      setIsTyping(false);
     }
-  };
-
-  const handleQuestionClick = (question: string) => {
-    setInput(question);
-    toast.info('Question loaded - click Send to submit');
   };
 
   const handleSourceClick = (source: KnowledgeSource) => {
@@ -273,11 +271,6 @@ export function RAGConsole() {
     document.body.removeChild(textArea);
   };
 
-  const handleDeleteMessage = (messageId: number) => {
-    setMessages(messages.filter(m => m.id !== messageId));
-    toast.success('Message deleted');
-  };
-
   const handleRateMessage = (messageId: number, rating: 'helpful' | 'not-helpful') => {
     setMessages(messages.map(m => 
       m.id === messageId ? { ...m, rating } : m
@@ -293,7 +286,7 @@ export function RAGConsole() {
     toast.success(message?.bookmarked ? 'Bookmark removed' : 'Message bookmarked');
   };
 
-  const handleShareMessage = (content: string) => {
+  const handleShareMessage = () => {
     toast.success('Share link copied to clipboard');
   };
 
@@ -348,16 +341,25 @@ export function RAGConsole() {
     }
   };
 
-  const handleFileChange = (
+  const handleFileChange = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    setIsUploading(false);
-    toast.info(`File selected: ${file.name}`);
-    // Reset the input so the same file can be selected again if needed
-    event.target.value = '';
+    try {
+      setIsUploading(true);
+      const toastId = toast.loading(`Uploading ${file.name}...`);
+
+      // File upload endpoint not provided in API, show info message
+      toast.info('File upload functionality will be available soon', { id: toastId });
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to upload file');
+    } finally {
+      setIsUploading(false);
+      // Reset the input so the same file can be selected again if needed
+      event.target.value = '';
+    }
   };
 
   const handleSearchSources = (query: string) => {
@@ -700,7 +702,7 @@ export function RAGConsole() {
                               variant="ghost"
                               size="sm"
                               className="h-7 px-2"
-                              onClick={() => handleShareMessage(message.content)}
+                              onClick={handleShareMessage}
                             >
                               <Share2 className="w-3 h-3 mr-1" />
                               Share

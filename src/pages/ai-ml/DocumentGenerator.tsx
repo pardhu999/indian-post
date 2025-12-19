@@ -465,7 +465,7 @@ export function DocumentGenerator() {
           <p className="text-sm text-[#2E7D32]">-20% faster</p>
         </Card>
 
-        <Card 
+          <Card 
           className="p-6 bg-white rounded-xl shadow-sm border-none cursor-pointer hover:shadow-lg transition-shadow"
           onClick={handleTemplatesUsedClick}
         >
@@ -552,16 +552,16 @@ export function DocumentGenerator() {
                     onClick={() => handleTemplateClick(template.id)}
                     className={`w-full flex items-center gap-3 p-3 rounded-lg transition-all group ${
                       selectedTemplate === template.id
-                        ? 'bg-gradient-to-r from-[#C21807] to-[#F5C518] text-white'
+                              ? 'bg-linear-to-r from-[#C21807] to-[#F5C518] text-white'
                         : 'bg-[#F5F7FA] hover:bg-[#E0E3E6] text-[#1A1A1A]'
                     }`}
                   >
-                    <Icon className="w-5 h-5 flex-shrink-0" />
+                    <Icon className="w-5 h-5 shrink-0" />
                     <div className="flex-1 text-left min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="text-sm font-medium truncate">{template.name}</p>
                         {template.isFavorite && (
-                          <Star className={`w-3 h-3 flex-shrink-0 ${
+                          <Star className={`w-3 h-3 shrink-0 ${
                             selectedTemplate === template.id ? 'text-white' : 'text-[#F5C518]'
                           } fill-current`} />
                         )}
@@ -728,7 +728,7 @@ export function DocumentGenerator() {
 
           {/* Template Info Card */}
           {selectedTemplateData && (
-            <Card className="p-4 bg-gradient-to-br from-[#C21807]/10 to-[#F5C518]/10 rounded-xl shadow-sm border-none">
+            <Card className="p-4 bg-linear-to-br from-[#C21807]/10 to-[#F5C518]/10 rounded-xl shadow-sm border-none">
               <div className="flex items-center gap-2 mb-2">
                 <Sparkles className="w-4 h-4 text-[#C21807]" />
                 <h4 className="text-sm font-semibold text-[#1A1A1A]">Template Info</h4>
@@ -887,7 +887,7 @@ export function DocumentGenerator() {
           ) : (
             <div className="flex items-center justify-center h-full min-h-[600px]">
               <div className="text-center max-w-md">
-                <div className="w-20 h-20 mx-auto mb-6 rounded-xl bg-gradient-to-br from-[#C21807] to-[#F5C518] flex items-center justify-center">
+                  <div className="w-20 h-20 mx-auto mb-6 rounded-xl bg-linear-to-br from-[#C21807] to-[#F5C518] flex items-center justify-center">
                   <FileText className="w-10 h-10 text-white" />
                 </div>
                 <h3 className="text-xl font-semibold text-[#1A1A1A] mb-2">Select a Template to Begin</h3>

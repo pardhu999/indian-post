@@ -184,6 +184,94 @@ function PageWrapper({ children }: { children: React.ReactNode; onNavigate?: (pa
   return <>{children}</>;
 }
 
+// =====================
+// Route helper components
+// =====================
+
+function DbManagerRoute() {
+  const [searchParams] = useSearchParams();
+
+  return (
+    <NavigationWrapper>
+      {(navigate) => (
+        <MainLayout activePage="dbmanager" onPageChange={(page) => navigate(page)}>
+          <PageWrapper onNavigate={navigate}>
+            <DatabaseManagement
+              onNavigate={navigate}
+              connectionId={searchParams.get('connectionId') || undefined}
+              connectionName={searchParams.get('connectionName') || undefined}
+              dbType={searchParams.get('dbType') || undefined}
+              dbTypeId={searchParams.get('dbTypeId') || undefined}
+              host={searchParams.get('host') || undefined}
+              port={searchParams.get('port') || undefined}
+            />
+          </PageWrapper>
+        </MainLayout>
+      )}
+    </NavigationWrapper>
+  );
+}
+
+function TableViewerRoute() {
+  const [searchParams] = useSearchParams();
+
+  return (
+    <NavigationWrapper>
+      {(navigate) => (
+        <MainLayout activePage="table-viewer" onPageChange={(page) => navigate(page)}>
+          <PageWrapper onNavigate={navigate}>
+            <TableViewer
+              onNavigate={navigate}
+              connectionId={searchParams.get('connectionId') || undefined}
+              connectionName={searchParams.get('connectionName') || undefined}
+              dbType={searchParams.get('dbType') || undefined}
+              tableName={searchParams.get('tableName') || undefined}
+            />
+          </PageWrapper>
+        </MainLayout>
+      )}
+    </NavigationWrapper>
+  );
+}
+
+function DepartmentDetailRoute() {
+  const [searchParams] = useSearchParams();
+
+  return (
+    <NavigationWrapper>
+      {(navigate) => (
+        <MainLayout activePage="department-detail" onPageChange={(page) => navigate(page)}>
+          <PageWrapper onNavigate={navigate}>
+            <DepartmentDetail
+              onNavigate={navigate}
+              departmentId={searchParams.get('departmentId') || undefined}
+            />
+          </PageWrapper>
+        </MainLayout>
+      )}
+    </NavigationWrapper>
+  );
+}
+
+function PerformanceDetailRoute() {
+  const [searchParams] = useSearchParams();
+
+  return (
+    <NavigationWrapper>
+      {(navigate) => (
+        <MainLayout activePage="performance-detail" onPageChange={(page) => navigate(page)}>
+          <PageWrapper onNavigate={navigate}>
+            <PerformanceDetail
+              onNavigate={navigate}
+              metricId={searchParams.get('metricId') || undefined}
+            />
+          </PageWrapper>
+        </MainLayout>
+      )}
+    </NavigationWrapper>
+  );
+}
+
 export default function App() {
   return (
     <Routes>
@@ -392,54 +480,8 @@ export default function App() {
           </NavigationWrapper>
         } 
       />
-      <Route 
-        path="/dbmanager" 
-        element={
-          <NavigationWrapper>
-            {(navigate) => {
-              const [searchParams] = useSearchParams();
-              return (
-                <MainLayout activePage="dbmanager" onPageChange={(page) => navigate(page)}>
-                  <PageWrapper onNavigate={navigate}>
-                    <DatabaseManagement 
-                      onNavigate={navigate}
-                      connectionId={searchParams.get('connectionId') || undefined}
-                      connectionName={searchParams.get('connectionName') || undefined}
-                      dbType={searchParams.get('dbType') || undefined}
-                      dbTypeId={searchParams.get('dbTypeId') || undefined}
-                      host={searchParams.get('host') || undefined}
-                      port={searchParams.get('port') || undefined}
-                    />
-                  </PageWrapper>
-                </MainLayout>
-              );
-            }}
-          </NavigationWrapper>
-        } 
-      />
-      <Route 
-        path="/table-viewer" 
-        element={
-          <NavigationWrapper>
-            {(navigate) => {
-              const [searchParams] = useSearchParams();
-              return (
-                <MainLayout activePage="table-viewer" onPageChange={(page) => navigate(page)}>
-                  <PageWrapper onNavigate={navigate}>
-                    <TableViewer 
-                      onNavigate={navigate} 
-                      connectionId={searchParams.get('connectionId') || undefined}
-                      connectionName={searchParams.get('connectionName') || undefined}
-                      dbType={searchParams.get('dbType') || undefined}
-                      tableName={searchParams.get('tableName') || undefined}
-                    />
-                  </PageWrapper>
-                </MainLayout>
-              );
-            }}
-          </NavigationWrapper>
-        } 
-      />
+      <Route path="/dbmanager" element={<DbManagerRoute />} />
+      <Route path="/table-viewer" element={<TableViewerRoute />} />
 
       {/* Complaints */}
       <Route 
@@ -486,46 +528,8 @@ export default function App() {
           </NavigationWrapper>
         } 
       />
-      <Route 
-        path="/department-detail" 
-        element={
-          <NavigationWrapper>
-            {(navigate) => {
-              const [searchParams] = useSearchParams();
-              return (
-                <MainLayout activePage="department-detail" onPageChange={(page) => navigate(page)}>
-                  <PageWrapper onNavigate={navigate}>
-                    <DepartmentDetail 
-                      onNavigate={navigate} 
-                      departmentId={searchParams.get('departmentId') || undefined}
-                    />
-                  </PageWrapper>
-                </MainLayout>
-              );
-            }}
-          </NavigationWrapper>
-        } 
-      />
-      <Route 
-        path="/performance-detail" 
-        element={
-          <NavigationWrapper>
-            {(navigate) => {
-              const [searchParams] = useSearchParams();
-              return (
-                <MainLayout activePage="performance-detail" onPageChange={(page) => navigate(page)}>
-                  <PageWrapper onNavigate={navigate}>
-                    <PerformanceDetail 
-                      onNavigate={navigate} 
-                      metricId={searchParams.get('metricId') || undefined}
-                    />
-                  </PageWrapper>
-                </MainLayout>
-              );
-            }}
-          </NavigationWrapper>
-        } 
-      />
+      <Route path="/department-detail" element={<DepartmentDetailRoute />} />
+      <Route path="/performance-detail" element={<PerformanceDetailRoute />} />
 
       {/* Mail & Logistics */}
       <Route 
