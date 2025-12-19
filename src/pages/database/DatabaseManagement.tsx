@@ -659,7 +659,7 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
           size: undefined,
           columns: details.columns.map<Column>((col) => ({
             name: col.name,
-            type: col.data_type,
+            type: col.type,
             nullable: col.nullable,
             primaryKey: col.constraints?.includes('PRIMARY KEY') ?? false,
             defaultValue: col.default || undefined,
@@ -2327,8 +2327,11 @@ LIMIT 100;"
 
   // ==================== MAIN RENDER ====================
 
-  // Show landing page if no connections, otherwise show manager
-  if (viewMode === 'landing' || connections.length === 0) {
+  // Show landing page only when explicitly in 'landing' mode.
+  // When navigating with an existing connection (connectionId present),
+  // we stay in 'manager' mode even while data is loading so the
+  // Database IDE view (second screenshot) is always shown.
+  if (viewMode === 'landing') {
     return renderLandingPage();
   }
 

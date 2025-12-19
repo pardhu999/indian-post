@@ -4,10 +4,10 @@
  */
 
 export const API_CONFIG = {
-  // Base API URL - Updated to point to the FastAPI backend
-  // Backend base: http://192.168.100.136:8000/api/v1
+// Base API URL - Updated to point to the FastAPI backend
+// Database service base: http://192.168.100.136:8001/api/v1
   // We keep versioning separate so the client can build URLs consistently.
-  BASE_URL: 'http://192.168.100.136:8000',
+BASE_URL: 'http://192.168.100.136:8001',
   
   // API Version (path segment after BASE_URL)
   VERSION: 'api/v1',
@@ -92,21 +92,29 @@ export const API_ENDPOINTS = {
     ANALYZE: '/fraud/analyze',
   },
   
-  // Database endpoints
+  // Database endpoints (FastAPI database service)
   DATABASE: {
+    /**
+     * NOTE:
+     * Backend routes are mounted under `/database`:
+     * - POST   /api/v1/database/connect
+     * - GET    /api/v1/database/databases
+     * - GET    /api/v1/database/databases/{dbId}/hierarchy
+     * - GET    /api/v1/database/databases/{dbId}/object-details?table_name=...
+     * - DELETE /api/v1/database/databases/{dbId}
+     */
     // List all database connections
-    CONNECTIONS: '/databases',
+    CONNECTIONS: '/database/databases',
     // Create/connect a new database
-    CONNECT: '/databases/connect',
+    CONNECT: '/database/connect',
     // Get a single database connection (summary)
-    GET_CONNECTION: (id: string) => `/databases/${id}`,
+    GET_CONNECTION: (id: string) => `/database/databases/${id}`,
     // Delete a database connection
-    DELETE_CONNECTION: (id: string) => `/databases/${id}`,
-    // Get database objects (schemas, tables, views, etc.)
-    OBJECTS: (id: string) => `/databases/${id}/objects`,
-    // Get table details (columns, ddl, indexes, constraints)
-    TABLE_DETAILS: (id: string, table: string) =>
-      `/databases/${id}/tables/${encodeURIComponent(table)}/details`,
+    DELETE_CONNECTION: (id: string) => `/database/databases/${id}`,
+    // Get database hierarchy (tables, views, functions, triggers)
+    OBJECTS: (id: string) => `/database/databases/${id}/hierarchy`,
+    // Get table details (columns, ddl, indexes, constraints) via query param
+    TABLE_DETAILS_BASE: (id: string) => `/database/databases/${id}/object-details`,
   },
   
   // Mail & Logistics

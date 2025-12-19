@@ -70,7 +70,6 @@ import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { Progress } from '../../components/ui/progress';
 import { Switch } from '../../components/ui/switch';
-import { ScrollArea } from '../../components/ui/scroll-area';
 import { TreeView } from '../../components/ip2/TreeView';
 import { generateDatabaseHierarchy, HierarchyNode } from '../../utils/databaseHierarchy';
 import { Textarea } from '../../components/ui/textarea';
@@ -363,11 +362,7 @@ interface TestResult {
   errors?: string[];
 }
 
-interface DatabaseHubProps {
-  onNavigate?: (page: string, params?: any) => void;
-}
-
-export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
+export function DatabaseHubSplitPane() {
   const [selectedDatabase, setSelectedDatabase] = useState<typeof databases[0] | null>(null);
   const [showConnectDialog, setShowConnectDialog] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
@@ -392,7 +387,8 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [customQuery, setCustomQuery] = useState('');
   const [isExecutingQuery, setIsExecutingQuery] = useState(false);
-  const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
+  // Selection state reserved for future row actions (not yet used)
+  // const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
   const [tableData, setTableData] = useState<any[]>([]);
   const [tableColumns, setTableColumns] = useState<any[]>([]);
   const [tableMetadata, setTableMetadata] = useState<any>(null);
@@ -427,19 +423,19 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
         const apiConnections = await connectionsService.getAll();
 
         const mapped: Connection[] = apiConnections.map((conn: ApiConnection) => {
-          const dbDef = databases.find(d => d.id === conn.db_type);
+          const dbDef = databases.find(d => d.id === conn.db_type.toLowerCase());
           return {
             id: conn.id,
             dbType: dbDef?.name || conn.db_type,
             dbTypeId: conn.db_type,
-            dbName: conn.database || conn.name,
-            host: conn.host || 'N/A',
+            dbName: conn.name,
+            host: 'N/A',
             port: dbDef?.defaultPort || '0',
             username: '',
             connectionString: '',
-            status: conn.status === 'active' ? 'connected' : 'disconnected',
+            status: conn.status === 'connected' ? 'connected' : 'disconnected',
             lastSync: 'Just now',
-            health: 100,
+            health: conn.status === 'connected' ? 100 : 0,
           };
         });
 
@@ -555,89 +551,32 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
     const toastId = toast.loading('Establishing connection...');
 
     try {
-      const isSQLiteDb = selectedDatabase.id === 'sqlite';
-
-      let connectionPayload: CreateConnectionRequest['connection'];
-
-      if (isSQLiteDb) {
-        connectionPayload = {
-          file_path: connectionForm.database,
-          ssl: connectionForm.useSSL,
-        };
-      } else if (selectedDatabase.id === 'dynamodb') {
-        // DynamoDB uses region and AWS credentials
-        connectionPayload = {
-          region: connectionForm.host,
-          access_key: connectionForm.username,
-          secret_key: connectionForm.password,
-          ssl: connectionForm.useSSL,
-        };
-      } else if (selectedDatabase.id === 'cassandra') {
-        // For Cassandra, treat keyspace (stored in database field) as database for backend
-        connectionPayload = {
-          host: connectionForm.host,
-          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
-          database: connectionForm.database,
-          username: connectionForm.username,
-          password: connectionForm.password,
-          ssl: connectionForm.useSSL,
-        };
-      } else if (selectedDatabase.id === 'oracle') {
-        // For Oracle, send service_name instead of database
-        connectionPayload = {
-          host: connectionForm.host,
-          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
-          service_name: connectionForm.database,
-          username: connectionForm.username,
-          password: connectionForm.password,
-          ssl: connectionForm.useSSL,
-        };
-      } else if (selectedDatabase.id === 'bigquery' || selectedDatabase.id === 'firebase') {
-        // BigQuery and Firestore use credentials JSON and project ID
-        connectionPayload = {
-          credentials_json: connectionForm.credentialsJson,
-          project_id: connectionForm.projectId,
-          ssl: connectionForm.useSSL,
-        };
-      } else if (selectedDatabase.id === 'influxdb') {
-        // InfluxDB uses URL, Org, and Token
-        connectionPayload = {
-          host: connectionForm.host,
-          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
-          org: connectionForm.database,
-          token: connectionForm.username,
-          ssl: connectionForm.useSSL,
-        };
-      } else {
-        connectionPayload = {
-          host: connectionForm.host,
-          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
-          database: connectionForm.database,
-          username: connectionForm.username,
-          password: connectionForm.password,
-          ssl: connectionForm.useSSL,
-        };
-      }
-
       const payload: CreateConnectionRequest = {
         db_type: selectedDatabase.id as ApiConnection['db_type'],
-        connection: connectionPayload,
+        host: connectionForm.host || undefined,
+        port: connectionForm.port
+          ? parseInt(connectionForm.port, 10)
+          : (selectedDatabase.defaultPort ? parseInt(selectedDatabase.defaultPort, 10) : undefined),
+        database: connectionForm.database || undefined,
+        username: connectionForm.username || undefined,
+        password: connectionForm.password || undefined,
+        ssl: connectionForm.useSSL,
       };
 
       const created = await connectionsService.create(payload);
 
       const newConnection: Connection = {
-        id: created.id,
+        id: created.dbId,
         dbType: selectedDatabase.name,
         dbTypeId: selectedDatabase.id,
-        dbName: connectionForm.database || created.name,
+        dbName: connectionForm.database || payload.database || selectedDatabase.name,
         host: connectionForm.host,
         port: connectionForm.port || selectedDatabase.defaultPort || '0',
         username: connectionForm.username,
         connectionString: `${selectedDatabase.id}://${connectionForm.host}:${connectionForm.port || selectedDatabase.defaultPort}`,
-        status: created.status === 'connected' ? 'connected' : 'disconnected',
+        status: created.success ? 'connected' : 'disconnected',
         lastSync: 'Just now',
-        health: created.status === 'connected' ? 100 : 0,
+        health: created.success ? 100 : 0,
       };
 
       setActiveConnections(prev => [...prev, newConnection]);
@@ -750,7 +689,7 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
 
       const columns = details.columns.map((col) => ({
         name: col.name,
-        type: col.data_type,
+        type: col.type,
         nullable: col.nullable,
         primaryKey: col.constraints?.includes('PRIMARY KEY') ?? false,
       }));
@@ -960,20 +899,20 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
         // Split Pane View - Fixed height with proper scrolling
         <div className="fixed inset-0 z-50 bg-[#F4F6FA] flex flex-col overflow-hidden">
           {/* Header - Fixed */}
-          <div className="bg-white border-b border-[#E0E3E6] px-4 md:px-6 py-3 md:py-4 flex items-center justify-between flex-shrink-0">
+          <div className="bg-white border-b border-[#E0E3E6] px-4 md:px-6 py-3 md:py-4 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2 md:gap-4 min-w-0 flex-1">
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={handleCloseSplitPane}
-                className="gap-2 hover:bg-[#F5F7FA] flex-shrink-0"
+                className="gap-2 hover:bg-[#F5F7FA] shrink-0"
               >
                 <ChevronLeft className="w-4 h-4" />
                 <span className="hidden md:inline">Back to Connections</span>
               </Button>
-              <div className="hidden md:block h-6 w-px bg-[#E0E3E6] flex-shrink-0" />
+              <div className="hidden md:block h-6 w-px bg-[#E0E3E6] shrink-0" />
               <div className="flex items-center gap-2 md:gap-3 min-w-0">
-                <Database className="w-4 h-4 md:w-5 md:h-5 text-[#C21807] flex-shrink-0" />
+                <Database className="w-4 h-4 md:w-5 md:h-5 text-[#C21807] shrink-0" />
                 <div className="min-w-0">
                   <h1 className="font-semibold text-[#1A1A1A] text-sm md:text-base truncate">{currentConnection?.dbName}</h1>
                   <p className="text-xs md:text-sm text-[#5C5F62] truncate">{currentConnection?.dbType} • {currentConnection?.host}</p>
@@ -984,7 +923,7 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
               variant="ghost"
               size="sm"
               onClick={handleCloseSplitPane}
-              className="flex-shrink-0"
+              className="shrink-0"
             >
               <X className="w-4 h-4" />
             </Button>
@@ -993,8 +932,8 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
           {/* Split Pane Content - Scrollable */}
           <div className="flex-1 flex overflow-hidden min-h-0">
             {/* Left Sidebar - Hierarchy */}
-            <div className="w-64 md:w-72 lg:w-80 xl:w-96 bg-white border-r border-[#E0E3E6] flex flex-col overflow-hidden flex-shrink-0">
-              <div className="p-3 md:p-4 border-b border-[#E0E3E6] flex-shrink-0">
+            <div className="w-64 md:w-72 lg:w-80 xl:w-96 bg-white border-r border-[#E0E3E6] flex flex-col overflow-hidden shrink-0">
+              <div className="p-3 md:p-4 border-b border-[#E0E3E6] shrink-0">
                 <h3 className="font-semibold text-[#1A1A1A] mb-2 md:mb-3 text-sm md:text-base">Database Explorer</h3>
                 <Input
                   placeholder="Search objects..."
@@ -1028,10 +967,10 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
               {selectedTableName ? (
                 <>
                   {/* Table Header - Fixed */}
-                  <div className="bg-white border-b border-[#E0E3E6] px-4 md:px-6 py-3 md:py-4 flex-shrink-0">
+                  <div className="bg-white border-b border-[#E0E3E6] px-4 md:px-6 py-3 md:py-4 shrink-0">
                     <div className="flex items-center justify-between gap-4">
                       <div className="flex items-center gap-2 md:gap-3 min-w-0 flex-1">
-                        <TableIcon className="w-4 h-4 md:w-5 md:h-5 text-[#C21807] flex-shrink-0" />
+                        <TableIcon className="w-4 h-4 md:w-5 md:h-5 text-[#C21807] shrink-0" />
                         <div className="min-w-0">
                           <h2 className="font-semibold text-[#1A1A1A] text-sm md:text-base truncate">{selectedTableName}</h2>
                           <p className="text-xs md:text-sm text-[#5C5F62] truncate">
@@ -1039,7 +978,7 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 flex-shrink-0">
+                      <div className="flex items-center gap-2 shrink-0">
                         <Button variant="outline" size="sm" onClick={() => handleTableClick(selectedTableName, selectedTableType || 'table')}>
                           <RefreshCw className="w-4 h-4" />
                         </Button>
@@ -1053,7 +992,7 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
                   {/* Tabs - Fixed */}
                   <div className="flex-1 flex flex-col overflow-hidden min-h-0">
                     <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-                      <div className="bg-white border-b px-4 md:px-6 flex-shrink-0">
+                      <div className="bg-white border-b px-4 md:px-6 shrink-0">
                         <TabsList className="bg-transparent border-b-0 h-auto p-0">
                           <TabsTrigger 
                             value="data"
@@ -1307,7 +1246,7 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
                         {/* Statistics Tab */}
                         <TabsContent value="stats" className="m-0">
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                            <Card className="p-6 bg-gradient-to-br from-[#C21807]/5 to-[#C21807]/10 border-none">
+                            <Card className="p-6 bg-linear-to-br from-[#C21807]/5 to-[#C21807]/10 border-none">
                               <div className="flex items-center gap-3 mb-4">
                                 <div className="w-12 h-12 rounded-lg bg-[#C21807]/20 flex items-center justify-center">
                                   <Activity className="w-6 h-6 text-[#C21807]" />
@@ -1333,7 +1272,7 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
                               </div>
                             </Card>
 
-                            <Card className="p-6 bg-gradient-to-br from-[#2E7D32]/5 to-[#2E7D32]/10 border-none">
+                            <Card className="p-6 bg-linear-to-br from-[#2E7D32]/5 to-[#2E7D32]/10 border-none">
                               <div className="flex items-center gap-3 mb-4">
                                 <div className="w-12 h-12 rounded-lg bg-[#2E7D32]/20 flex items-center justify-center">
                                   <TrendingUp className="w-6 h-6 text-[#2E7D32]" />
@@ -1574,7 +1513,7 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
                 <div className="flex items-start gap-2">
                   {testResult.success ? (
                     <>
-                      <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-5 h-5 text-green-600 shrink-0 mt-0.5" />
                       <div className="flex-1">
                         <span className="text-sm font-medium text-green-700 block">
                           {testResult.message}
@@ -1588,7 +1527,7 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
                     </>
                   ) : (
                     <>
-                      <XCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+                      <XCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
                       <div className="flex-1">
                         <span className="text-sm font-medium text-red-700 block">
                           {testResult.message}

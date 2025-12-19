@@ -744,18 +744,18 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
         const apiConnections = await connectionsService.getAll();
 
         const mapped: Connection[] = apiConnections.map((conn: ApiConnection) => {
-          const dbDef = databases.find(d => d.id === conn.db_type);
+          const dbDef = databases.find(d => d.id === conn.db_type.toLowerCase());
           return {
             id: conn.id,
             dbType: dbDef?.name || conn.db_type,
             dbTypeId: conn.db_type,
-            dbName: conn.database || conn.name,
-            host: conn.host || 'N/A',
-            port: '5432',
+            dbName: conn.name,
+            host: 'N/A',
+            port: dbDef?.defaultPort || '0',
             username: '', // backend summary does not expose username
-            status: conn.status === 'active' ? 'active' : 'error',
+            status: conn.status === 'connected' ? 'active' : 'error',
             lastSync: 'Just now',
-            health: 100,
+            health: conn.status === 'connected' ? 100 : 0,
             useSSL: dbDef?.requiresSSL ?? false,
             createdAt: Date.now(),
           };
@@ -1065,86 +1065,19 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
         throw new Error('No database type selected');
       }
 
-      const isSQLiteDb = selectedDatabase.id === 'sqlite';
-
-      let connectionPayload: CreateConnectionRequest['connection'];
-
-      if (isSQLiteDb) {
-        connectionPayload = {
-          file_path: connectionForm.database,
-          ssl: connectionForm.useSSL,
-        };
-      } else if (selectedDatabase.id === 'dynamodb') {
-        // DynamoDB uses region and AWS credentials
-        connectionPayload = {
-          region: connectionForm.host,
-          access_key: connectionForm.username,
-          secret_key: connectionForm.password,
-          ssl: connectionForm.useSSL,
-        };
-      } else if (selectedDatabase.id === 'cassandra') {
-        // For Cassandra, treat keyspace (stored in database field) as database for backend
-        connectionPayload = {
-          host: connectionForm.host,
-          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
-          database: connectionForm.database,
-          username: connectionForm.username,
-          password: connectionForm.password,
-          ssl: connectionForm.useSSL,
-        };
-      } else if (selectedDatabase.id === 'oracle') {
-        // For Oracle, send service_name instead of database
-        connectionPayload = {
-          host: connectionForm.host,
-          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
-          service_name: connectionForm.database,
-          username: connectionForm.username,
-          password: connectionForm.password,
-          ssl: connectionForm.useSSL,
-        };
-      } else if (selectedDatabase.id === 'snowflake') {
-        // Snowflake uses account, warehouse, database, schema plus user/password
-        connectionPayload = {
-          host: connectionForm.host,
-          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
-          account: connectionForm.account,
-          warehouse: connectionForm.warehouse,
-          database: connectionForm.database,
-          schema: connectionForm.schema,
-          username: connectionForm.username,
-          password: connectionForm.password,
-          ssl: connectionForm.useSSL,
-        };
-      } else if (selectedDatabase.id === 'bigquery' || selectedDatabase.id === 'firebase') {
-        // BigQuery and Firestore use credentials JSON and project ID
-        connectionPayload = {
-          credentials_json: connectionForm.credentialsJson,
-          project_id: connectionForm.projectId,
-          ssl: connectionForm.useSSL,
-        };
-      } else if (selectedDatabase.id === 'influxdb') {
-        // InfluxDB uses URL, Org, and Token
-        connectionPayload = {
-          host: connectionForm.host,
-          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
-          org: connectionForm.database,
-          token: connectionForm.username,
-          ssl: connectionForm.useSSL,
-        };
-      } else {
-        connectionPayload = {
-          host: connectionForm.host,
-          port: parseInt(connectionForm.port || selectedDatabase.defaultPort || '0', 10),
-          database: connectionForm.database,
-          username: connectionForm.username,
-          password: connectionForm.password,
-          ssl: connectionForm.useSSL,
-        };
-      }
-
+      // Build flat payload that matches backend /api/v1/database/connect
       const payload: CreateConnectionRequest = {
         db_type: selectedDatabase.id as ApiConnection['db_type'],
-        connection: connectionPayload,
+        host: connectionForm.host || undefined,
+        port: connectionForm.port
+          ? parseInt(connectionForm.port, 10)
+          : (selectedDatabase.defaultPort && selectedDatabase.defaultPort !== 'N/A'
+              ? parseInt(selectedDatabase.defaultPort, 10)
+              : undefined),
+        database: connectionForm.database || undefined,
+        username: connectionForm.username || undefined,
+        password: connectionForm.password || undefined,
+        ssl: connectionForm.useSSL,
       };
 
       const created = await connectionsService.create(payload);
@@ -1153,16 +1086,16 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
       const connectionString = generateConnectionString();
 
       const newConnection: Connection = {
-        id: created.id,
+        id: created.dbId,
         dbType: selectedDatabase.name,
         dbTypeId: selectedDatabase.id,
-        dbName: connectionForm.database || created.name,
+        dbName: connectionForm.database || payload.db_type,
         host: connectionForm.host,
         port: connectionForm.port || selectedDatabase.defaultPort || '0',
         username: connectionForm.username,
-        status: created.status === 'connected' ? 'active' : 'error',
+        status: created.success ? 'active' : 'error',
         lastSync: 'Just now',
-        health: created.status === 'connected' ? 100 : 0,
+        health: created.success ? 100 : 0,
         useSSL: connectionForm.useSSL,
         createdAt: Date.now(),
         lastTestedAt: testResult ? Date.now() : undefined,

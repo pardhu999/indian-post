@@ -36,7 +36,6 @@ import {
   ArrowLeft,
   Download,
   RefreshCw,
-  Filter,
   Search,
   ChevronLeft,
   ChevronRight,
@@ -55,13 +54,7 @@ import {
   HardDrive,
   Clock,
   Eye,
-  Edit,
-  Trash2,
-  Plus,
   FileCode,
-  Copy,
-  CheckCircle2,
-  AlertCircle,
   Loader2,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -138,7 +131,7 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
           lastUpdated: '-',
           columns: details.columns.map((col) => ({
             name: col.name,
-            type: col.data_type,
+            type: col.type,
             nullable: col.nullable,
             primaryKey: col.constraints?.includes('PRIMARY KEY') ?? false,
             defaultValue: col.default || undefined,
@@ -173,7 +166,7 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
         name: details.table_name,
         columns: details.columns.map((col) => ({
           name: col.name,
-          type: col.data_type,
+          type: col.type,
           nullable: col.nullable,
           primaryKey: col.constraints?.includes('PRIMARY KEY') ?? false,
           defaultValue: col.default || undefined,
@@ -231,8 +224,14 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
       return;
     }
 
-    // Backend query execution is not wired yet; avoid fake results.
-    toast.info('Query execution API is not configured yet. No mock data will be shown.');
+    // Simulate executing state; real backend wiring can reuse this.
+    setIsExecutingQuery(true);
+    try {
+      // Backend query execution is not wired yet; avoid fake results.
+      toast.info('Query execution API is not configured yet. No mock data will be shown.');
+    } finally {
+      setIsExecutingQuery(false);
+    }
   };
 
   // Toggle row selection
@@ -673,7 +672,7 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
           {/* Statistics Tab */}
           <TabsContent value="stats" className="p-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Card className="p-6 bg-gradient-to-br from-[#C21807]/5 to-[#C21807]/10 border-none">
+              <Card className="p-6 bg-linear-to-br from-[#C21807]/5 to-[#C21807]/10 border-none">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-12 h-12 rounded-lg bg-[#C21807]/20 flex items-center justify-center">
                     <Activity className="w-6 h-6 text-[#C21807]" />
@@ -699,7 +698,7 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
                 </div>
               </Card>
 
-              <Card className="p-6 bg-gradient-to-br from-[#2E7D32]/5 to-[#2E7D32]/10 border-none">
+              <Card className="p-6 bg-linear-to-br from-[#2E7D32]/5 to-[#2E7D32]/10 border-none">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-12 h-12 rounded-lg bg-[#2E7D32]/20 flex items-center justify-center">
                     <TrendingUp className="w-6 h-6 text-[#2E7D32]" />

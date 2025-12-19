@@ -8,14 +8,13 @@ import { API_ENDPOINTS } from '../../config/constants';
 import { IdParam } from '../../types/common';
 
 /**
- * Database connection summary as returned by the backend
- * via GET /api/v1/databases
- *
- * NOTE:
- * - Field names use snake_case to match the backend JSON exactly.
- * - `db_type` and `status` are kept as generic strings so we can
- *   support any database type/status the backend returns without
- *   fighting TypeScript when mapping to UI models.
+ * Normalised database connection model for the frontend.
+ * Backend response (GET /api/v1/database/databases) looks like:
+ * {
+ *   "databases": [
+ *     { "dbId": "db_2214ac", "dbType": "mysql", "displayName": "Mysql - qaid_db", "status": "connected" }
+ *   ]
+ * }
  */
 export interface DatabaseConnection {
   /** Unique connection ID (UUID) */
@@ -24,71 +23,87 @@ export interface DatabaseConnection {
   name: string;
   /** Backend database type identifier, e.g. "postgresql" */
   db_type: string;
-  /** Optional host for the connection (may be null for some engines) */
-  host: string | null;
-  /** Optional database name for the connection */
-  database: string | null;
   /** Connection status, e.g. "active" */
   status: string;
 }
 
 /**
- * Request payload for POST /api/v1/databases/connect
- * Matches the backend payload 1:1.
+ * Raw list response from backend
+ */
+interface DatabasesListResponse {
+  databases: Array<{
+    dbId: string;
+    dbType: string;
+    displayName: string;
+    status: string;
+  }>;
+}
+
+/**
+ * Request payload for POST /api/v1/database/connect
+ * Matches the backend payload 1:1 (flat structure).
+ *
+ * Example (MySQL):
+ * {
+ *   "db_type": "MySQL",
+ *   "host": "DESKTOP-03LB078",
+ *   "port": 3307,
+ *   "database": "qaid_db",
+ *   "username": "root",
+ *   "password": "******",
+ *   "ssl": false,
+ *   "encrypt": true,
+ *   "encrypted": true,
+ *   ...
+ * }
  */
 export interface CreateConnectionRequest {
   /** Database engine type, e.g. "postgresql" */
   db_type: string;
-  connection: {
-    /**
-     * Core connection properties.
-     * For engines like PostgreSQL/MySQL these are required.
-     * For file-based engines like SQLite you can omit them and use file_path instead.
-     */
-    host?: string;
-    port?: number;
-    database?: string;
-    username?: string;
-    password?: string;
-    ssl?: boolean;
-    file_path?: string;
-    service_name?: string;
-    uri?: string;
-    project_id?: string;
-    credentials_json?: string;
-    account?: string;
-    warehouse?: string;
-    schema?: string;
-    role?: string;
-    region?: string;
-    access_key?: string;
-    secret_key?: string;
-    bucket?: string;
-    token?: string;
-    org?: string;
-  };
+  host?: string;
+  port?: number;
+  database?: string;
+  username?: string;
+  password?: string;
+  connection_string?: string;
+  ssl?: boolean;
+  encrypt?: boolean;
+  encrypted?: boolean;
+  auth_source?: string;
+  replica_set?: string;
+  region?: string;
+  access_key_id?: string;
+  secret_access_key?: string;
+  table_name?: string;
+  endpoint_url?: string;
+  uri?: string;
+  index?: string;
+  project_id?: string;
+  dataset?: string;
+  location?: string;
+  org?: string;
+  bucket?: string;
+  token?: string;
+  keyspace?: string;
+  datacenter?: string;
+  account?: string;
+  warehouse?: string;
+  role?: string;
 }
 
 /**
- * Response from POST /api/v1/databases/connect
+ * Response from POST /api/v1/database/connect
  * Matches the backend response 1:1.
  */
 export interface CreateConnectionResponse {
-  /** Newly created connection ID */
-  id: string;
-  /** Connection name generated/returned by backend */
-  name: string;
-  /** Database engine type, e.g. "postgresql" */
-  db_type: string;
-  /** Connection status, typically "connected" on success */
-  status: string;
-  /** ISO timestamp when the connection was created */
-  created_at: string;
+  message: string;
+  success: boolean;
+  dbId: string;
 }
 
 /**
  * Database objects (schemas, tables, etc.)
- * from GET /api/v1/databases/{id}/objects
+ * Normalised shape used by the UI.
  */
 export interface DatabaseObjectsResponse {
   database_info: {
@@ -114,21 +129,68 @@ export interface DatabaseObjectsResponse {
 }
 
 /**
+ * Raw hierarchy response from
+ * GET /api/v1/database/databases/{id}/hierarchy
+ *
+ * New backend format (example):
+ * {
+ *   "database": "postal_analytics",
+ *   "schemas": {
+ *     "public": {
+ *       "tables": ["orders", "customers"],
+ *       "views": [],
+ *       "functions": [],
+ *       "triggers": []
+ *     },
+ *     "pg_toast": {
+ *       "tables": [],
+ *       "views": [],
+ *       "functions": [],
+ *       "triggers": []
+     *   }
+ * }
+ *
+ * For backward compatibility we also keep optional top-level
+ * tables/views/functions/triggers fields in case older backends
+ * still return the flat shape.
+ */
+interface RawHierarchyResponse {
+  database: string;
+  schemas?: {
+    [schemaName: string]: {
+      tables?: string[];
+      views?: string[];
+      functions?: string[];
+      triggers?: string[];
+    };
+  };
+  // legacy flat shape (for older backends)
+  tables?: string[];
+  views?: string[];
+  functions?: string[];
+  triggers?: string[];
+}
+
+/**
  * Table details from
- * GET /api/v1/databases/{id}/tables/{table}/details
+ * GET /api/v1/database/databases/{id}/object-details?table_name=...
  */
 export interface TableDetailsResponse {
+  db_type: string;
+  database: string;
   table_name: string;
   columns: Array<{
     name: string;
-    data_type: string;
+    type: string;
     nullable: boolean;
     default: string | null;
     constraints: string[];
   }>;
   indexes: any[];
   constraints: any[];
-  ddl: string;
+  ddl: {
+    create_table: string;
+  };
 }
 
 /**
@@ -139,10 +201,15 @@ export const connectionsService = {
    * Get all database connections
    */
   async getAll(): Promise<DatabaseConnection[]> {
-    const response = await apiClient.get<DatabaseConnection[]>(
+    const response = await apiClient.get<DatabasesListResponse>(
       API_ENDPOINTS.DATABASE.CONNECTIONS
     );
-    return response.data;
+    return response.data.databases.map((db) => ({
+      id: db.dbId,
+      name: db.displayName,
+      db_type: db.dbType,
+      status: db.status,
+    }));
   },
 
   /**
@@ -177,10 +244,71 @@ export const connectionsService = {
    * Get database objects (schemas, tables, etc.)
    */
   async getObjects(id: IdParam): Promise<DatabaseObjectsResponse> {
-    const response = await apiClient.get<DatabaseObjectsResponse>(
+    const response = await apiClient.get<RawHierarchyResponse>(
       API_ENDPOINTS.DATABASE.OBJECTS(String(id))
     );
-    return response.data;
+
+    const raw = response.data;
+
+    // Normalise schemas: prefer new `schemas` shape, fallback to flat lists.
+    let schemas: {
+      [schemaName: string]: {
+        tables: string[];
+        views: string[];
+        functions: string[];
+        triggers: string[];
+      };
+    } = {};
+
+    if (raw.schemas && Object.keys(raw.schemas).length > 0) {
+      Object.entries(raw.schemas).forEach(([schemaName, s]) => {
+        schemas[schemaName] = {
+          tables: s.tables ?? [],
+          views: s.views ?? [],
+          functions: s.functions ?? [],
+          triggers: s.triggers ?? [],
+        };
+      });
+    } else {
+      // Backward-compatible: treat top-level arrays as a single `public` schema
+      schemas = {
+        public: {
+          tables: raw.tables ?? [],
+          views: raw.views ?? [],
+          functions: raw.functions ?? [],
+          triggers: raw.triggers ?? [],
+        },
+      };
+    }
+
+    // Compute totals across all schemas
+    let totalTables = 0;
+    let totalViews = 0;
+    let totalFunctions = 0;
+    let totalTriggers = 0;
+
+    Object.values(schemas).forEach((s) => {
+      totalTables += s.tables.length;
+      totalViews += s.views.length;
+      totalFunctions += s.functions.length;
+      totalTriggers += s.triggers.length;
+    });
+
+    const database_info = {
+      name: raw.database,
+      type: 'database',
+      total_objects: totalTables + totalViews + totalFunctions + totalTriggers,
+    };
+
+    const summary = {
+      total_schemas: Object.keys(schemas).length,
+      total_tables: totalTables,
+      total_views: totalViews,
+      total_functions: totalFunctions,
+      total_triggers: totalTriggers,
+    };
+
+    return { database_info, schemas, summary };
   },
 
   /**
@@ -188,7 +316,12 @@ export const connectionsService = {
    */
   async getTableDetails(id: IdParam, table: string): Promise<TableDetailsResponse> {
     const response = await apiClient.get<TableDetailsResponse>(
-      API_ENDPOINTS.DATABASE.TABLE_DETAILS(String(id), table)
+      API_ENDPOINTS.DATABASE.TABLE_DETAILS_BASE(String(id)),
+      {
+        params: {
+          table_name: table,
+        },
+      }
     );
     return response.data;
   },
