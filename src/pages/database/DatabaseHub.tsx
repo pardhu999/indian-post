@@ -1565,38 +1565,42 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
           <AnimatePresence>
             {celebrationParticles.length > 0 && (
               <div className="absolute inset-0 pointer-events-none z-50 overflow-hidden">
-                {celebrationParticles.map((particle) => (
-                  <motion.div
-                    key={particle.id}
-                    initial={{
-                      x: '50%',
-                      y: '20%',
-                      scale: 0,
-                      opacity: 1,
-                    }}
-                    animate={{
-                      x: `${particle.x}%`,
-                      y: `${particle.y}%`,
-                      scale: [0, 1, 0.8],
-                      opacity: [1, 1, 0],
-                      rotate: [0, 360],
-                    }}
-                    transition={{
-                      duration: 1.5,
-                      ease: "easeOut",
-                    }}
-                    className="absolute w-3 h-3 rounded-full"
-                    style={{
-                      background: `linear-gradient(135deg, ${
-                        particle.id % 3 === 0 ? '#C21807' : 
-                        particle.id % 3 === 1 ? '#F5C518' : '#2E7D32'
-                      }, ${
-                        particle.id % 3 === 0 ? '#A01606' : 
-                        particle.id % 3 === 1 ? '#D4A817' : '#1B5E20'
-                      })`,
-                    }}
-                  />
-                ))}
+                {celebrationParticles.map((particle) => {
+                  const particleStyle: React.CSSProperties = {
+                    background: `linear-gradient(135deg, ${
+                      particle.id % 3 === 0 ? '#C21807' : 
+                      particle.id % 3 === 1 ? '#F5C518' : '#2E7D32'
+                    }, ${
+                      particle.id % 3 === 0 ? '#A01606' : 
+                      particle.id % 3 === 1 ? '#D4A817' : '#1B5E20'
+                    })`,
+                  };
+                  
+                  return (
+                    <motion.div
+                      key={particle.id}
+                      initial={{
+                        x: '50%',
+                        y: '20%',
+                        scale: 0,
+                        opacity: 1,
+                      }}
+                      animate={{
+                        x: `${particle.x}%`,
+                        y: `${particle.y}%`,
+                        scale: [0, 1, 0.8],
+                        opacity: [1, 1, 0],
+                        rotate: [0, 360],
+                      }}
+                      transition={{
+                        duration: 1.5,
+                        ease: "easeOut",
+                      }}
+                      className="absolute w-3 h-3 rounded-full"
+                      style={particleStyle as any}
+                    />
+                  );
+                })}
               </div>
             )}
           </AnimatePresence>
