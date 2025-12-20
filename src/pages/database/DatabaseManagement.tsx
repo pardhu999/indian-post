@@ -372,7 +372,6 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
           ])
         );
       } catch (error) {
-        console.error('Failed to load database objects', error);
         toast.error('Failed to load database objects for this connection');
       }
     };
@@ -692,7 +691,6 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
         toast.success(`Loaded table details for ${data.name}`);
         return;
       } catch (error) {
-        console.error('Failed to load table details', error);
         toast.error('Failed to load table details');
       }
     }

@@ -3,9 +3,141 @@
  * Handles database connection-related API calls
  */
 
-import apiClient from '../../config/client';
-import { API_ENDPOINTS } from '../../config/constants';
 import { IdParam } from '../../types/common';
+
+/**
+ * Database API Configuration
+ * Database service uses BASE_URL with port 8003 and version prefix
+ */
+const DATABASE_API_CONFIG = {
+  /** Base API URL for database service */
+  BASE_URL: 'http://192.168.100.202:8003',
+  /** API Version prefix */
+  VERSION: 'api/v1',
+};
+
+/**
+ * Database API Endpoints
+ * All endpoints are relative paths that will be combined with BASE_URL + VERSION
+ * Final URLs: http://192.168.100.202:8003/api/v1/database/...
+ */
+const DATABASE_ENDPOINTS = {
+  /** List all database connections */
+  CONNECTIONS: '/database/databases',
+  /** Create/connect a new database */
+  CONNECT: '/database/connect',
+  /** Get a single database connection (summary) */
+  GET_CONNECTION: (id: string) => `/database/databases/${id}`,
+  /** Delete a database connection */
+  DELETE_CONNECTION: (id: string) => `/database/databases/${id}`,
+  /** Get database hierarchy (tables, views, functions, triggers) */
+  OBJECTS: (id: string) => `/database/databases/${id}/hierarchy`,
+  /** Get table details (columns, ddl, indexes, constraints) via query param */
+  TABLE_DETAILS_BASE: (id: string) => `/database/databases/${id}/object-details`,
+};
+
+/**
+ * Build database API URL
+ * Combines BASE_URL + VERSION + endpoint
+ */
+function buildDatabaseUrl(endpoint: string, params?: Record<string, any>): string {
+  const base = `${DATABASE_API_CONFIG.BASE_URL.replace(/\/$/, '')}/${DATABASE_API_CONFIG.VERSION.replace(/^\/|\/$/g, '')}`;
+  const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const url = new URL(base + path);
+
+  if (params) {
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) {
+        if (Array.isArray(value)) {
+          value.forEach((item) => url.searchParams.append(key, String(item)));
+        } else {
+          url.searchParams.set(key, String(value));
+        }
+      }
+    });
+  }
+
+  return url.toString();
+}
+
+/**
+ * Database API Client
+ * Custom client for database service using port 8003
+ */
+interface DatabaseClientResponse<T = any> {
+  data: T;
+  status: number;
+  statusText: string;
+}
+
+async function databaseRequest<T = any>(
+  endpoint: string,
+  config: RequestInit & { params?: Record<string, any> } = {}
+): Promise<DatabaseClientResponse<T>> {
+  const { params, ...fetchConfig } = config;
+  const url = buildDatabaseUrl(endpoint, params);
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(fetchConfig.headers as Record<string, string>),
+  };
+
+  // Add auth token
+  const token = localStorage.getItem('auth_token');
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const response = await fetch(url, {
+    ...fetchConfig,
+    headers,
+  });
+
+  if (!response.ok) {
+    let errorData: any;
+    const contentType = response.headers.get('content-type');
+    try {
+      if (contentType?.includes('application/json')) {
+        errorData = await response.json();
+      } else {
+        errorData = { message: await response.text() };
+      }
+    } catch {
+      errorData = { message: response.statusText };
+    }
+    throw new Error(errorData.message || response.statusText || 'An error occurred');
+  }
+
+  let data: T;
+  const responseContentType = response.headers.get('content-type');
+  if (responseContentType?.includes('application/json')) {
+    data = await response.json();
+  } else {
+    data = (await response.text()) as unknown as T;
+  }
+
+  return {
+    data,
+    status: response.status,
+    statusText: response.statusText,
+  };
+}
+
+const databaseClient = {
+  async get<T = any>(endpoint: string, config?: { params?: Record<string, any> }): Promise<DatabaseClientResponse<T>> {
+    return databaseRequest<T>(endpoint, { ...config, method: 'GET' });
+  },
+  async post<T = any>(endpoint: string, data?: any, config?: { params?: Record<string, any> }): Promise<DatabaseClientResponse<T>> {
+    return databaseRequest<T>(endpoint, {
+      ...config,
+      method: 'POST',
+      body: data ? JSON.stringify(data) : undefined,
+    });
+  },
+  async delete<T = any>(endpoint: string, config?: { params?: Record<string, any> }): Promise<DatabaseClientResponse<T>> {
+    return databaseRequest<T>(endpoint, { ...config, method: 'DELETE' });
+  },
+};
 
 /**
  * Normalised database connection model for the frontend.
@@ -201,8 +333,8 @@ export const connectionsService = {
    * Get all database connections
    */
   async getAll(): Promise<DatabaseConnection[]> {
-    const response = await apiClient.get<DatabasesListResponse>(
-      API_ENDPOINTS.DATABASE.CONNECTIONS
+    const response = await databaseClient.get<DatabasesListResponse>(
+      DATABASE_ENDPOINTS.CONNECTIONS
     );
     return response.data.databases.map((db) => ({
       id: db.dbId,
@@ -216,8 +348,8 @@ export const connectionsService = {
    * Get connection by ID (summary)
    */
   async getById(id: IdParam): Promise<DatabaseConnection> {
-    const response = await apiClient.get<DatabaseConnection>(
-      API_ENDPOINTS.DATABASE.GET_CONNECTION(String(id))
+    const response = await databaseClient.get<DatabaseConnection>(
+      DATABASE_ENDPOINTS.GET_CONNECTION(String(id))
     );
     return response.data;
   },
@@ -226,8 +358,8 @@ export const connectionsService = {
    * Create/connect a new database
    */
   async create(data: CreateConnectionRequest): Promise<CreateConnectionResponse> {
-    const response = await apiClient.post<CreateConnectionResponse>(
-      API_ENDPOINTS.DATABASE.CONNECT,
+    const response = await databaseClient.post<CreateConnectionResponse>(
+      DATABASE_ENDPOINTS.CONNECT,
       data
     );
     return response.data;
@@ -237,15 +369,15 @@ export const connectionsService = {
    * Delete connection
    */
   async delete(id: IdParam): Promise<void> {
-    await apiClient.delete(API_ENDPOINTS.DATABASE.DELETE_CONNECTION(String(id)));
+    await databaseClient.delete(DATABASE_ENDPOINTS.DELETE_CONNECTION(String(id)));
   },
 
   /**
    * Get database objects (schemas, tables, etc.)
    */
   async getObjects(id: IdParam): Promise<DatabaseObjectsResponse> {
-    const response = await apiClient.get<RawHierarchyResponse>(
-      API_ENDPOINTS.DATABASE.OBJECTS(String(id))
+    const response = await databaseClient.get<RawHierarchyResponse>(
+      DATABASE_ENDPOINTS.OBJECTS(String(id))
     );
 
     const raw = response.data;
@@ -315,8 +447,8 @@ export const connectionsService = {
    * Get table details (columns, ddl, etc.)
    */
   async getTableDetails(id: IdParam, table: string): Promise<TableDetailsResponse> {
-    const response = await apiClient.get<TableDetailsResponse>(
-      API_ENDPOINTS.DATABASE.TABLE_DETAILS_BASE(String(id)),
+    const response = await databaseClient.get<TableDetailsResponse>(
+      DATABASE_ENDPOINTS.TABLE_DETAILS_BASE(String(id)),
       {
         params: {
           table_name: table,

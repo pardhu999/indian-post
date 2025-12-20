@@ -441,7 +441,6 @@ export function DatabaseHubSplitPane() {
 
         setActiveConnections(mapped);
       } catch (error) {
-        console.error('Failed to load database connections', error);
         toast.error('Failed to load database connections');
       }
     };
@@ -599,7 +598,6 @@ export function DatabaseHubSplitPane() {
       });
       setTestResult(null);
     } catch (error) {
-      console.error('Failed to connect', error);
       toast.error('Failed to connect', { id: toastId });
     } finally {
       setIsConnecting(false);
@@ -660,7 +658,6 @@ export function DatabaseHubSplitPane() {
       const tableCount = hierarchy ? countTables(hierarchy) : 0;
       toast.success(`Loaded database hierarchy (${tableCount} objects)`, { id: toastId });
     } catch (error) {
-      console.error('Failed to load database schema', error);
       toast.error('Failed to load database schema', { id: toastId });
     } finally {
       setIsLoadingHierarchy(false);
@@ -703,7 +700,6 @@ export function DatabaseHubSplitPane() {
         lastUpdated: '-',
       });
     } catch (error) {
-      console.error('Failed to load table data', error);
       toast.error('Failed to load table data');
     } finally {
       setIsLoadingTableData(false);
