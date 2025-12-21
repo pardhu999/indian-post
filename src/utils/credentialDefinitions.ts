@@ -1277,6 +1277,198 @@ export const credentialDefinitions: CredentialDefinition[] = [
       { label: 'API Key', key: 'apiKey', type: 'password', required: true },
     ]
   },
+
+  // === Microsoft Services ===
+  {
+    id: 'microsoft-oauth2',
+    name: 'Microsoft OAuth2 API',
+    category: 'Cloud Services',
+    authType: 'OAuth2',
+    description: 'Microsoft OAuth2 authentication for Azure, Office 365, and Microsoft services',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Tenant ID', key: 'tenantId', type: 'text', required: false, description: 'Azure AD tenant ID (optional)' },
+      { label: 'OAuth Scopes', key: 'scope', type: 'textarea', required: true, description: 'Comma-separated scopes' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false },
+    ]
+  },
+
+  // === CRM Services ===
+  {
+    id: 'zoho-oauth2',
+    name: 'Zoho OAuth2',
+    category: 'CRM',
+    authType: 'OAuth2',
+    description: 'Zoho CRM OAuth2 authentication',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false },
+    ]
+  },
+  {
+    id: 'highlevel-oauth2',
+    name: 'HighLevel OAuth2 API',
+    category: 'CRM',
+    authType: 'OAuth2',
+    description: 'GoHighLevel CRM OAuth2 authentication',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false },
+    ]
+  },
+  {
+    id: 'salesmate-api',
+    name: 'Salesmate API',
+    category: 'CRM',
+    authType: 'Bearer Token',
+    description: 'Salesmate CRM API access',
+    fields: [
+      { label: 'API Token', key: 'accessToken', type: 'password', required: true },
+      { label: 'Domain', key: 'domain', type: 'text', required: true, description: 'Your Salesmate domain (e.g., yourcompany.salesmate.io)' },
+    ]
+  },
+
+  // === Customer Support ===
+  {
+    id: 'zendesk-oauth2',
+    name: 'Zendesk OAuth2 API',
+    category: 'Customer Support',
+    authType: 'OAuth2',
+    description: 'Zendesk OAuth2 authentication',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Subdomain', key: 'subdomain', type: 'text', required: true, description: 'Your Zendesk subdomain' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false },
+    ]
+  },
+  {
+    id: 'helpscout-oauth2',
+    name: 'HelpScout OAuth2 API',
+    category: 'Customer Support',
+    authType: 'OAuth2',
+    description: 'HelpScout customer support OAuth2 authentication',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false },
+    ]
+  },
+
+  // === Google Services ===
+  {
+    id: 'google-ads-oauth2',
+    name: 'Google Ads OAuth2 API',
+    category: 'Marketing',
+    authType: 'OAuth2',
+    description: 'Google Ads API OAuth2 authentication',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Developer Token', key: 'developerToken', type: 'text', required: true, description: 'Google Ads developer token' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+    ]
+  },
+  {
+    id: 'google-analytics-oauth2',
+    name: 'Google Analytics OAuth2 API',
+    category: 'Marketing',
+    authType: 'OAuth2',
+    description: 'Google Analytics API OAuth2 authentication',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+    ]
+  },
+  {
+    id: 'google-contacts-oauth2',
+    name: 'Google Contacts API',
+    category: 'Google Services',
+    authType: 'OAuth2',
+    description: 'Access Google Contacts via OAuth2',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+    ]
+  },
+  {
+    id: 'google-tasks-oauth2',
+    name: 'Google Tasks API',
+    category: 'Google Services',
+    authType: 'OAuth2',
+    description: 'Access Google Tasks via OAuth2',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+    ]
+  },
+
+  // === Generic Connectors ===
+  {
+    id: 'oauth2-generic',
+    name: 'OAuth2 Generic Connector',
+    category: 'Authentication',
+    authType: 'OAuth2',
+    description: 'Generic OAuth2 connector for any service',
+    fields: [
+      { label: 'Authorization URL', key: 'authUrl', type: 'url', required: true },
+      { label: 'Access Token URL', key: 'accessTokenUrl', type: 'url', required: true },
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Scope', key: 'scope', type: 'text', required: false, description: 'OAuth2 scopes (space or comma separated)' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false },
+    ]
+  },
+  {
+    id: 'api-key-auth',
+    name: 'API Key Auth',
+    category: 'Authentication',
+    authType: 'API Key',
+    description: 'Generic API Key authentication',
+    fields: [
+      { label: 'API Key', key: 'apiKey', type: 'password', required: true },
+      { label: 'Header Name', key: 'headerName', type: 'text', required: false, default: 'X-API-Key', description: 'Custom header name for API key (optional)' },
+    ]
+  },
+  {
+    id: 'webhook-custom',
+    name: 'Webhook (Custom Trigger)',
+    category: 'Communication',
+    authType: 'Custom',
+    description: 'Custom webhook trigger for receiving HTTP requests',
+    fields: [
+      { label: 'Webhook URL', key: 'webhookUrl', type: 'url', required: true, readonly: true, description: 'Generated webhook URL' },
+      { label: 'Secret', key: 'secret', type: 'password', required: false, description: 'Optional webhook secret for verification' },
+    ]
+  },
+  {
+    id: 'http-request',
+    name: 'HTTP Request (REST Client)',
+    category: 'Development',
+    authType: 'Custom',
+    description: 'Generic HTTP/REST client for making API requests',
+    fields: [
+      { label: 'Base URL', key: 'baseUrl', type: 'url', required: false, description: 'Base URL for API requests (optional)' },
+      { label: 'Authentication Type', key: 'authType', type: 'select', required: false, options: [
+        { label: 'None', value: 'none' },
+        { label: 'Basic Auth', value: 'basic' },
+        { label: 'Bearer Token', value: 'bearer' },
+        { label: 'API Key', value: 'apikey' },
+        { label: 'OAuth2', value: 'oauth2' }
+      ], description: 'Select authentication method' },
+      { label: 'Username', key: 'username', type: 'text', required: false, description: 'For Basic Auth' },
+      { label: 'Password', key: 'password', type: 'password', required: false, description: 'For Basic Auth' },
+      { label: 'Bearer Token', key: 'bearerToken', type: 'password', required: false, description: 'For Bearer Token' },
+      { label: 'API Key', key: 'apiKey', type: 'password', required: false, description: 'For API Key' },
+      { label: 'API Key Header', key: 'apiKeyHeader', type: 'text', required: false, default: 'X-API-Key', description: 'Header name for API Key' },
+    ]
+  },
   // Add 300+ more credentials here following the same pattern...
 ];
 

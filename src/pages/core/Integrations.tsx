@@ -922,9 +922,20 @@ function CredentialForm({
       'google-calendar-oauth2',
       'google-docs-oauth2',
       'google-slides-oauth2',
+      'google-contacts-oauth2',
+      'google-tasks-oauth2',
+      'google-ads-oauth2',
+      'google-analytics-oauth2',
       'pipedrive-oauth2',
       'linkedin-oauth2',
       'github-oauth2',
+      'gitlab-oauth2',
+      'microsoft-oauth2',
+      'zoho-oauth2',
+      'zendesk-oauth2',
+      'helpscout-oauth2',
+      'highlevel-oauth2',
+      'oauth2-generic',
     ];
 
     if (sharedOAuthCredentialIds.includes(credential.id)) {
@@ -949,6 +960,7 @@ function CredentialForm({
       'slack-api',
       'facebook-graph',
       'intercom-api',
+      'salesmate-api',
     ];
 
     if (sharedApiTokenCredentialIds.includes(credential.id)) {
