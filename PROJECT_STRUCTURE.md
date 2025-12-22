@@ -5,22 +5,54 @@ This document describes the organized project structure for the India Post Intel
 
 ## Directory Structure
 
+> This reflects the current `src/` codebase on disk.
+
 ```
 src/
+├── api/                      # API integration layer
+│   ├── config/               # API configuration
+│   │   ├── client.ts         # Axios instance with interceptors
+│   │   └── constants.ts      # API endpoints and configuration
+│   ├── services/             # API service files organized by domain
+│   │   ├── core/             # Core services (dashboard KPIs)
+│   │   │   └── dashboard.service.ts
+│   │   ├── ai-ml/            # AI/ML services
+│   │   │   ├── agents.service.ts
+│   │   │   └── aiAgent.service.ts
+│   │   ├── database/         # Database services
+│   │   │   └── connections.service.ts
+│   │   ├── customer-hrms/    # Customer & HRMS services
+│   │   │   └── complaints.service.ts
+│   │   ├── credential/       # External credential / integration APIs
+│   │   │   └── integrationapi.ts
+│   │   ├── rag/              # RAG console integration APIs
+│   │   │   └── ragconsoleapi.ts
+│   │   └── index.ts          # Barrel exports for all services
+│   ├── types/                # TypeScript types and interfaces
+│   │   └── common.ts         # Common API types
+│   ├── hooks/                # React hooks for API calls
+│   │   └── useApi.ts         # Custom hooks (useApiQuery, useApiMutation)
+│   ├── errors/               # Error handling
+│   │   └── handler.ts        # Error handling utilities
+│   ├── index.ts              # Main export file
+│   └── README.md             # API documentation
+│
+├── assets/                   # Static image assets
+│   └── *.png
+│
 ├── components/
-│   ├── features/              # Feature-specific components
+│   ├── features/             # Feature-specific components
 │   │   ├── ai-agent/         # AI Agent Studio components
 │   │   │   ├── AgentCard.tsx
 │   │   │   ├── LogConsole.tsx
 │   │   │   ├── MetricWidget.tsx
 │   │   │   └── NodeBlock.tsx
-│   │   ├── ml-notebook/      # ML Notebook components
-│   │   │   ├── BottomConsole.tsx
-│   │   │   ├── DeploymentModal.tsx
-│   │   │   ├── MLLeftSidebar.tsx
-│   │   │   ├── MLRightSidebar.tsx
-│   │   │   └── NotebookCell.tsx
-│   │   └── database/         # Database-specific components (future)
+│   │   └── ml-notebook/      # ML Notebook components
+│   │       ├── BottomConsole.tsx
+│   │       ├── DeploymentModal.tsx
+│   │       ├── MLLeftSidebar.tsx
+│   │       ├── MLRightSidebar.tsx
+│   │       └── NotebookCell.tsx
 │   ├── ip2/                  # IP² platform-specific components
 │   │   ├── AIInsightsPanel.tsx
 │   │   ├── BreadcrumbNav.tsx
@@ -51,9 +83,14 @@ src/
 │   │   ├── PillButton.tsx
 │   │   └── StepCard.tsx
 │   ├── ui/                   # Shadcn UI components (base components)
-│   │   └── [all shadcn components]
+│   │   └── [all Shadcn components]
 │   └── figma/                # Figma-related components
 │       └── ImageWithFallback.tsx
+│
+├── imports/                  # Layout imports and helper composites
+│   ├── 1440WDark.tsx
+│   ├── 1440WDark-updated.tsx
+│   └── 1440WDark-enhanced.tsx
 │
 ├── pages/                    # Application pages organized by domain
 │   ├── core/                 # Core platform pages
@@ -100,27 +137,6 @@ src/
 │       ├── Governance.tsx
 │       └── PerformanceDetail.tsx
 │
-├── api/                      # API integration layer
-│   ├── config/              # API configuration
-│   │   ├── client.ts        # Axios instance with interceptors
-│   │   └── constants.ts     # API endpoints and configuration
-│   ├── services/            # API service files organized by domain
-│   │   ├── core/           # Core services (dashboard, analytics)
-│   │   ├── ai-ml/          # AI/ML services
-│   │   ├── database/       # Database services
-│   │   ├── mail-logistics/ # Mail & Logistics services
-│   │   ├── banking-finance/# Banking & Finance services
-│   │   ├── customer-hrms/  # Customer & HRMS services
-│   │   └── governance/     # Governance services
-│   ├── types/              # TypeScript types and interfaces
-│   │   └── common.ts       # Common API types
-│   ├── hooks/              # React hooks for API calls
-│   │   └── useApi.ts       # Custom hooks (useApiQuery, useApiMutation)
-│   ├── errors/             # Error handling
-│   │   └── handler.ts      # Error handling utilities
-│   ├── index.ts            # Main export file
-│   └── README.md           # API documentation
-│
 ├── utils/                    # Utility functions
 │   ├── clipboard.ts          # Clipboard utilities
 │   ├── credentialDefinitions.ts  # Credential definitions
@@ -130,6 +146,9 @@ src/
 │
 ├── styles/                   # Global styles
 │   └── globals.css
+│
+├── types/                    # Global shared types (currently minimal)
+│   └── (placeholder)
 │
 ├── docs/                     # Documentation files
 │   ├── ALL_LOADING_SCREENS.md

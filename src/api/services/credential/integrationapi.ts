@@ -148,6 +148,31 @@ export interface GroqCredentialResponse {
   [key: string]: any;
 }
 
+export interface DeepSeekCredentialRequest {
+  credential_name: string;
+  api_key: string;
+}
+
+export interface DeepSeekCredentialResponse {
+  id?: string;
+  credential_name: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface AnthropicCredentialRequest {
+  tenant_id: number;
+  credential_name: string;
+  api_key: string;
+}
+
+export interface AnthropicCredentialResponse {
+  id?: string;
+  credential_name: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
 export interface OpenAICredentialRequest {
   credentialName: string;
   apiKey: string;
@@ -174,6 +199,19 @@ export interface TrelloCredentialResponse {
   [key: string]: any;
 }
 
+export interface AsanaCredentialRequest {
+  credential_name: string;
+  access_token: string;
+  environment: 'production' | 'sandbox';
+}
+
+export interface AsanaCredentialResponse {
+  id?: string;
+  credential_name: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
 export interface GitHubCredentialRequest {
   credentialName: string;
   personalAccessToken: string;
@@ -195,6 +233,84 @@ export interface GitLabCredentialRequest {
 export interface GitLabCredentialResponse {
   id?: string;
   credentialName?: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface PayPalCredentialRequest {
+  credential_name: string;
+  client_id: string;
+  client_secret: string;
+  environment: string;
+}
+
+export interface PayPalCredentialResponse {
+  id?: string;
+  credential_name: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface FacebookCredentialRequest {
+  credential_name: string;
+  access_token: string;
+}
+
+export interface FacebookCredentialResponse {
+  id?: string;
+  credential_name: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface ActiveCampaignCredentialRequest {
+  credential_name: string;
+  api_url: string;
+  api_key: string;
+}
+
+export interface ActiveCampaignCredentialResponse {
+  id?: string;
+  credential_name: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface OllamaCredentialRequest {
+  credential_name: string;
+  base_url: string;
+  model_name: string;
+}
+
+export interface OllamaCredentialResponse {
+  id?: string;
+  credential_name: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface FigmaCredentialRequest {
+  credential_name: string;
+  personal_access_token: string;
+}
+
+export interface FigmaCredentialResponse {
+  id?: string;
+  credential_name: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface GoogleServiceOAuthCredentialRequest {
+  credential_name: string;
+  client_id: string;
+  client_secret: string;
+  oauth_scopes: string;
+}
+
+export interface GoogleServiceOAuthCredentialResponse {
+  id?: string;
+  credential_name: string;
   created_at?: string;
   [key: string]: any;
 }
@@ -352,7 +468,7 @@ export async function createJWTCredential(
     const message =
       (data && (data.message || data.error)) ||
       `JWT Auth credential creation failed with status ${response.status}`;
-
+ 
     throw new ApiError(message, response.status, 'JWT_ERROR', data?.errors);
   }
 
@@ -647,6 +763,88 @@ export async function createGroqCredential(
 }
 
 /**
+ * Create Anthropic credential in backend
+ * POST /api/anthropic/credentials
+ */
+export async function createAnthropicCredential(
+  payload: AnthropicCredentialRequest
+): Promise<AnthropicCredentialResponse> {
+  const url = `${BASE_API_URL}/api/anthropic/credentials`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Anthropic credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Anthropic credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'ANTHROPIC_ERROR', data?.errors);
+  }
+
+  return data as AnthropicCredentialResponse;
+}
+
+/**
+ * Create DeepSeek credential in backend
+ * POST /api/deepseek/create
+ */
+export async function createDeepSeekCredential(
+  payload: DeepSeekCredentialRequest
+): Promise<DeepSeekCredentialResponse> {
+  const url = `${BASE_API_URL}/api/deepseek/create`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach DeepSeek credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `DeepSeek credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'DEEPSEEK_ERROR', data?.errors);
+  }
+
+  return data as DeepSeekCredentialResponse;
+}
+
+/**
  * Create OpenAI credential in backend
  * POST /api/credentials/openai/save
  */
@@ -810,6 +1008,294 @@ export async function createGitLabCredential(
   return data as GitLabCredentialResponse;
 }
 
+/**
+ * Create Asana credential in backend
+ * POST /api/asana/save-credential
+ */
+export async function createAsanaCredential(
+  payload: AsanaCredentialRequest
+): Promise<AsanaCredentialResponse> {
+  const url = `${BASE_API_URL}/api/asana/save-credential`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Asana credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Asana credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'ASANA_ERROR', data?.errors);
+  }
+
+  return data as AsanaCredentialResponse;
+}
+
+/**
+ * Create ActiveCampaign credential in backend
+ * POST /api/activecampaign/create
+ */
+export async function createActiveCampaignCredential(
+  payload: ActiveCampaignCredentialRequest
+): Promise<ActiveCampaignCredentialResponse> {
+  const url = `${BASE_API_URL}/api/activecampaign/create`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach ActiveCampaign credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `ActiveCampaign credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'ACTIVECAMPAIGN_ERROR', data?.errors);
+  }
+
+  return data as ActiveCampaignCredentialResponse;
+}
+
+/**
+ * Create Ollama credential in backend
+ * POST /api/ollama/save-credential
+ */
+export async function createOllamaCredential(
+  payload: OllamaCredentialRequest
+): Promise<OllamaCredentialResponse> {
+  const url = `${BASE_API_URL}/api/ollama/save-credential`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Ollama credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Ollama credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'OLLAMA_ERROR', data?.errors);
+  }
+
+  return data as OllamaCredentialResponse;
+}
+
+/**
+ * Create Figma credential in backend
+ * POST /api/figma-credentials/create
+ */
+export async function createFigmaCredential(
+  payload: FigmaCredentialRequest
+): Promise<FigmaCredentialResponse> {
+  const url = `${BASE_API_URL}/api/figma-credentials/create`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Figma credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Figma credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'FIGMA_ERROR', data?.errors);
+  }
+
+  return data as FigmaCredentialResponse;
+}
+
+/**
+ * Create Google service-specific OAuth credential in backend
+ * POST /auth/google/credentials?service_key=...
+ */
+export async function createGoogleServiceOAuthCredential(
+  serviceKey: string,
+  payload: GoogleServiceOAuthCredentialRequest
+): Promise<GoogleServiceOAuthCredentialResponse> {
+  const url = `${BASE_API_URL}/auth/google/credentials?service_key=${encodeURIComponent(serviceKey)}`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Google OAuth credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Google OAuth credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'GOOGLE_OAUTH_ERROR', data?.errors);
+  }
+
+  return data as GoogleServiceOAuthCredentialResponse;
+}
+
+/**
+ * Create PayPal credential in backend
+ * POST /integrations/paypal/configure
+ */
+export async function createPayPalCredential(
+  payload: PayPalCredentialRequest
+): Promise<PayPalCredentialResponse> {
+  const url = `${BASE_API_URL}/integrations/paypal/configure`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach PayPal credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `PayPal credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'PAYPAL_ERROR', data?.errors);
+  }
+
+  return data as PayPalCredentialResponse;
+}
+
+/**
+ * Create Facebook credential in backend
+ * POST /api/facebook/credentials
+ */
+export async function createFacebookCredential(
+  payload: FacebookCredentialRequest
+): Promise<FacebookCredentialResponse> {
+  const url = `${BASE_API_URL}/api/facebook/credentials`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Facebook credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Facebook credential creation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'FACEBOOK_ERROR', data?.errors);
+  }
+
+  return data as FacebookCredentialResponse;
+}
+
 export default {
   createSMTPCredential,
   createTelegramCredential,
@@ -822,10 +1308,18 @@ export default {
   createTwilioCredential,
   createHuggingFaceCredential,
   createGroqCredential,
+  createAnthropicCredential,
+  createDeepSeekCredential,
   createOpenAICredential,
   createTrelloCredential,
   createGitHubCredential,
   createGitLabCredential,
+  createPayPalCredential,
+  createFacebookCredential,
+  createAsanaCredential,
+  createActiveCampaignCredential,
+  createOllamaCredential,
+  createFigmaCredential,
 };
 
 

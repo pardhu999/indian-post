@@ -30,7 +30,7 @@ import {
 } from '../../components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { credentialDefinitions, credentialCategories, CredentialDefinition } from '../../utils/credentialDefinitions';
-import { createSMTPCredential, SMTPCredentialRequest, createTelegramCredential, TelegramCredentialRequest, createAirtableCredential, AirtableCredentialRequest, createJWTCredential, JWTCredentialRequest, createOAuthCredential, OAuthCredentialRequest, createApiTokenCredential, ApiTokenCredentialRequest, getIntegrationUrls, IntegrationUrl, getIntegrationRedirects, IntegrationRedirect, createTwilioCredential, TwilioCredentialRequest, createHuggingFaceCredential, HuggingFaceCredentialRequest, createGroqCredential, GroqCredentialRequest, createOpenAICredential, OpenAICredentialRequest, createTrelloCredential, TrelloCredentialRequest, createGitHubCredential, GitHubCredentialRequest, createGitLabCredential, GitLabCredentialRequest } from '../../api/services/credential/integrationapi';
+import { createSMTPCredential, SMTPCredentialRequest, createTelegramCredential, TelegramCredentialRequest, createAirtableCredential, AirtableCredentialRequest, createJWTCredential, JWTCredentialRequest, createOAuthCredential, OAuthCredentialRequest, createApiTokenCredential, ApiTokenCredentialRequest, getIntegrationUrls, IntegrationUrl, getIntegrationRedirects, IntegrationRedirect, createTwilioCredential, TwilioCredentialRequest, createHuggingFaceCredential, HuggingFaceCredentialRequest, createGroqCredential, GroqCredentialRequest, createAnthropicCredential, AnthropicCredentialRequest, createDeepSeekCredential, DeepSeekCredentialRequest, createGoogleServiceOAuthCredential, GoogleServiceOAuthCredentialRequest, createOpenAICredential, OpenAICredentialRequest, createTrelloCredential, TrelloCredentialRequest, createGitHubCredential, GitHubCredentialRequest, createGitLabCredential, GitLabCredentialRequest, createPayPalCredential, PayPalCredentialRequest, createFacebookCredential, FacebookCredentialRequest, createAsanaCredential, AsanaCredentialRequest, createOllamaCredential, OllamaCredentialRequest, createFigmaCredential, FigmaCredentialRequest } from '../../api/services/credential/integrationapi';
 
 interface SavedCredential {
   id: string;
@@ -921,10 +921,6 @@ function CredentialForm({
       'google-calendar-oauth2',
       'google-docs-oauth2',
       'google-slides-oauth2',
-      'google-contacts-oauth2',
-      'google-tasks-oauth2',
-      'google-ads-oauth2',
-      'google-analytics-oauth2',
       'pipedrive-oauth2',
       'linkedin-oauth2',
       'github-oauth2',
@@ -954,10 +950,41 @@ function CredentialForm({
       }
     }
 
+    // If this is a Google service that uses the specialized Google OAuth endpoint
+    const googleServiceKeyMap: Record<string, string> = {
+      'google-bigquery-oauth2': 'bigquery',
+      'google-nlp-oauth2': 'nlp',
+      'google-firestore-oauth2': 'firestore',
+      'google-admin-oauth2': 'admin',
+      'google-business-oauth2': 'business',
+      'google-perspective-oauth2': 'perspective',
+      'google-ads-oauth2': 'ads',
+      'google-analytics-oauth2': 'analytics',
+      'google-contacts-oauth2': 'contacts',
+      'google-tasks-oauth2': 'tasks',
+    };
+
+    const googleServiceKey = googleServiceKeyMap[credential.id];
+    if (googleServiceKey) {
+      const payload: GoogleServiceOAuthCredentialRequest = {
+        credential_name: credentialName,
+        client_id: formData.clientId,
+        client_secret: formData.clientSecret,
+        oauth_scopes: formData.scope || '',
+      };
+
+      try {
+        await createGoogleServiceOAuthCredential(googleServiceKey, payload);
+        toast.success(`${credential.name} credential saved to backend`);
+      } catch (error) {
+        toast.error(`Failed to save ${credential.name} credential to Google OAuth backend`);
+        return;
+      }
+    }
+
     // If this is an API token integration that uses the shared API credentials endpoint
     const sharedApiTokenCredentialIds = [
       'slack-api',
-      'facebook-graph',
       'intercom-api',
       'salesmate-api',
     ];
@@ -1103,6 +1130,39 @@ function CredentialForm({
       }
     }
 
+    // If this is DeepSeek API, persist the credential via backend API
+    if (credential.id === 'deepseek') {
+      const payload: DeepSeekCredentialRequest = {
+        credential_name: credentialName,
+        api_key: formData.apiKey,
+      };
+
+      try {
+        await createDeepSeekCredential(payload);
+        toast.success('DeepSeek credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save DeepSeek credential to backend');
+        return;
+      }
+    }
+
+    // If this is Anthropic API, persist the credential via backend API
+    if (credential.id === 'anthropic') {
+      const payload: AnthropicCredentialRequest = {
+        tenant_id: 0,
+        credential_name: credentialName,
+        api_key: formData.apiKey,
+      };
+
+      try {
+        await createAnthropicCredential(payload);
+        toast.success('Anthropic credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save Anthropic credential to backend');
+        return;
+      }
+    }
+
     // If this is OpenAI API, persist the credential via backend API
     if (credential.id === 'openai') {
       const payload: OpenAICredentialRequest = {
@@ -1116,6 +1176,90 @@ function CredentialForm({
         toast.success('OpenAI credential saved to backend');
       } catch (error) {
         toast.error('Failed to save OpenAI credential to backend');
+        return;
+      }
+    }
+
+    // If this is PayPal API, persist the credential via backend API
+    if (credential.id === 'paypal-api') {
+      const payload: PayPalCredentialRequest = {
+        credential_name: credentialName,
+        client_id: formData.clientId,
+        client_secret: formData.clientSecret,
+        environment: formData.environment,
+      };
+
+      try {
+        await createPayPalCredential(payload);
+        toast.success('PayPal credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save PayPal credential to backend');
+        return;
+      }
+    }
+
+    // If this is Asana API, persist the credential via backend API
+    if (credential.id === 'asana-api') {
+      const payload: AsanaCredentialRequest = {
+        credential_name: credentialName,
+        access_token: formData.accessToken,
+        environment: 'production',
+      };
+
+      try {
+        await createAsanaCredential(payload);
+        toast.success('Asana credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save Asana credential to backend');
+        return;
+      }
+    }
+
+    // If this is Ollama API, persist the credential via backend API
+    if (credential.id === 'ollama') {
+      const payload: OllamaCredentialRequest = {
+        credential_name: credentialName,
+        base_url: formData.baseUrl,
+        model_name: formData.modelName || '',
+      };
+
+      try {
+        await createOllamaCredential(payload);
+        toast.success('Ollama credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save Ollama credential to backend');
+        return;
+      }
+    }
+
+    // If this is Figma API, persist the credential via backend API
+    if (credential.id === 'figma-api') {
+      const payload: FigmaCredentialRequest = {
+        credential_name: credentialName,
+        personal_access_token: formData.accessToken,
+      };
+
+      try {
+        await createFigmaCredential(payload);
+        toast.success('Figma credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save Figma credential to backend');
+        return;
+      }
+    }
+
+    // If this is Facebook Graph API, persist the credential via backend API
+    if (credential.id === 'facebook-graph') {
+      const payload: FacebookCredentialRequest = {
+        credential_name: credentialName,
+        access_token: formData.accessToken,
+      };
+
+      try {
+        await createFacebookCredential(payload);
+        toast.success('Facebook Graph API credential saved to backend');
+      } catch (error) {
+        toast.error('Failed to save Facebook Graph API credential to backend');
         return;
       }
     }
