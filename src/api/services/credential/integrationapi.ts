@@ -482,7 +482,7 @@ export async function createJWTCredential(
 export async function createOAuthCredential(
   payload: OAuthCredentialRequest
 ): Promise<OAuthCredentialResponse> {
-  const url = `${BASE_API_URL}/integrations/oauth-credentials/`;
+  const url = `${BASE_API_URL}/integrations/airtable/oauth-credentials/`;
 
   let response: Response;
   try {
@@ -523,7 +523,7 @@ export async function createOAuthCredential(
 export async function createApiTokenCredential(
   payload: ApiTokenCredentialRequest
 ): Promise<ApiTokenCredentialResponse> {
-  const url = `${BASE_API_URL}/integrations/api-credentials/`;
+  const url = `${BASE_API_URL}/integrations/api-credentials`;
 
   let response: Response;
   try {
@@ -565,7 +565,7 @@ export async function getIntegrationUrls(
   skip: number = 0,
   limit: number = 100
 ): Promise<IntegrationUrl[]> {
-  const url = `${BASE_API_URL}/integrations/urls/?skip=${skip}&limit=${limit}`;
+  const url = `${BASE_API_URL}/integrations/airtable/developers-urls?skip=${skip}&limit=${limit}`;
 
   let response: Response;
   try {
@@ -603,10 +603,10 @@ export async function getIntegrationUrls(
  * GET /integrations/integration-redirects/
  */
 export async function getIntegrationRedirects(
-  skip: number = 0,
-  limit: number = 100
+  _skip: number = 0,
+  _limit: number = 100
 ): Promise<IntegrationRedirect[]> {
-  const url = `${BASE_API_URL}/integrations/integration-redirects/?skip=${skip}&limit=${limit}`;
+  const url = `${BASE_API_URL}/integrations/airtable/integration-redirects`;
 
   let response: Response;
   try {

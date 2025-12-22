@@ -6,9 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { 
   Play, 
-  Square, 
   Save, 
-  Share2, 
   Rocket, 
   Plus,
   FileCode,
@@ -19,99 +17,8 @@ import {
   Terminal,
   TrendingUp,
   Settings as SettingsIcon,
-  Copy,
-  Check
 } from 'lucide-react';
 import { LineChart, Line, ResponsiveContainer } from 'recharts';
-
-const sampleCells = [
-  {
-    id: '1',
-    type: 'code' as const,
-    language: 'python' as const,
-    content: `# Import libraries for India Post fraud detection
-import pandas as pd
-import numpy as np
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import train_test_split
-
-print("India Post Fraud Detection System v2.1")`,
-    output: 'India Post Fraud Detection System v2.1',
-    executionTime: 245,
-  },
-  {
-    id: '2',
-    type: 'code' as const,
-    language: 'python' as const,
-    content: `# Load India Post transaction data
-df = pd.read_csv('/data/banking_transactions_2024.csv')
-print(f"Loaded {len(df):,} transactions")
-print(f"Fraud cases: {df['is_fraud'].sum():,}")
-print(f"Fraud rate: {df['is_fraud'].mean():.2%}")`,
-    output: `Loaded 125,000 transactions
-Fraud cases: 1,247
-Fraud rate: 1.00%`,
-    executionTime: 1420,
-  },
-  {
-    id: '3',
-    type: 'markdown' as const,
-    content: `## Data Preprocessing
-
-We'll prepare the data for model training by:
-1. Handling missing values
-2. Encoding categorical features
-3. Scaling numerical features
-4. Splitting into train/test sets`,
-  },
-  {
-    id: '4',
-    type: 'code' as const,
-    language: 'python' as const,
-    content: `# Feature engineering
-features = ['amount', 'location_risk', 'customer_age', 'transaction_hour', 
-            'device_type', 'previous_fraud_count']
-
-X = df[features]
-y = df['is_fraud']
-
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.3, random_state=42, stratify=y
-)
-
-print(f"Training set: {len(X_train):,} samples")
-print(f"Test set: {len(X_test):,} samples")`,
-    output: `Training set: 87,500 samples
-Test set: 37,500 samples`,
-    executionTime: 328,
-  },
-  {
-    id: '5',
-    type: 'code' as const,
-    language: 'python' as const,
-    content: `# Train Random Forest model
-model = RandomForestClassifier(
-    n_estimators=100,
-    max_depth=15,
-    min_samples_split=10,
-    random_state=42
-)
-
-print("Training model...")
-model.fit(X_train, y_train)
-
-# Evaluate
-train_accuracy = model.score(X_train, y_train)
-test_accuracy = model.score(X_test, y_test)
-
-print(f"Training Accuracy: {train_accuracy:.2%}")
-print(f"Test Accuracy: {test_accuracy:.2%}")`,
-    output: `Training model...
-Training Accuracy: 99.8%
-Test Accuracy: 97.8%`,
-    executionTime: 4532,
-  },
-];
 
 const trainingData = [
   { epoch: 1, loss: 0.85, accuracy: 0.72 },
@@ -140,15 +47,9 @@ const models = [
 export function MLNotebookIntegrated() {
   const [runtime, setRuntime] = useState('gpu');
   const [deploymentOpen, setDeploymentOpen] = useState(false);
-  const [cells, setCells] = useState(sampleCells);
+  const [cells, setCells] = useState<any[]>([]);
   const [leftTab, setLeftTab] = useState('datasets');
   const [rightTab, setRightTab] = useState('monitor');
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = () => {
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   return (
     <div className="flex h-[calc(100vh-72px)] bg-[#0B1B34]">
