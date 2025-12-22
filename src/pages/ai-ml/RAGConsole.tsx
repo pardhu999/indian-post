@@ -287,7 +287,6 @@ export function RAGConsole() {
   };
 
   const handleShareMessage = () => {
-  const handleShareMessage = () => {
     toast.success('Share link copied to clipboard');
   };
 
@@ -703,7 +702,6 @@ export function RAGConsole() {
                               variant="ghost"
                               size="sm"
                               className="h-7 px-2"
-                              onClick={handleShareMessage}
                               onClick={handleShareMessage}
                             >
                               <Share2 className="w-3 h-3 mr-1" />
