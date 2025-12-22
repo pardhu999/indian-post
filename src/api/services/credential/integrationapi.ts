@@ -65,6 +65,17 @@ export interface JWTCredentialResponse {
   [key: string]: any;
 }
 
+export interface JWTTestCredentialRequest {
+  secret_key: string;
+  algorithm: string;
+}
+
+export interface JWTTestCredentialResponse {
+  success?: boolean;
+  message?: string;
+  [key: string]: any;
+}
+
 export interface OAuthCredentialRequest {
   credential_name: string;
   client_id: string;
@@ -109,6 +120,23 @@ export interface IntegrationRedirect {
   integration_name: string;
   redirect_uri: string;
   created_at: string;
+}
+
+export interface BackendCredential {
+  id: string | number;
+  credential_name: string;
+  provider?: string;
+  created_at?: string;
+  status?: 'active' | 'expired' | 'error';
+  last_used?: string;
+  [key: string]: any;
+}
+
+export interface AllCredentialsResponse {
+  credentials_by_table?: {
+    [tableName: string]: BackendCredential[];
+  };
+  [key: string]: any;
 }
 
 export interface TwilioCredentialRequest {
@@ -476,6 +504,47 @@ export async function createJWTCredential(
 }
 
 /**
+ * Test JWT credential in backend
+ * POST /integrations/jwt/credentials/test
+ */
+export async function testJWTCredential(
+  payload: JWTTestCredentialRequest
+): Promise<JWTTestCredentialResponse> {
+  const url = `${BASE_API_URL}/integrations/jwt/credentials/test`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach JWT test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `JWT credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'JWT_TEST_ERROR', data?.errors);
+  }
+
+  return data as JWTTestCredentialResponse;
+}
+
+/**
  * Create generic OAuth2 credential in backend
  * Used by multiple OAuth integrations (Gmail, Slack, Discord, etc.)
  */
@@ -637,6 +706,69 @@ export async function getIntegrationRedirects(
 
   // Backend returns array directly
   return Array.isArray(data) ? data as IntegrationRedirect[] : [];
+}
+
+/**
+ * Fetch all credentials from backend
+ * GET /integrations/airtable/all-credentials
+ */
+export async function getAllCredentials(): Promise<BackendCredential[]> {
+  const url = `${BASE_API_URL}/integrations/airtable/all-credentials`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        accept: 'application/json',
+      },
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Failed to fetch credentials with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'CREDENTIALS_ERROR', data?.errors);
+  }
+
+  // Handle nested structure: credentials_by_table
+  if (data && typeof data === 'object' && 'credentials_by_table' in data) {
+    const responseData = data as AllCredentialsResponse;
+    const allCredentials: BackendCredential[] = [];
+    
+    // Flatten credentials from all tables
+    if (responseData.credentials_by_table) {
+      Object.entries(responseData.credentials_by_table).forEach(([tableName, credentials]) => {
+        if (Array.isArray(credentials)) {
+          credentials.forEach(cred => {
+            // Add provider info based on table name
+            const credentialWithProvider: BackendCredential = {
+              ...cred,
+              provider: cred.provider || tableName.replace('_credentials', '').replace('_', '-'),
+              id: cred.id?.toString() || String(Date.now() + Math.random())
+            };
+            allCredentials.push(credentialWithProvider);
+          });
+        }
+      });
+    }
+    
+    return allCredentials;
+  }
+
+  // Fallback: if backend returns array directly
+  return Array.isArray(data) ? data as BackendCredential[] : [];
 }
 
 /**
@@ -1301,10 +1433,12 @@ export default {
   createTelegramCredential,
   createAirtableCredential,
   createJWTCredential,
+  testJWTCredential,
   createOAuthCredential,
   createApiTokenCredential,
   getIntegrationUrls,
   getIntegrationRedirects,
+  getAllCredentials,
   createTwilioCredential,
   createHuggingFaceCredential,
   createGroqCredential,

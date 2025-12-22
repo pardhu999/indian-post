@@ -30,7 +30,7 @@ import {
 } from '../../components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { credentialDefinitions, credentialCategories, CredentialDefinition } from '../../utils/credentialDefinitions';
-import { createSMTPCredential, SMTPCredentialRequest, createTelegramCredential, TelegramCredentialRequest, createAirtableCredential, AirtableCredentialRequest, createJWTCredential, JWTCredentialRequest, createOAuthCredential, OAuthCredentialRequest, createApiTokenCredential, ApiTokenCredentialRequest, getIntegrationUrls, IntegrationUrl, getIntegrationRedirects, IntegrationRedirect, createTwilioCredential, TwilioCredentialRequest, createHuggingFaceCredential, HuggingFaceCredentialRequest, createGroqCredential, GroqCredentialRequest, createAnthropicCredential, AnthropicCredentialRequest, createDeepSeekCredential, DeepSeekCredentialRequest, createGoogleServiceOAuthCredential, GoogleServiceOAuthCredentialRequest, createOpenAICredential, OpenAICredentialRequest, createTrelloCredential, TrelloCredentialRequest, createGitHubCredential, GitHubCredentialRequest, createGitLabCredential, GitLabCredentialRequest, createPayPalCredential, PayPalCredentialRequest, createFacebookCredential, FacebookCredentialRequest, createAsanaCredential, AsanaCredentialRequest, createOllamaCredential, OllamaCredentialRequest, createFigmaCredential, FigmaCredentialRequest } from '../../api/services/credential/integrationapi';
+import { createSMTPCredential, SMTPCredentialRequest, createTelegramCredential, TelegramCredentialRequest, createAirtableCredential, AirtableCredentialRequest, createJWTCredential, JWTCredentialRequest, testJWTCredential, JWTTestCredentialRequest, createOAuthCredential, OAuthCredentialRequest, createApiTokenCredential, ApiTokenCredentialRequest, getIntegrationUrls, IntegrationUrl, getIntegrationRedirects, IntegrationRedirect, getAllCredentials, BackendCredential, createTwilioCredential, TwilioCredentialRequest, createHuggingFaceCredential, HuggingFaceCredentialRequest, createGroqCredential, GroqCredentialRequest, createAnthropicCredential, AnthropicCredentialRequest, createDeepSeekCredential, DeepSeekCredentialRequest, createGoogleServiceOAuthCredential, GoogleServiceOAuthCredentialRequest, createOpenAICredential, OpenAICredentialRequest, createTrelloCredential, TrelloCredentialRequest, createGitHubCredential, GitHubCredentialRequest, createGitLabCredential, GitLabCredentialRequest, createPayPalCredential, PayPalCredentialRequest, createFacebookCredential, FacebookCredentialRequest, createAsanaCredential, AsanaCredentialRequest, createOllamaCredential, OllamaCredentialRequest, createFigmaCredential, FigmaCredentialRequest } from '../../api/services/credential/integrationapi';
 
 interface SavedCredential {
   id: string;
@@ -40,6 +40,7 @@ interface SavedCredential {
   createdAt: string;
   lastUsed?: string;
   status: 'active' | 'expired' | 'error';
+  data?: Record<string, any>;
 }
 
 export default function Integrations() {
@@ -57,20 +58,112 @@ export default function Integrations() {
   // Saved credentials with state management
   const [savedCredentials, setSavedCredentials] = useState<SavedCredential[]>([]);
 
-  // Fetch integration URLs and redirects from backend
+  // Fetch integration URLs, redirects, and credentials from backend
   useEffect(() => {
     const fetchIntegrationData = async () => {
       try {
-        const [urls, redirects] = await Promise.all([
+        const [urls, redirects, credentials] = await Promise.all([
           getIntegrationUrls(0, 100),
-          getIntegrationRedirects(0, 100)
+          getIntegrationRedirects(0, 100),
+          getAllCredentials()
         ]);
-        console.log('Fetched integration URLs:', urls);
-        console.log('Fetched integration redirects:', redirects);
         setIntegrationUrls(urls);
         setIntegrationRedirects(redirects);
+        
+        // Map backend credentials to SavedCredential format
+        const mappedCredentials: SavedCredential[] = credentials.map((cred: BackendCredential, index: number) => {
+          // Try to find matching credential definition by provider or credential name
+          const credNameLower = (cred.credential_name || '').toLowerCase();
+          const providerLower = (cred.provider || '').toLowerCase();
+          
+          // Map provider names to credential IDs
+          const providerToCredentialId: Record<string, string> = {
+            'oauth': 'oauth2-generic',
+            'oauth2': 'oauth2-generic',
+            'gmail': 'gmail-oauth2',
+            'slack': 'slack-oauth2',
+            'discord': 'discord-oauth2',
+            'whatsapp': 'whatsapp-oauth',
+            'notion': 'notion-oauth2',
+            'airtable': 'airtable-oauth2',
+            'monday': 'monday-oauth2',
+            'google': 'google-oauth2',
+            'google-drive': 'google-drive-oauth2',
+            'google-sheets': 'google-sheets-oauth2',
+            'google-calendar': 'google-calendar-oauth2',
+            'google-docs': 'google-docs-oauth2',
+            'google-slides': 'google-slides-oauth2',
+            'pipedrive': 'pipedrive-oauth2',
+            'linkedin': 'linkedin-oauth2',
+            'github': 'github-oauth2',
+            'gitlab': 'gitlab-oauth2',
+            'microsoft': 'microsoft-oauth2',
+            'zoho': 'zoho-oauth2',
+            'zendesk': 'zendesk-oauth2',
+            'helpscout': 'helpscout-oauth2',
+            'highlevel': 'highlevel-oauth2',
+            'trello': 'trello-api',
+            'anthropic': 'anthropic',
+            'openai': 'openai',
+            'groq': 'groq',
+            'deepseek': 'deepseek',
+            'huggingface': 'huggingface',
+            'twilio': 'twilio-api',
+            'smtp': 'smtp',
+            'telegram': 'telegram-api',
+            'airtable-api': 'airtable-api',
+            'jwt': 'jwt-auth',
+            'paypal': 'paypal-api',
+            'facebook': 'facebook-graph',
+            'asana': 'asana-api',
+            'ollama': 'ollama',
+            'figma': 'figma-api',
+            'github-api': 'github-api',
+            'gitlab-api': 'gitlab-api',
+          };
+          
+          // Try to find definition by provider mapping first
+          let definition = providerLower && providerToCredentialId[providerLower]
+            ? credentialDefinitions.find(c => c.id === providerToCredentialId[providerLower])
+            : null;
+          
+          // If not found, try matching by name/ID
+          if (!definition) {
+            definition = credentialDefinitions.find(c => {
+              const defNameLower = c.name.toLowerCase();
+              const defIdLower = c.id.toLowerCase();
+              
+              return defNameLower.includes(providerLower) || 
+                     providerLower.includes(defNameLower) ||
+                     credNameLower.includes(defIdLower) ||
+                     defIdLower.includes(providerLower) ||
+                     defIdLower.includes(credNameLower);
+            });
+          }
+          
+          // Fallback to oauth2-generic if it's an oauth credential but no match found
+          if (!definition && (providerLower.includes('oauth') || credNameLower.includes('oauth'))) {
+            definition = credentialDefinitions.find(c => c.id === 'oauth2-generic');
+          }
+          
+          // Final fallback
+          if (!definition) {
+            definition = credentialDefinitions[0];
+          }
+          
+          return {
+            id: String(cred.id || `${Date.now()}-${index}`),
+            name: cred.credential_name || 'Unnamed Credential',
+            type: definition.id,
+            definition: definition,
+            createdAt: cred.created_at ? (cred.created_at.split('T')[0] || cred.created_at) : new Date().toISOString().split('T')[0],
+            lastUsed: cred.last_used ? (cred.last_used.split('T')[0] || cred.last_used) : undefined,
+            status: (cred.status as 'active' | 'expired' | 'error') || 'active'
+          };
+        });
+        
+        setSavedCredentials(mappedCredentials);
       } catch (error) {
-        console.error('Error fetching integration data:', error);
         toast.error('Failed to load integration data', {
           description: 'Some integration data may not be available'
         });
@@ -317,33 +410,55 @@ export default function Integrations() {
       description: `Validating ${credential.name}`
     });
 
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    // Random success/failure for demo
-    const isSuccess = Math.random() > 0.3;
-    
-    if (isSuccess) {
-      setSavedCredentials(prev => prev.map(cred => 
-        cred.id === credential.id 
-          ? { ...cred, status: 'active', lastUsed: new Date().toISOString().split('T')[0] }
-          : cred
-      ));
-      toast.success('Connection successful', {
-        description: `${credential.name} is working correctly.`
-      });
-    } else {
+    try {
+      // Test JWT Auth credentials
+      if (credential.type === 'jwt-auth') {
+        const secretKey = credential.data?.secretKey || credential.data?.secret_key;
+        const algorithm = credential.data?.algorithm || 'HS256';
+        
+        if (!secretKey) {
+          toast.error('Test failed', {
+            description: 'Secret key not found. Please edit the credential to add the secret key.'
+          });
+          setTestingCredentialId(null);
+          return;
+        }
+
+        const testPayload: JWTTestCredentialRequest = {
+          secret_key: secretKey,
+          algorithm: algorithm,
+        };
+
+        await testJWTCredential(testPayload);
+        
+        setSavedCredentials(prev => prev.map(cred => 
+          cred.id === credential.id 
+            ? { ...cred, status: 'active', lastUsed: new Date().toISOString().split('T')[0] }
+            : cred
+        ));
+        
+        toast.success('Connection successful', {
+          description: `${credential.name} is working correctly.`
+        });
+      } else {
+        // TODO: Implement test API for other credential types
+        toast.info('Test not implemented', {
+          description: `Testing for ${credential.definition.name} is not yet implemented.`
+        });
+      }
+    } catch (error: any) {
       setSavedCredentials(prev => prev.map(cred => 
         cred.id === credential.id 
           ? { ...cred, status: 'error' }
           : cred
       ));
+      
       toast.error('Connection failed', {
-        description: `Failed to connect to ${credential.name}. Please check your credentials.`
+        description: error?.message || `Failed to test ${credential.name}. Please check your credentials.`
       });
+    } finally {
+      setTestingCredentialId(null);
     }
-    
-    setTestingCredentialId(null);
   };
 
   // Duplicate credential
@@ -411,28 +526,108 @@ export default function Integrations() {
   // Refresh all credentials
   const handleRefreshAll = async () => {
     toast.info('Refreshing credentials...', {
-      description: 'Testing all credential connections.'
+      description: 'Fetching latest credentials from backend.'
     });
 
-    let tested = 0;
-    for (const credential of savedCredentials) {
-      setTestingCredentialId(credential.id);
-      await new Promise(resolve => setTimeout(resolve, 1500));
+    // TODO: Implement actual API call to refresh credentials
+    try {
+      const credentials = await getAllCredentials();
       
-      const isSuccess = Math.random() > 0.3;
-      setSavedCredentials(prev => prev.map(cred => 
-        cred.id === credential.id 
-          ? { ...cred, status: isSuccess ? 'active' : 'error', lastUsed: isSuccess ? new Date().toISOString().split('T')[0] : cred.lastUsed }
-          : cred
-      ));
+      // Map backend credentials to SavedCredential format
+      const mappedCredentials: SavedCredential[] = credentials.map((cred: BackendCredential, index: number) => {
+        const credNameLower = (cred.credential_name || '').toLowerCase();
+        const providerLower = (cred.provider || '').toLowerCase();
+        
+        const providerToCredentialId: Record<string, string> = {
+          'oauth': 'oauth2-generic',
+          'oauth2': 'oauth2-generic',
+          'gmail': 'gmail-oauth2',
+          'slack': 'slack-oauth2',
+          'discord': 'discord-oauth2',
+          'whatsapp': 'whatsapp-oauth',
+          'notion': 'notion-oauth2',
+          'airtable': 'airtable-oauth2',
+          'monday': 'monday-oauth2',
+          'google': 'google-oauth2',
+          'google-drive': 'google-drive-oauth2',
+          'google-sheets': 'google-sheets-oauth2',
+          'google-calendar': 'google-calendar-oauth2',
+          'google-docs': 'google-docs-oauth2',
+          'google-slides': 'google-slides-oauth2',
+          'pipedrive': 'pipedrive-oauth2',
+          'linkedin': 'linkedin-oauth2',
+          'github': 'github-oauth2',
+          'gitlab': 'gitlab-oauth2',
+          'microsoft': 'microsoft-oauth2',
+          'zoho': 'zoho-oauth2',
+          'zendesk': 'zendesk-oauth2',
+          'helpscout': 'helpscout-oauth2',
+          'highlevel': 'highlevel-oauth2',
+          'trello': 'trello-api',
+          'anthropic': 'anthropic',
+          'openai': 'openai',
+          'groq': 'groq',
+          'deepseek': 'deepseek',
+          'huggingface': 'huggingface',
+          'twilio': 'twilio-api',
+          'smtp': 'smtp',
+          'telegram': 'telegram-api',
+          'airtable-api': 'airtable-api',
+          'jwt': 'jwt-auth',
+          'paypal': 'paypal-api',
+          'facebook': 'facebook-graph',
+          'asana': 'asana-api',
+          'ollama': 'ollama',
+          'figma': 'figma-api',
+          'github-api': 'github-api',
+          'gitlab-api': 'gitlab-api',
+        };
+        
+        let definition = providerLower && providerToCredentialId[providerLower]
+          ? credentialDefinitions.find(c => c.id === providerToCredentialId[providerLower])
+          : null;
+        
+        if (!definition) {
+          definition = credentialDefinitions.find(c => {
+            const defNameLower = c.name.toLowerCase();
+            const defIdLower = c.id.toLowerCase();
+            
+            return defNameLower.includes(providerLower) || 
+                   providerLower.includes(defNameLower) ||
+                   credNameLower.includes(defIdLower) ||
+                   defIdLower.includes(providerLower) ||
+                   defIdLower.includes(credNameLower);
+          });
+        }
+        
+        if (!definition && (providerLower.includes('oauth') || credNameLower.includes('oauth'))) {
+          definition = credentialDefinitions.find(c => c.id === 'oauth2-generic');
+        }
+        
+        if (!definition) {
+          definition = credentialDefinitions[0];
+        }
+        
+        return {
+          id: String(cred.id || `${Date.now()}-${index}`),
+          name: cred.credential_name || 'Unnamed Credential',
+          type: definition.id,
+          definition: definition,
+          createdAt: cred.created_at ? (cred.created_at.split('T')[0] || cred.created_at) : new Date().toISOString().split('T')[0],
+          lastUsed: cred.last_used ? (cred.last_used.split('T')[0] || cred.last_used) : undefined,
+          status: (cred.status as 'active' | 'expired' | 'error') || 'active'
+        };
+      });
       
-      tested++;
+      setSavedCredentials(mappedCredentials);
+      toast.success('Refresh complete', {
+        description: 'Credentials refreshed from backend.'
+      });
+    } catch (error) {
+      toast.error('Refresh failed', {
+        description: 'Could not refresh credentials from backend.'
+      });
     }
-
-    setTestingCredentialId(null);
-    toast.success('Refresh complete', {
-      description: `Tested ${tested} credential(s).`
-    });
   };
 
   const getCategoryIcon = (category: string) => {
@@ -1329,18 +1524,7 @@ function CredentialForm({
       description: 'Validating your credentials'
     });
 
-    setTimeout(() => {
-      const isSuccess = Math.random() > 0.3;
-      if (isSuccess) {
-        toast.success('Connection successful', {
-          description: 'Your credentials are valid'
-        });
-      } else {
-        toast.error('Connection failed', {
-          description: 'Please check your credentials'
-        });
-      }
-    }, 1500);
+    // TODO: Implement actual API call to test credential connection
   };
 
   return (
