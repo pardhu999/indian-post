@@ -136,7 +136,6 @@ interface SelectedRequirements {
 export function AIAgentStudio() {
   const [userRequest, setUserRequest] = useState('');
   const [isBuilding, setIsBuilding] = useState(false);
-  const [currentPhase, setCurrentPhase] = useState(0);
   const [selectedFileIndex, setSelectedFileIndex] = useState(0);
   const [activeTab, setActiveTab] = useState<'overview' | 'requirements' | 'prompts' | 'code'>('overview');
   const [isRegeneratingPrompts, setIsRegeneratingPrompts] = useState(false);
@@ -248,7 +247,6 @@ export function AIAgentStudio() {
     setPhases(prev => prev.map(p =>
       p.id === phaseId ? { ...p, status: 'processing' } : p
     ));
-    setCurrentPhase(phaseId);
 
     try {
       // Execute phase logic
@@ -450,7 +448,6 @@ export function AIAgentStudio() {
   };
 
   const getPhaseIcon = (phase: PhaseStatus) => {
-    const IconComponent = phase.icon;
     if (phase.status === 'completed') {
       return <CheckCircle2 className="w-6 h-6 text-[#2E7D32]" />;
     } else if (phase.status === 'processing') {

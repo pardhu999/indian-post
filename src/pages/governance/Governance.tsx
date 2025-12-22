@@ -53,43 +53,24 @@ import {
   Edit3,
   Trash2,
   Search,
-  Filter,
   RefreshCw,
   MoreVertical,
   UserPlus,
   Key,
-  Lock,
-  Unlock,
   AlertCircle,
   History,
   FileText,
   Settings,
-  Activity,
   UserCheck,
-  UserX,
   Mail,
-  Phone,
-  Calendar,
   MapPin,
   Briefcase,
-  Award,
-  TrendingUp,
-  BarChart3,
   Copy,
-  ExternalLink,
   Send,
-  Archive,
   CheckCircle2,
   XCircle,
   Info,
-  Sparkles,
-  Target,
-  Zap,
-  ShieldCheck,
-  ShieldAlert,
   Database,
-  FileCheck,
-  AlertTriangle,
   Ban
 } from 'lucide-react';
 import { useState } from 'react';
@@ -185,7 +166,7 @@ const initialUsers: User[] = [
 
 export function Governance() {
   const [roles, setRoles] = useState<Role[]>(initialRoles);
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(initialAuditLogs);
+  const [auditLogs] = useState<AuditLog[]>(initialAuditLogs);
   const [users, setUsers] = useState<User[]>(initialUsers);
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
@@ -452,10 +433,6 @@ export function Governance() {
     setTimeout(() => {
       toast.success('Logs exported successfully');
     }, 1500);
-  };
-
-  const handleClearOldLogs = () => {
-    toast.success('Old logs archived');
   };
 
   const handleSearch = (query: string) => {

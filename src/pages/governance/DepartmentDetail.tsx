@@ -15,18 +15,15 @@ import {
   Activity,
   TrendingUp,
   AlertTriangle,
-  Users,
   Clock,
   CheckCircle2,
-  Calendar,
   BarChart3,
-  Package,
   Shield,
   FileText,
   ArrowUpRight,
   RefreshCcw
 } from 'lucide-react';
-import { BarChart, Bar, LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, Legend, PieChart, Pie, Cell } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Legend, PieChart, Pie, Cell } from 'recharts';
 import { toast } from 'sonner';
 
 interface DepartmentDetailProps {

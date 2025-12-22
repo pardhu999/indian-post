@@ -394,16 +394,6 @@ function Icon1() {
   );
 }
 
-function Container12() {
-  return (
-    <div className="relative shrink-0 size-[22px]" data-name="Container">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border content-stretch flex items-center justify-center relative size-[22px]">
-        <Icon1 />
-      </div>
-    </div>
-  );
-}
-
 function FeatureCard({ icon, title, description, left, top }: { icon: React.ReactNode; title: string; description: string; left: number; top: number }) {
   return (
     <div className="absolute bg-white box-border flex flex-col gap-[24px] h-[200px] items-start pb-[24px] pl-[24.8px] pr-[24px] pt-[24.8px] rounded-[24px] w-[340px] hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 cursor-pointer border border-gray-100 hover:border-orange-200" style={{ left: `${left}px`, top: `${top}px` }} data-name="Container">
@@ -785,16 +775,6 @@ function Container26Dept() {
     <div className="content-stretch flex flex-col gap-[15px] h-[167px] items-center relative shrink-0 w-full" data-name="Container">
       <Container24Dept />
       <Container25Dept />
-    </div>
-  );
-}
-
-function Tumbnail() {
-  return (
-    <div className="basis-0 grow h-[350px] max-w-[634px] min-h-px min-w-px relative rounded-[24px] shrink-0" data-name="Tumbnail">
-      <div className="absolute inset-0 overflow-hidden pointer-events-none rounded-[24px]">
-        <img alt="" className="absolute h-[219.08%] left-[-0.01%] max-w-none top-[-59.54%] w-[100.02%]" src={imgTumbnail} />
-      </div>
     </div>
   );
 }
@@ -1246,18 +1226,6 @@ function Section4() {
       <div className="bg-black h-[344.925px] overflow-clip rounded-[27.594px] w-full max-w-[1296px] relative" data-name="Section">
         <ImageWithFallback1 />
         <Container53 />
-      </div>
-    </div>
-  );
-}
-
-function Banner() {
-  return (
-    <div className="w-full box-border content-stretch flex flex-col items-center justify-center px-[20px] py-[12px]" data-name="Banner">
-      <div className="bg-black box-border content-stretch flex items-center justify-center px-[16px] py-[8px] relative rounded-[99px] shrink-0">
-        <div className="flex flex-col font-['Manrope:Light',sans-serif] font-light justify-center leading-[0] relative shrink-0 text-[14px] text-center text-nowrap text-white">
-          <p className="leading-[20px] whitespace-pre">🚀 New: RAG Console & Advanced Analytics Now Live</p>
-        </div>
       </div>
     </div>
   );

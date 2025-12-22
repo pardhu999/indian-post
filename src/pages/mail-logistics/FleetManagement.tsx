@@ -4,9 +4,9 @@ import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { 
-  ArrowLeft, Truck, MapPin, Fuel, AlertCircle, 
-  TrendingUp, RefreshCcw, Download, Navigation,
-  CheckCircle2, Clock, Wrench, DollarSign
+  ArrowLeft, Truck, MapPin, Fuel,
+  RefreshCcw, Download, Navigation,
+  CheckCircle2, Wrench
 } from 'lucide-react';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { toast } from 'sonner';

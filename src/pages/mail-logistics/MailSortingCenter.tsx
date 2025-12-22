@@ -2,13 +2,11 @@ import { useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
-import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { 
-  ArrowLeft, Package, CheckCircle2, Clock, AlertTriangle, 
-  TrendingUp, Search, Filter, Download, RefreshCcw,
-  Inbox, Send, MapPin, BarChart3, Users, Zap
+  ArrowLeft, Package, CheckCircle2, Clock,
+  TrendingUp, Download, RefreshCcw,
+  Inbox, Send, MapPin, BarChart3, Zap
 } from 'lucide-react';
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { toast } from 'sonner';
@@ -49,7 +47,6 @@ const recentBatches = [
 ];
 
 export function MailSortingCenter({ onNavigate }: MailSortingCenterProps) {
-  const [searchTerm, setSearchTerm] = useState('');
   const [filterZone, setFilterZone] = useState('all');
   const [isRefreshing, setIsRefreshing] = useState(false);
 

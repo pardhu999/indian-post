@@ -3,7 +3,8 @@ import { Card } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { StatusBadge } from '../../components/ip2/StatusBadge';
 import { Badge } from '../../components/ui/badge';
-import { Input } from '../../components/ui/input';
+// Input reserved for potential future filters/search
+// import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
 import {
@@ -20,12 +21,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '../../components/ui/tabs';
 import { 
   MessageSquare, 
   TrendingUp, 
@@ -36,14 +31,9 @@ import {
   Download,
   RefreshCw,
   Eye,
-  Send,
   RotateCcw,
-  TrendingDown,
   Sparkles,
-  FileText,
-  Copy,
   Trash2,
-  Settings,
   ArrowUpRight,
   Mail,
   Phone,
@@ -52,12 +42,8 @@ import {
   Calendar,
   Flag,
   MessageCircle,
-  Zap,
-  BarChart3,
-  PieChart as PieChartIcon,
-  Activity
 } from 'lucide-react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
@@ -143,7 +129,7 @@ const initialComplaints: Complaint[] = [
 
 export function ComplaintsDashboard() {
   const [complaints, setComplaints] = useState<Complaint[]>(initialComplaints);
-  const [sentimentTrend, setSentimentTrend] = useState(initialSentimentTrend);
+  const [sentimentTrend] = useState(initialSentimentTrend);
   const [showFilterDialog, setShowFilterDialog] = useState(false);
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const [showEscalateDialog, setShowEscalateDialog] = useState(false);

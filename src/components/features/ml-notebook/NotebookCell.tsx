@@ -14,6 +14,8 @@ interface NotebookCellProps {
   onDelete?: () => void;
   onContentChange?: (content: string) => void;
   isRunning?: boolean;
+  inputValue?: string;
+  onInputChange?: (value: string) => void;
 }
 
 export function NotebookCell({
@@ -26,16 +28,76 @@ export function NotebookCell({
   onRun,
   onDelete,
   onContentChange,
-  isRunning = false
+  isRunning = false,
+  inputValue: externalInputValue = '',
+  onInputChange,
 }: NotebookCellProps) {
   const [collapsed, setCollapsed] = useState(false);
-  const [isEditing, setIsEditing] = useState(true);
   const [localContent, setLocalContent] = useState(content);
+  const [hasRun, setHasRun] = useState(false);
+  const [inputValue, setInputValue] = useState(externalInputValue);
+
+  // Show the "Input value" field only for code cells that actually use input()
+  const needsInput =
+    type === 'code' && /\binput\s*\(/.test(localContent || '');
+
+  const handleRunClick = () => {
+    setHasRun(true);
+    onRun?.();
+  };
 
   const handleContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newContent = e.target.value;
     setLocalContent(newContent);
     onContentChange?.(newContent);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Basic Python-style editing helpers: Tab to indent, Enter to keep indent
+    const textarea = e.currentTarget;
+    const { selectionStart, selectionEnd } = textarea;
+    const value = localContent;
+
+    // Insert spaces instead of switching focus
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const indent = '    '; // 4-space indent
+      const newValue =
+        value.slice(0, selectionStart) + indent + value.slice(selectionEnd);
+      setLocalContent(newValue);
+      onContentChange?.(newValue);
+
+      // Restore caret after the inserted indent
+      requestAnimationFrame(() => {
+        textarea.selectionStart = textarea.selectionEnd =
+          selectionStart + indent.length;
+      });
+      return;
+    }
+
+    // Auto-indent new line based on current line's indentation
+    if (e.key === 'Enter') {
+      e.preventDefault();
+
+      const lineStart = value.lastIndexOf('\n', selectionStart - 1) + 1;
+      const currentLine = value.slice(lineStart, selectionStart);
+      const indentMatch = currentLine.match(/^\s*/);
+      const currentIndent = indentMatch ? indentMatch[0] : '';
+
+      // Simple Python rule: if line ends with ':' add one extra indent level
+      const extraIndent = currentLine.trim().endsWith(':') ? '    ' : '';
+      const insertText = `\n${currentIndent}${extraIndent}`;
+
+      const newValue =
+        value.slice(0, selectionStart) + insertText + value.slice(selectionEnd);
+      setLocalContent(newValue);
+      onContentChange?.(newValue);
+
+      requestAnimationFrame(() => {
+        const newPos = selectionStart + insertText.length;
+        textarea.selectionStart = textarea.selectionEnd = newPos;
+      });
+    }
   };
 
   const handleCopy = async () => {
@@ -75,7 +137,7 @@ export function NotebookCell({
             {type === 'code' && (
               <Button
                 size="sm"
-                onClick={onRun}
+                onClick={handleRunClick}
                 disabled={isRunning}
                 className="h-7 px-2 bg-[#C21807] hover:bg-[#A11505] text-white"
               >
@@ -115,11 +177,36 @@ export function NotebookCell({
               <textarea
                 value={localContent}
                 onChange={handleContentChange}
+                onKeyDown={handleKeyDown}
                 className="w-full bg-transparent text-gray-300 font-mono text-sm p-4 pl-14 resize-none focus:outline-none min-h-[100px]"
                 spellCheck={false}
                 style={{ fontFamily: 'monospace' }}
               />
             </div>
+
+            {/* Value input row shown after Run is clicked, only for cells using input() */}
+            {hasRun && needsInput && (
+              <div className="border-t border-[#2a3441]">
+                <div className="relative">
+                  <div className="absolute left-0 top-0 bottom-0 w-12 bg-[#0f1621] border-r border-[#2a3441] flex items-start justify-center pt-3">
+                    <span className="text-xs text-gray-600">In [{id}]</span>
+                  </div>
+                  <div className="pl-14 pr-4 py-3 flex items-center gap-3">
+                    <span className="text-xs text-gray-400">Input value</span>
+                    <input
+                      type="text"
+                      value={inputValue}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setInputValue(val);
+                        onInputChange?.(val);
+                      }}
+                      className="flex-1 bg-[#0f1621] border border-[#2a3441] rounded px-2 py-1 text-xs text-gray-200 focus:outline-none focus:border-[#C21807]"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Cell Output */}
             {output && (
