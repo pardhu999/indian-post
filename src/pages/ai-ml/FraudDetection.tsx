@@ -7,7 +7,6 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
 import { Badge } from '../../components/ui/badge';
-import { Progress } from '../../components/ui/progress';
 import {
   Dialog,
   DialogContent,
@@ -38,52 +37,33 @@ import {
 import { 
   AlertTriangle, 
   Shield, 
-  TrendingDown, 
   Eye,
   Clock,
   MapPin,
   Search,
-  Filter,
   Download,
   RefreshCw,
   MoreVertical,
   CheckCircle2,
-  XCircle,
-  Info,
-  TrendingUp,
   Activity,
-  Users,
-  FileText,
-  Bell,
   Settings,
   Play,
   Pause,
   ArrowUpRight,
-  ArrowDownRight,
-  Target,
-  Zap,
   Brain,
-  AlertCircle,
-  CheckCircle,
-  Lock,
-  Unlock,
   Send,
   Archive,
   Flag,
   UserCheck,
   Ban,
   Plus,
-  ChevronDown,
   BarChart3,
   Sparkles,
   History,
-  Share2,
   Copy,
-  ExternalLink,
-  MessageSquare
 } from 'lucide-react';
-import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, BarChart, Bar, LineChart, Line, Legend } from 'recharts';
-import { useState, useEffect } from 'react';
+import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, LineChart, Line, Legend } from 'recharts';
+import { useState } from 'react';
 import { toast } from 'sonner';
 
 interface Alert {
@@ -178,7 +158,7 @@ const categoryData = [
 
 export function FraudDetection() {
   const [alerts, setAlerts] = useState<Alert[]>(initialAlerts);
-  const [anomalyData, setAnomalyData] = useState(initialAnomalyData);
+  const [anomalyData] = useState(initialAnomalyData);
   const [selectedAlert, setSelectedAlert] = useState<Alert | null>(null);
   const [showAlertDialog, setShowAlertDialog] = useState(false);
   const [showSettingsDialog, setShowSettingsDialog] = useState(false);
@@ -256,7 +236,7 @@ export function FraudDetection() {
     setShowAlertDialog(false);
   };
 
-  const handleEscalate = (alert: Alert) => {
+  const handleEscalate = (_alert: Alert) => {
     toast.success('Alert escalated to senior analyst');
   };
 
@@ -267,7 +247,7 @@ export function FraudDetection() {
     toast.success(`Alert assigned to ${assignee}`);
   };
 
-  const handleBlock = (alert: Alert) => {
+  const handleBlock = (_alert: Alert) => {
     toast.success('Source blocked - Added to blacklist');
   };
 
@@ -276,7 +256,7 @@ export function FraudDetection() {
     toast.success('Alert archived');
   };
 
-  const handleFlag = (alert: Alert) => {
+  const handleFlag = (_alert: Alert) => {
     toast.success('Alert flagged for review');
   };
 
@@ -455,7 +435,7 @@ export function FraudDetection() {
             title="Active Alerts"
             value={stats.activeAlerts.toString()}
             change={`${Math.floor(stats.activeAlerts * 0.3)} require immediate action`}
-            changeType="warning"
+            changeType="negative"
             icon={AlertTriangle}
             iconColor="#D32F2F"
           />

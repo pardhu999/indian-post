@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FileCode, Database, Brain, Workflow, Settings, FolderOpen, ChevronRight } from 'lucide-react';
+import { FileCode, Database, Brain, Workflow, Settings } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../ui/tabs';
 
 const datasets = [

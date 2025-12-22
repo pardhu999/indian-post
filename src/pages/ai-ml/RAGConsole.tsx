@@ -3,9 +3,7 @@ import { Card } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
-import { Textarea } from '../../components/ui/textarea';
 import { Badge } from '../../components/ui/badge';
-import { Progress } from '../../components/ui/progress';
 import {
   Dialog,
   DialogContent,
@@ -27,12 +25,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '../../components/ui/tabs';
 import { 
   MessageCircle, 
   Send, 
@@ -48,30 +40,17 @@ import {
   Trash2,
   MoreVertical,
   Plus,
-  Search,
-  Filter,
   TrendingUp,
-  BarChart3,
-  Users,
   Clock,
-  Zap,
-  Brain,
-  ChevronDown,
   FileSearch,
-  AlertCircle,
-  CheckCircle2,
   XCircle,
-  Sparkles,
   History,
   Share2,
   Bookmark,
   ThumbsUp,
   ThumbsDown,
   ExternalLink,
-  Eye,
-  Play,
-  Maximize2,
-  Minimize2
+  Maximize2
 } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { toast } from 'sonner';
@@ -100,15 +79,6 @@ const initialKnowledgeSources: KnowledgeSource[] = [
   { name: 'Service Guidelines', icon: FileText, records: '856', status: 'active', lastSync: '5 mins ago', size: '18.2 MB' },
   { name: 'Policy Documents', icon: Database, records: '432', status: 'active', lastSync: '10 mins ago', size: '12.8 MB' },
   { name: 'Training Materials', icon: BookOpen, records: '678', status: 'active', lastSync: '15 mins ago', size: '32.1 MB' },
-];
-
-const suggestedQuestions = [
-  'What is the complaint resolution process?',
-  'Show delivery SLA for priority mail',
-  'Explain banking transaction limits',
-  'How to handle RTI requests?',
-  'What are the fraud detection policies?',
-  'How to process international shipments?',
 ];
 
 export function RAGConsole() {
@@ -221,11 +191,6 @@ export function RAGConsole() {
     }
   };
 
-  const handleQuestionClick = (question: string) => {
-    setInput(question);
-    toast.info('Question loaded - click Send to submit');
-  };
-
   const handleSourceClick = (source: KnowledgeSource) => {
     setSelectedSource(source);
     setShowSourceDialog(true);
@@ -271,11 +236,6 @@ export function RAGConsole() {
     document.body.removeChild(textArea);
   };
 
-  const handleDeleteMessage = (messageId: number) => {
-    setMessages(messages.filter(m => m.id !== messageId));
-    toast.success('Message deleted');
-  };
-
   const handleRateMessage = (messageId: number, rating: 'helpful' | 'not-helpful') => {
     setMessages(messages.map(m => 
       m.id === messageId ? { ...m, rating } : m
@@ -291,7 +251,7 @@ export function RAGConsole() {
     toast.success(message?.bookmarked ? 'Bookmark removed' : 'Message bookmarked');
   };
 
-  const handleShareMessage = (content: string) => {
+  const handleShareMessage = () => {
     toast.success('Share link copied to clipboard');
   };
 
@@ -673,7 +633,7 @@ export function RAGConsole() {
                               variant="ghost"
                               size="sm"
                               className="h-7 px-2"
-                              onClick={() => handleShareMessage(message.content)}
+                              onClick={handleShareMessage}
                             >
                               <Share2 className="w-3 h-3 mr-1" />
                               Share

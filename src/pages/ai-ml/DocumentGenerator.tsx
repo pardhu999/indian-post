@@ -27,12 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '../../components/ui/tabs';
 import { 
   FileText, 
   Download, 
@@ -50,27 +44,20 @@ import {
   History,
   Settings,
   Search,
-  Filter,
-  Bookmark,
   Star,
   Clock,
   CheckCircle2,
-  XCircle,
   Sparkles,
-  Upload,
-  Trash2,
   MoreVertical,
   Save,
   FileCode,
   FileType,
   FileOutput,
   Zap,
-  TrendingUp,
   Users,
-  Building2,
   Calendar
 } from 'lucide-react';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { toast } from 'sonner';
 
 interface Template {
@@ -216,15 +203,10 @@ export function DocumentGenerator() {
   };
 
   const handleDownload = () => {
-    const formats = ['PDF', 'DOCX', 'TXT'];
     toast.success('Preparing download...', { duration: 1500 });
     setTimeout(() => {
       toast.success('Document downloaded successfully!');
     }, 1500);
-  };
-
-  const handleShare = () => {
-    setShowShareDialog(true);
   };
 
   const handleShareConfirm = (method: string) => {
@@ -324,10 +306,6 @@ export function DocumentGenerator() {
 
   const handlePreview = () => {
     toast.info('Preview mode activated');
-  };
-
-  const handleTemplateInfo = (template: Template) => {
-    toast.info(`${template.name} - Used ${template.usageCount} times`);
   };
 
   const filteredTemplates = templates.filter(template => {

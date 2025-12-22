@@ -23,22 +23,7 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-  TabsContent,
 } from '../../components/ui/tabs';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '../../components/ui/table';
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '../../components/ui/accordion';
 import {
   Database,
   Server,
@@ -57,7 +42,7 @@ import {
   Clock,
   Trash2,
   Eye,
-  Settings,
+  // Settings,
   Link2,
   Cylinder,
   GitBranch,
@@ -68,30 +53,30 @@ import {
   AlertCircle,
   Lock,
   Wifi,
-  WifiOff,
+  // WifiOff,
   Shield,
-  TableIcon,
-  Search,
+  // TableIcon,
+  // Search,
   ChevronRight,
-  FileCode,
-  Hash,
-  Type,
-  Calendar,
-  ToggleLeft,
-  Binary,
-  AlignLeft,
-  Download,
-  Filter,
+  // FileCode,
+  // Hash,
+  // Type,
+  // Calendar,
+  // ToggleLeft,
+  // Binary,
+  // AlignLeft,
+  // Download,
+  // Filter,
   TrendingUp
 } from 'lucide-react';
-import { useState, useEffect } from 'react';
-import { toast } from 'sonner@2.0.3';
+import { useState } from 'react';
+import { toast } from 'sonner';
 import { useLocalStorage } from '../../utils/performance';
 import { Progress } from '../../components/ui/progress';
 import { Switch } from '../../components/ui/switch';
-import { ScrollArea } from '../../components/ui/scroll-area';
-import { TreeView } from '../../components/ip2/TreeView';
-import { generateDatabaseHierarchy, HierarchyNode } from '../../utils/databaseHierarchy';
+// import { ScrollArea } from '../../components/ui/scroll-area';
+// import { TreeView } from '../../components/ip2/TreeView';
+// import { generateDatabaseHierarchy, HierarchyNode } from '../../utils/databaseHierarchy';
 
 // Comprehensive database definitions
 const databases = [
@@ -341,25 +326,25 @@ const databases = [
   },
 ];
 
-// Column interface
-interface Column {
-  name: string;
-  type: string;
-  nullable: boolean;
-  primaryKey?: boolean;
-  foreignKey?: boolean;
-  defaultValue?: string;
-}
+// Column interface (reserved for future use)
+// interface Column {
+//   name: string;
+//   type: string;
+//   nullable: boolean;
+//   primaryKey?: boolean;
+//   foreignKey?: boolean;
+//   defaultValue?: string;
+// }
 
-// Table interface
-interface DatabaseTable {
+// Table interface (reserved for future use with detailed table browsing)
+/* interface DatabaseTable {
   name: string;
   rowCount: number;
   size: string;
   lastUpdated: string;
   columns: Column[];
   type?: string;
-}
+} */
 
 // Active connections interface
 interface Connection {
@@ -388,8 +373,8 @@ interface TestResult {
   errors?: string[];
 }
 
-// Generate simulated tables based on database type
-const generateTables = (dbTypeId: string, dbName: string): DatabaseTable[] => {
+// Generate simulated tables based on database type (reserved for future use)
+/* const generateTables = (dbTypeId: string, dbName: string): DatabaseTable[] => {
   const tables: Record<string, DatabaseTable[]> = {
     // SQL Databases (PostgreSQL, MySQL, SQL Server, etc.)
     relational: [
@@ -683,7 +668,7 @@ const generateTables = (dbTypeId: string, dbName: string): DatabaseTable[] => {
     // Default to relational
     return tables.relational;
   }
-};
+}; */
 
 interface DatabaseHubProps {
   onNavigate?: (page: string, params?: any) => void;
@@ -1117,24 +1102,23 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
     }, 1500);
   };
 
-  // Get icon for data type
-  const getTypeIcon = (type: string) => {
-    const lowerType = type.toLowerCase();
-    if (lowerType.includes('int') || lowerType.includes('number') || lowerType.includes('decimal') || lowerType.includes('float')) {
-      return <Hash className="w-3 h-3" />;
-    } else if (lowerType.includes('varchar') || lowerType.includes('text') || lowerType.includes('string')) {
-      return <Type className="w-3 h-3" />;
-    } else if (lowerType.includes('date') || lowerType.includes('time')) {
-      return <Calendar className="w-3 h-3" />;
-    } else if (lowerType.includes('bool')) {
-      return <ToggleLeft className="w-3 h-3" />;
-    } else if (lowerType.includes('binary') || lowerType.includes('blob')) {
-      return <Binary className="w-3 h-3" />;
-    } else if (lowerType.includes('object') || lowerType.includes('json')) {
-      return <FileJson className="w-3 h-3" />;
-    }
-    return <AlignLeft className="w-3 h-3" />;
-  };
+  // const getTypeIcon = (type: string) => {
+  //   const lowerType = type.toLowerCase();
+  //   if (lowerType.includes('int') || lowerType.includes('number') || lowerType.includes('decimal') || lowerType.includes('float')) {
+  //     return <Hash className="w-3 h-3" />;
+  //   } else if (lowerType.includes('varchar') || lowerType.includes('text') || lowerType.includes('string')) {
+  //     return <Type className="w-3 h-3" />;
+  //   } else if (lowerType.includes('date') || lowerType.includes('time')) {
+  //     return <Calendar className="w-3 h-3" />;
+  //   } else if (lowerType.includes('bool')) {
+  //     return <ToggleLeft className="w-3 h-3" />;
+  //   } else if (lowerType.includes('binary') || lowerType.includes('blob')) {
+  //     return <Binary className="w-3 h-3" />;
+  //   } else if (lowerType.includes('object') || lowerType.includes('json')) {
+  //     return <FileJson className="w-3 h-3" />;
+  //   }
+  //   return <AlignLeft className="w-3 h-3" />;
+  // };
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 bg-[#F4F6FA] min-h-screen">

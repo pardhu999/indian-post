@@ -19,7 +19,6 @@ import {
   Save,
   Clock,
   FileText,
-  Settings as SettingsIcon,
   ChevronRight,
   ChevronDown,
   Table as TableIcon,
@@ -30,38 +29,38 @@ import {
   Eye,
   RefreshCw,
   Download,
-  Upload,
-  Copy,
-  Trash2,
-  MoreVertical,
+  // Upload,
+  // Copy,
+  // Trash2,
+  // MoreVertical,
   Search,
-  Filter,
+  // Filter,
   Code,
   BarChart3,
   Network,
   CheckCircle2,
   XCircle,
-  AlertCircle,
+  // AlertCircle,
   Loader2,
   X,
   Sparkles,
   Activity,
-  BookOpen,
+  // BookOpen,
   Boxes,
-  FileCode,
-  Settings as Settings2,
-  HelpCircle,
+  // FileCode,
+  // Settings as Settings2,
+  // HelpCircle,
   Info,
   FolderTree,
-  Folder,
+  // Folder,
   ArrowLeft,
   Share2,
   Server,
   Lock,
-  Type,
-  Hash,
-  AlignLeft,
-  List,
+  // Type,
+  // Hash,
+  // AlignLeft,
+  // List,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -217,7 +216,7 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
   connectionId, 
   connectionName, 
   dbType, 
-  dbTypeId, 
+  // dbTypeId, 
   host, 
   port 
 }) => {
@@ -229,11 +228,11 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
   );
   const [showConnectionWizard, setShowConnectionWizard] = useState(false);
   const [wizardStep, setWizardStep] = useState(1);
-  const [selectedDbType, setSelectedDbType] = useState<string>('');
+  // const [selectedDbType, setSelectedDbType] = useState<string>('');
   const [currentView, setCurrentView] = useState<'editor' | 'structure' | 'diagram'>('editor');
-  const [leftPanelExpanded, setLeftPanelExpanded] = useState(true);
+  // const [leftPanelExpanded, setLeftPanelExpanded] = useState(true);
   const [bottomPanelExpanded, setBottomPanelExpanded] = useState(true);
-  const [bottomPanelHeight, setBottomPanelHeight] = useState(300);
+  const [bottomPanelHeight] = useState(300);
   const [activeQueryTab, setActiveQueryTab] = useState('1');
   const [activeResultTab, setActiveResultTab] = useState('results');
   const [searchTerm, setSearchTerm] = useState('');
@@ -248,9 +247,9 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
   ]));
   const [selectedObject, setSelectedObject] = useState<SelectedObject | null>(null);
   const [showHistory, setShowHistory] = useState(false);
-  const [showCreateDB, setShowCreateDB] = useState(false);
-  const [dbName, setDbName] = useState('');
-  const [newDbType, setNewDbType] = useState('PostgreSQL');
+  // const [showCreateDB, setShowCreateDB] = useState(false);
+  // const [dbName, setDbName] = useState('');
+  // const [newDbType, setNewDbType] = useState('PostgreSQL');
   const [editorScrollRef, setEditorScrollRef] = useState<HTMLTextAreaElement | null>(null);
   
   // Connection wizard form
@@ -313,7 +312,7 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
   ]);
 
   // Settings
-  const [settings, setSettings] = useState({
+  const [settings] = useState({
     theme: 'light',
     fontSize: 14,
     autoComplete: true,
@@ -883,29 +882,29 @@ EXECUTE FUNCTION log_status_change();`
     }
   };
 
-  const getDbTypeColor = (type: string): string => {
-    switch (type) {
-      case 'PostgreSQL': return '#336791';
-      case 'MySQL': return '#00758F';
-      case 'MariaDB': return '#003545';
-      case 'SQL Server': return '#CC2927';
-      case 'Oracle': return '#F80000';
-      case 'SQLite': return '#003B57';
-      case 'MongoDB': return '#47A248';
-      case 'Redis': return '#DC382D';
-      case 'Elasticsearch': return '#005571';
-      default: return '#0B1B34';
-    }
-  };
+  // const getDbTypeColor = (type: string): string => {
+  //   switch (type) {
+  //     case 'PostgreSQL': return '#336791';
+  //     case 'MySQL': return '#00758F';
+  //     case 'MariaDB': return '#003545';
+  //     case 'SQL Server': return '#CC2927';
+  //     case 'Oracle': return '#F80000';
+  //     case 'SQLite': return '#003B57';
+  //     case 'MongoDB': return '#47A248';
+  //     case 'Redis': return '#DC382D';
+  //     case 'Elasticsearch': return '#005571';
+  //     default: return '#0B1B34';
+  //   }
+  // };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'connected': return 'bg-green-100 text-green-700 border-green-300';
-      case 'disconnected': return 'bg-gray-100 text-gray-700 border-gray-300';
-      case 'error': return 'bg-red-100 text-red-700 border-red-300';
-      default: return 'bg-gray-100 text-gray-700 border-gray-300';
-    }
-  };
+  // const getStatusColor = (status: string) => {
+  //   switch (status) {
+  //     case 'connected': return 'bg-green-100 text-green-700 border-green-300';
+  //     case 'disconnected': return 'bg-gray-100 text-gray-700 border-gray-300';
+  //     case 'error': return 'bg-red-100 text-red-700 border-red-300';
+  //     default: return 'bg-gray-100 text-gray-700 border-gray-300';
+  //   }
+  // };
 
   // ==================== RENDER COMPONENTS ====================
 
@@ -1932,7 +1931,7 @@ LIMIT 100;"
       <div className="h-full bg-gray-50 overflow-auto p-8">
         <div className="min-w-max">
           <div className="grid grid-cols-3 gap-6">
-            {schema.tables.map((table, idx) => (
+            {schema.tables.map((table) => (
               <Card key={table.name} className="p-4 border-2 border-gray-300 bg-white shadow-lg">
                 <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-300">
                   <TableIcon className="w-5 h-5" style={{ color: '#C21807' }} />

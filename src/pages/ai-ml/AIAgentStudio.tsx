@@ -79,7 +79,6 @@ interface CodeFile {
 export function AIAgentStudio() {
   const [userRequest, setUserRequest] = useState('');
   const [isBuilding, setIsBuilding] = useState(false);
-  const [currentPhase, setCurrentPhase] = useState(0);
   const [selectedFileIndex, setSelectedFileIndex] = useState(0);
   
   // Phase outputs
@@ -125,7 +124,6 @@ export function AIAgentStudio() {
     }
 
     setIsBuilding(true);
-    setCurrentPhase(0);
     
     // Reset all phases
     setPhases(phases.map(p => ({ ...p, status: 'pending' })));
@@ -1989,7 +1987,6 @@ ENABLE_CACHING=true
     setPhases(prev => prev.map(p => 
       p.id === phaseId ? { ...p, status: 'processing' } : p
     ));
-    setCurrentPhase(phaseId);
 
     try {
       // Execute phase logic
@@ -2037,7 +2034,6 @@ ENABLE_CACHING=true
   };
 
   const getPhaseIcon = (phase: PhaseStatus) => {
-    const IconComponent = phase.icon;
     if (phase.status === 'completed') {
       return <CheckCircle2 className="w-6 h-6 text-[#2E7D32]" />;
     } else if (phase.status === 'processing') {

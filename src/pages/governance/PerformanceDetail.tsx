@@ -18,7 +18,7 @@ import {
   BarChart3,
   Eye
 } from 'lucide-react';
-import { BarChart, Bar, LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, Legend, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from 'recharts';
+import { BarChart, Bar, LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import { toast } from 'sonner';
 
 interface PerformanceDetailProps {

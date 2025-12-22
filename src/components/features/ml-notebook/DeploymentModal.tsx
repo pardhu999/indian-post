@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Copy, Check, Rocket, Workflow, Settings } from 'lucide-react';
+import { Copy, Check, Rocket, Workflow, Settings } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../ui/dialog';
 import { Button } from '../../ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';

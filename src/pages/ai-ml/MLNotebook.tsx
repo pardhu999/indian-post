@@ -39,20 +39,8 @@ import {
   Settings,
   Terminal,
   RefreshCw,
-  FileJson,
-  Database,
-  Zap,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
   Code2,
-  FileText,
-  FolderOpen,
-  GitBranch,
-  Sparkles,
-  Eye,
-  Maximize2,
-  RotateCcw
+  FileText
 } from 'lucide-react';
 import { toast } from 'sonner';
 

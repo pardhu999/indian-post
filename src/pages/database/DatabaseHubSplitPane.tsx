@@ -67,11 +67,11 @@ import {
   GitBranch,
 } from 'lucide-react';
 import { useState } from 'react';
-import { toast } from 'sonner@2.0.3';
+import { toast } from 'sonner';
 import { useLocalStorage } from '../../utils/performance';
 import { Progress } from '../../components/ui/progress';
 import { Switch } from '../../components/ui/switch';
-import { ScrollArea } from '../../components/ui/scroll-area';
+// import { ScrollArea } from '../../components/ui/scroll-area';
 import { TreeView } from '../../components/ip2/TreeView';
 import { generateDatabaseHierarchy, HierarchyNode } from '../../utils/databaseHierarchy';
 import { Textarea } from '../../components/ui/textarea';
@@ -361,7 +361,7 @@ interface DatabaseHubProps {
   onNavigate?: (page: string, params?: any) => void;
 }
 
-export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
+export function DatabaseHubSplitPane({}: DatabaseHubProps = {}) {
   const [selectedDatabase, setSelectedDatabase] = useState<typeof databases[0] | null>(null);
   const [showConnectDialog, setShowConnectDialog] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
@@ -386,7 +386,7 @@ export function DatabaseHubSplitPane({ onNavigate }: DatabaseHubProps = {}) {
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [customQuery, setCustomQuery] = useState('');
   const [isExecutingQuery, setIsExecutingQuery] = useState(false);
-  const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
+  // const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
   const [tableData, setTableData] = useState<any[]>([]);
   const [tableColumns, setTableColumns] = useState<any[]>([]);
   const [tableMetadata, setTableMetadata] = useState<any>(null);

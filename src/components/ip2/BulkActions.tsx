@@ -1,11 +1,10 @@
-import { Archive, Download, Trash2, Mail, Tag, UserCheck } from 'lucide-react';
+import { Archive, Download, Trash2, Tag, UserCheck } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 
