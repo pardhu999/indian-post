@@ -3,30 +3,10 @@
  * Centralized configuration for API endpoints and settings
  */
 
-export const API_CONFIG = {
-  /**
-   * Backend integration has been removed.
-   *
-   * These values are kept only so that existing imports continue to work
-   * and do not break TypeScript. They are not used by the API client
-   * to make any real HTTP requests.
-   */
-
-  // Base API URL (left empty to avoid accidental calls)
-  BASE_URL: '',
-  
-  // API Version (kept for compatibility only)
-  VERSION: 'v1',
-  
-  // Request timeout in milliseconds (no-op now)
-  TIMEOUT: 30000,
-  
-  // Retry configuration (no-op now)
-  RETRY: {
-    MAX_RETRIES: 0,
-    RETRY_DELAY: 0,
-  },
-} as const;
+/**
+ * Base API URL for all backend services
+ */
+export const BASE_API_URL = 'http://192.168.100.208:8000';
 
 /**
  * API Endpoints

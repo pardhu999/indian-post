@@ -68,7 +68,6 @@ export default function Integrations() {
         setIntegrationUrls(urls);
         setIntegrationRedirects(redirects);
       } catch (error) {
-        console.error('Failed to fetch integration data:', error);
         toast.error('Failed to load integration data', {
           description: 'Some integration data may not be available'
         });

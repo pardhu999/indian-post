@@ -11,7 +11,6 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     } catch (err) {
       // Silently fall through to fallback methods
       // This catches NotAllowedError and other permission issues
-      console.debug('Clipboard API not available, using fallback');
     }
   }
 
@@ -54,7 +53,7 @@ export async function copyToClipboard(text: string): Promise<boolean> {
       return true;
     }
   } catch (err) {
-    console.debug('execCommand fallback failed:', err);
+    // Fallback method failed, continue to next method
   }
 
   // Fallback method 2: Create an input element
@@ -76,9 +75,9 @@ export async function copyToClipboard(text: string): Promise<boolean> {
       return true;
     }
   } catch (err) {
-    console.debug('Input fallback failed:', err);
+    // Input fallback failed
   }
 
-  console.error('All clipboard methods failed');
+  // All clipboard methods failed
   return false;
 }

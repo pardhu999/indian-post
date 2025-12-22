@@ -3,18 +3,11 @@
  * Handles RAG (Retrieval-Augmented Generation) console API calls
  */
 
-/**
- * RAG API Configuration
- * RAG service uses BASE_URL directly without version prefix
- */
-const RAG_API_CONFIG = {
-  /** Base API URL for RAG service */
-  BASE_URL: 'http://192.168.100.202:8001',
-};
+import { BASE_API_URL } from '../../config/constants';
 
 /**
  * RAG API Endpoints
- * All endpoints are relative paths that will be combined with BASE_URL
+ * All endpoints are relative paths that will be combined with BASE_API_URL
  */
 const RAG_ENDPOINTS = {
   /** Query RAG system */
@@ -77,12 +70,12 @@ export interface RAGQueryResponse {
 
 /**
  * Build RAG API URL
- * RAG service uses BASE_URL directly without version prefix
+ * RAG service uses BASE_API_URL directly without version prefix
  * 
- * Final URL: BASE_URL + endpoint = http://192.168.100.202:8001/api/query
+ * Final URL: BASE_API_URL + endpoint = http://192.168.100.208:8000/api/query
  */
 function buildRAGUrl(endpoint: string): string {
-  const baseUrl = RAG_API_CONFIG.BASE_URL.replace(/\/$/, '');
+  const baseUrl = BASE_API_URL.replace(/\/$/, '');
   const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   return `${baseUrl}${path}`;
 }
@@ -95,7 +88,7 @@ export const ragConsoleApi = {
    * Query RAG system
    */
   async query(request: RAGQueryRequest): Promise<RAGQueryResponse> {
-    // RAG API is at http://192.168.100.202:8001/api/query
+    // RAG API is at BASE_API_URL/api/query
     // Build URL manually with correct backend URL (doesn't use version prefix)
     const url = buildRAGUrl(RAG_ENDPOINTS.QUERY);
     

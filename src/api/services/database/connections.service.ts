@@ -4,22 +4,21 @@
  */
 
 import { IdParam } from '../../types/common';
+import { BASE_API_URL } from '../../config/constants';
 
 /**
  * Database API Configuration
- * Database service uses BASE_URL with port 8003 and version prefix
+ * Database service uses BASE_API_URL with version prefix
  */
 const DATABASE_API_CONFIG = {
-  /** Base API URL for database service */
-  BASE_URL: 'http://192.168.100.202:8003',
   /** API Version prefix */
   VERSION: 'api/v1',
 };
 
 /**
  * Database API Endpoints
- * All endpoints are relative paths that will be combined with BASE_URL + VERSION
- * Final URLs: http://192.168.100.202:8003/api/v1/database/...
+ * All endpoints are relative paths that will be combined with BASE_API_URL + VERSION
+ * Final URLs: BASE_API_URL/api/v1/database/...
  */
 const DATABASE_ENDPOINTS = {
   /** List all database connections */
@@ -38,10 +37,10 @@ const DATABASE_ENDPOINTS = {
 
 /**
  * Build database API URL
- * Combines BASE_URL + VERSION + endpoint
+ * Combines BASE_API_URL + VERSION + endpoint
  */
 function buildDatabaseUrl(endpoint: string, params?: Record<string, any>): string {
-  const base = `${DATABASE_API_CONFIG.BASE_URL.replace(/\/$/, '')}/${DATABASE_API_CONFIG.VERSION.replace(/^\/|\/$/g, '')}`;
+  const base = `${BASE_API_URL.replace(/\/$/, '')}/${DATABASE_API_CONFIG.VERSION.replace(/^\/|\/$/g, '')}`;
   const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const url = new URL(base + path);
 
@@ -62,7 +61,7 @@ function buildDatabaseUrl(endpoint: string, params?: Record<string, any>): strin
 
 /**
  * Database API Client
- * Custom client for database service using port 8003
+ * Custom client for database service using BASE_API_URL
  */
 interface DatabaseClientResponse<T = any> {
   data: T;

@@ -30,7 +30,7 @@ export function DeploymentModal({ isOpen, onClose, modelName = 'Fraud Detection 
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
-      console.error('Failed to copy text:', err);
+      // Error handling for copy operation
     }
     document.body.removeChild(textArea);
   };

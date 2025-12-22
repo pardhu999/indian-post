@@ -7,8 +7,7 @@
  */
 
 import { ApiError } from '../../errors/handler';
-
-const SMTP_INTEGRATION_BASE_URL = 'http://192.168.100.208:8000';
+import { BASE_API_URL } from '../../config/constants';
 
 export interface SMTPCredentialRequest {
   credential_name: string;
@@ -206,7 +205,7 @@ export interface GitLabCredentialResponse {
 export async function createSMTPCredential(
   payload: SMTPCredentialRequest
 ): Promise<SMTPCredentialResponse> {
-  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/smtp/config`;
+  const url = `${BASE_API_URL}/integrations/smtp/config`;
 
   let response: Response;
   try {
@@ -246,7 +245,7 @@ export async function createSMTPCredential(
 export async function createTelegramCredential(
   payload: TelegramCredentialRequest
 ): Promise<TelegramCredentialResponse> {
-  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/telegram/config`;
+  const url = `${BASE_API_URL}/integrations/telegram/config`;
 
   let response: Response;
   try {
@@ -286,7 +285,7 @@ export async function createTelegramCredential(
 export async function createAirtableCredential(
   payload: AirtableCredentialRequest
 ): Promise<AirtableCredentialResponse> {
-  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/airtable/config`;
+  const url = `${BASE_API_URL}/integrations/airtable/config`;
 
   let response: Response;
   try {
@@ -326,7 +325,7 @@ export async function createAirtableCredential(
 export async function createJWTCredential(
   payload: JWTCredentialRequest
 ): Promise<JWTCredentialResponse> {
-  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/jwt/configure`;
+  const url = `${BASE_API_URL}/integrations/jwt/configure`;
 
   let response: Response;
   try {
@@ -367,7 +366,7 @@ export async function createJWTCredential(
 export async function createOAuthCredential(
   payload: OAuthCredentialRequest
 ): Promise<OAuthCredentialResponse> {
-  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/oauth-credentials/`;
+  const url = `${BASE_API_URL}/integrations/oauth-credentials/`;
 
   let response: Response;
   try {
@@ -408,7 +407,7 @@ export async function createOAuthCredential(
 export async function createApiTokenCredential(
   payload: ApiTokenCredentialRequest
 ): Promise<ApiTokenCredentialResponse> {
-  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/api-credentials/`;
+  const url = `${BASE_API_URL}/integrations/api-credentials/`;
 
   let response: Response;
   try {
@@ -450,7 +449,7 @@ export async function getIntegrationUrls(
   skip: number = 0,
   limit: number = 100
 ): Promise<IntegrationUrl[]> {
-  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/urls/?skip=${skip}&limit=${limit}`;
+  const url = `${BASE_API_URL}/integrations/urls/?skip=${skip}&limit=${limit}`;
 
   let response: Response;
   try {
@@ -491,7 +490,7 @@ export async function getIntegrationRedirects(
   skip: number = 0,
   limit: number = 100
 ): Promise<IntegrationRedirect[]> {
-  const url = `${SMTP_INTEGRATION_BASE_URL}/integrations/integration-redirects/?skip=${skip}&limit=${limit}`;
+  const url = `${BASE_API_URL}/integrations/integration-redirects/?skip=${skip}&limit=${limit}`;
 
   let response: Response;
   try {
@@ -531,7 +530,7 @@ export async function getIntegrationRedirects(
 export async function createTwilioCredential(
   payload: TwilioCredentialRequest
 ): Promise<TwilioCredentialResponse> {
-  const url = `${SMTP_INTEGRATION_BASE_URL}/api/twilio/credentials`;
+  const url = `${BASE_API_URL}/api/twilio/credentials`;
 
   let response: Response;
   try {
@@ -572,7 +571,7 @@ export async function createTwilioCredential(
 export async function createHuggingFaceCredential(
   payload: HuggingFaceCredentialRequest
 ): Promise<HuggingFaceCredentialResponse> {
-  const url = `${SMTP_INTEGRATION_BASE_URL}/api/huggingface/credentials`;
+  const url = `${BASE_API_URL}/api/huggingface/credentials`;
 
   let response: Response;
   try {
@@ -613,7 +612,7 @@ export async function createHuggingFaceCredential(
 export async function createGroqCredential(
   payload: GroqCredentialRequest
 ): Promise<GroqCredentialResponse> {
-  const url = `${SMTP_INTEGRATION_BASE_URL}/groq/credentials/save`;
+  const url = `${BASE_API_URL}/groq/credentials/save`;
 
   let response: Response;
   try {
@@ -654,7 +653,7 @@ export async function createGroqCredential(
 export async function createOpenAICredential(
   payload: OpenAICredentialRequest
 ): Promise<OpenAICredentialResponse> {
-  const url = `${SMTP_INTEGRATION_BASE_URL}/api/credentials/openai/save`;
+  const url = `${BASE_API_URL}/api/credentials/openai/save`;
 
   let response: Response;
   try {
@@ -695,7 +694,7 @@ export async function createOpenAICredential(
 export async function createTrelloCredential(
   payload: TrelloCredentialRequest
 ): Promise<TrelloCredentialResponse> {
-  const url = `${SMTP_INTEGRATION_BASE_URL}/api/trello/save-credential`;
+  const url = `${BASE_API_URL}/api/trello/save-credential`;
 
   let response: Response;
   try {
@@ -736,7 +735,7 @@ export async function createTrelloCredential(
 export async function createGitHubCredential(
   payload: GitHubCredentialRequest
 ): Promise<GitHubCredentialResponse> {
-  const url = `${SMTP_INTEGRATION_BASE_URL}/api/github/save-credential`;
+  const url = `${BASE_API_URL}/api/github/save-credential`;
 
   let response: Response;
   try {
@@ -777,7 +776,7 @@ export async function createGitHubCredential(
 export async function createGitLabCredential(
   payload: GitLabCredentialRequest
 ): Promise<GitLabCredentialResponse> {
-  const url = `${SMTP_INTEGRATION_BASE_URL}/api/gitlab/save-credential`;
+  const url = `${BASE_API_URL}/api/gitlab/save-credential`;
 
   let response: Response;
   try {

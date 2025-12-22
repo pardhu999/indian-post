@@ -303,7 +303,7 @@ export function MLNotebookIntegrated() {
                 <NotebookCell
                   key={cell.id}
                   {...cell}
-                  onRun={() => console.log(`Running cell ${cell.id}`)}
+                  onRun={() => {}}
                   onDelete={() => setCells(cells.filter(c => c.id !== cell.id))}
                 />
               ))}

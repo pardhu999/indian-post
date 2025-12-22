@@ -39,11 +39,8 @@ export function NotebookCell({
   };
 
   const handleCopy = async () => {
-    const success = await copyToClipboard(content);
+    await copyToClipboard(content);
     // Optional: You can add toast notification here if needed
-    if (success) {
-      console.log('Content copied to clipboard');
-    }
   };
 
   return (

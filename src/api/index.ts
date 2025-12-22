@@ -5,7 +5,7 @@
 
 // Config
 export { apiClient, default as client } from './config/client';
-export { API_CONFIG, API_ENDPOINTS } from './config/constants';
+export { API_ENDPOINTS } from './config/constants';
 
 // Services
 export * from './services';

@@ -3,6 +3,8 @@
  * Directly calls the backend agent requirement extraction API.
  */
 
+import { BASE_API_URL } from '../../config/constants';
+
 export interface ExtractRequirementsRequest {
   user_request: string;
 }
@@ -66,8 +68,6 @@ export interface GenerateCodeResponse {
   };
 }
 
-const PYX_AGENT_BASE_URL = 'http://192.168.100.202:8000';
-
 export const aiAgentService = {
   /**
    * Call backend to extract technical requirements for the given user request.
@@ -76,7 +76,7 @@ export const aiAgentService = {
     payload: ExtractRequirementsRequest
   ): Promise<ExtractRequirementsResponse> {
     const response = await fetch(
-      `${PYX_AGENT_BASE_URL}/agent/extract-requirements`,
+      `${BASE_API_URL}/agent/extract-requirements`,
       {
         method: 'POST',
         headers: {
@@ -111,7 +111,7 @@ export const aiAgentService = {
   async generatePromptTemplate(
     payload: GeneratePromptTemplateRequest
   ): Promise<GeneratePromptTemplateResponse> {
-    const url = `${PYX_AGENT_BASE_URL}/agent/generate-prompt-template`;
+    const url = `${BASE_API_URL}/agent/generate-prompt-template`;
     
     const response = await fetch(url, {
       method: 'POST',
@@ -149,7 +149,7 @@ export const aiAgentService = {
   async generateCode(
     payload: GenerateCodeRequest
   ): Promise<GenerateCodeResponse> {
-    const url = `${PYX_AGENT_BASE_URL}/agent/generate-code`;
+    const url = `${BASE_API_URL}/agent/generate-code`;
 
     const response = await fetch(url, {
       method: 'POST',
