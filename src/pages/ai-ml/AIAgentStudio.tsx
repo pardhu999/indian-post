@@ -186,7 +186,6 @@ export function AIAgentStudio() {
     }
 
     setIsBuilding(true);
-    setCurrentPhase(0);
     setActiveTab('requirements');
     
     // Reset all phases
