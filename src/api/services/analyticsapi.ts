@@ -20,6 +20,8 @@
  *   }
  */
 
+import { BASE_API_URL } from '../config/constants';
+
 export interface DatabaseConnection {
   host: string;
   port: number;
@@ -130,8 +132,6 @@ export interface AnalyticsApiConfig {
   baseUrl?: string;
 }
 
-const DEFAULT_BASE_URL = 'http://192.168.100.136:8000';
-
 /**
  * Simple wrapper over fetch specifically for the analytics backend.
  * This intentionally does NOT use the shared apiClient because it targets
@@ -165,7 +165,7 @@ export const analyticsApi = {
     payload: AnalyticsQueryPayload,
     config?: AnalyticsApiConfig
   ): Promise<AnalyticsQueryResponse> {
-    const baseUrl = config?.baseUrl ?? DEFAULT_BASE_URL;
+    const baseUrl = config?.baseUrl ?? BASE_API_URL;
     const url = `${baseUrl}/nlp/query`;
 
     const response = await fetch(url, {
@@ -209,7 +209,7 @@ export const analyticsApi = {
     payload: ETLRunPayload,
     config?: AnalyticsApiConfig
   ): Promise<ETLRunResponse> {
-    const baseUrl = config?.baseUrl ?? DEFAULT_BASE_URL;
+    const baseUrl = config?.baseUrl ?? BASE_API_URL;
     const url = `${baseUrl}/etl/run`;
 
     const response = await fetch(url, {

@@ -16,6 +16,8 @@
  * }'
  */
 
+import { BASE_API_URL } from '../config/constants';
+
 export interface MLNotebookCellData {
   /**
    * Type of the cell to create or manipulate
@@ -144,7 +146,6 @@ export interface MLNotebookApiConfig {
   baseUrl?: string;
 }
 
-const DEFAULT_BASE_URL = 'http://192.168.100.202:8002';
 
 /**
  * Simple wrapper over fetch specifically for the ML Notebook backend.
@@ -166,7 +167,7 @@ export const mlNotebookApi = {
     payload: MLNotebookCreateSessionPayload,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookSessionResponse> {
-    const baseUrl = config?.baseUrl ?? DEFAULT_BASE_URL;
+    const baseUrl = config?.baseUrl ?? BASE_API_URL;
     const url = `${baseUrl}/api/session`;
 
     const response = await fetch(url, {
@@ -208,7 +209,7 @@ export const mlNotebookApi = {
     payload: MLNotebookCreateCellPayload,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookCellCreateResponse> {
-    const baseUrl = config?.baseUrl ?? DEFAULT_BASE_URL;
+    const baseUrl = config?.baseUrl ?? BASE_API_URL;
     const url = `${baseUrl}/api/notebook/${sessionId}`;
 
     const response = await fetch(url, {
@@ -250,7 +251,7 @@ export const mlNotebookApi = {
     payload: MLNotebookRunCellPayload,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookRunCellResponse> {
-    const baseUrl = config?.baseUrl ?? DEFAULT_BASE_URL;
+    const baseUrl = config?.baseUrl ?? BASE_API_URL;
     const url = `${baseUrl}/api/notebook/${sessionId}`;
 
     const response = await fetch(url, {
@@ -292,7 +293,7 @@ export const mlNotebookApi = {
     file: File,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookUploadResponse> {
-    const baseUrl = config?.baseUrl ?? DEFAULT_BASE_URL;
+    const baseUrl = config?.baseUrl ?? BASE_API_URL;
     const url = `${baseUrl}/api/upload/${sessionId}`;
 
     const formData = new FormData();
@@ -334,7 +335,7 @@ export const mlNotebookApi = {
     sessionId: string,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookFilesResponse> {
-    const baseUrl = config?.baseUrl ?? DEFAULT_BASE_URL;
+    const baseUrl = config?.baseUrl ?? BASE_API_URL;
     const url = `${baseUrl}/api/files/${sessionId}`;
 
     const response = await fetch(url, {
@@ -370,7 +371,7 @@ export const mlNotebookApi = {
   async listNotebooks(
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookListResponse> {
-    const baseUrl = config?.baseUrl ?? DEFAULT_BASE_URL;
+    const baseUrl = config?.baseUrl ?? BASE_API_URL;
     const url = `${baseUrl}/api/notebooks`;
 
     const response = await fetch(url, {
@@ -413,7 +414,7 @@ export const mlNotebookApi = {
     sessionId: string,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookDetailResponse> {
-    const baseUrl = config?.baseUrl ?? DEFAULT_BASE_URL;
+    const baseUrl = config?.baseUrl ?? BASE_API_URL;
     const url = `${baseUrl}/api/notebook/${sessionId}`;
 
     const response = await fetch(url, {

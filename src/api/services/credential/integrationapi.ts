@@ -592,7 +592,7 @@ export async function createOAuthCredential(
 export async function createApiTokenCredential(
   payload: ApiTokenCredentialRequest
 ): Promise<ApiTokenCredentialResponse> {
-  const url = `${BASE_API_URL}/integrations/api-credentials`;
+  const url = `${BASE_API_URL}/integrations/airtable/api-credentials`;
 
   let response: Response;
   try {
