@@ -186,6 +186,17 @@ export interface TwilioCredentialResponse {
   [key: string]: any;
 }
 
+export interface TwilioTestCredentialRequest {
+  account_sid: string;
+  auth_token: string;
+}
+
+export interface TwilioTestCredentialResponse {
+  success?: boolean;
+  message?: string;
+  [key: string]: any;
+}
+
 export interface HuggingFaceCredentialRequest {
   credential_name: string;
   api_token: string;
@@ -195,6 +206,17 @@ export interface HuggingFaceCredentialResponse {
   id?: string;
   credential_name: string;
   created_at?: string;
+  [key: string]: any;
+}
+
+export interface HuggingFaceTestCredentialRequest {
+  credential_name: string;
+  api_token: string;
+}
+
+export interface HuggingFaceTestCredentialResponse {
+  success?: boolean;
+  message?: string;
   [key: string]: any;
 }
 
@@ -222,6 +244,17 @@ export interface DeepSeekCredentialResponse {
   [key: string]: any;
 }
 
+export interface DeepSeekTestCredentialRequest {
+  credential_name: string;
+  api_key: string;
+}
+
+export interface DeepSeekTestCredentialResponse {
+  success?: boolean;
+  message?: string;
+  [key: string]: any;
+}
+
 export interface AnthropicCredentialRequest {
   tenant_id: number;
   credential_name: string;
@@ -232,6 +265,16 @@ export interface AnthropicCredentialResponse {
   id?: string;
   credential_name: string;
   created_at?: string;
+  [key: string]: any;
+}
+
+export interface AnthropicTestCredentialRequest {
+  api_key: string;
+}
+
+export interface AnthropicTestCredentialResponse {
+  success?: boolean;
+  message?: string;
   [key: string]: any;
 }
 
@@ -248,6 +291,17 @@ export interface OpenAICredentialResponse {
   [key: string]: any;
 }
 
+export interface OpenAITestCredentialRequest {
+  apiKey: string;
+  organizationId?: string;
+}
+
+export interface OpenAITestCredentialResponse {
+  success?: boolean;
+  message?: string;
+  [key: string]: any;
+}
+
 export interface TrelloCredentialRequest {
   credentialName: string;
   apiKey: string;
@@ -258,6 +312,17 @@ export interface TrelloCredentialResponse {
   id?: string;
   credentialName?: string;
   created_at?: string;
+  [key: string]: any;
+}
+
+export interface TrelloTestCredentialRequest {
+  apiKey: string;
+  apiToken: string;
+}
+
+export interface TrelloTestCredentialResponse {
+  success?: boolean;
+  message?: string;
   [key: string]: any;
 }
 
@@ -274,6 +339,16 @@ export interface AsanaCredentialResponse {
   [key: string]: any;
 }
 
+export interface AsanaTestCredentialRequest {
+  access_token: string;
+}
+
+export interface AsanaTestCredentialResponse {
+  success?: boolean;
+  message?: string;
+  [key: string]: any;
+}
+
 export interface GitHubCredentialRequest {
   credentialName: string;
   personalAccessToken: string;
@@ -283,6 +358,16 @@ export interface GitHubCredentialResponse {
   id?: string;
   credentialName?: string;
   created_at?: string;
+  [key: string]: any;
+}
+
+export interface GitHubTestCredentialRequest {
+  personalAccessToken: string;
+}
+
+export interface GitHubTestCredentialResponse {
+  success?: boolean;
+  message?: string;
   [key: string]: any;
 }
 
@@ -296,6 +381,17 @@ export interface GitLabCredentialResponse {
   id?: string;
   credentialName?: string;
   created_at?: string;
+  [key: string]: any;
+}
+
+export interface GitLabTestCredentialRequest {
+  personalAccessToken: string;
+  serverUrl: string;
+}
+
+export interface GitLabTestCredentialResponse {
+  success?: boolean;
+  message?: string;
   [key: string]: any;
 }
 
@@ -338,6 +434,17 @@ export interface FacebookCredentialResponse {
   [key: string]: any;
 }
 
+export interface FacebookTestCredentialRequest {
+  credential_name: string;
+  access_token: string;
+}
+
+export interface FacebookTestCredentialResponse {
+  success?: boolean;
+  message?: string;
+  [key: string]: any;
+}
+
 export interface ActiveCampaignCredentialRequest {
   credential_name: string;
   api_url: string;
@@ -348,6 +455,18 @@ export interface ActiveCampaignCredentialResponse {
   id?: string;
   credential_name: string;
   created_at?: string;
+  [key: string]: any;
+}
+
+export interface ActiveCampaignTestCredentialRequest {
+  credential_name: string;
+  api_url: string;
+  api_key: string;
+}
+
+export interface ActiveCampaignTestCredentialResponse {
+  success?: boolean;
+  message?: string;
   [key: string]: any;
 }
 
@@ -364,6 +483,17 @@ export interface OllamaCredentialResponse {
   [key: string]: any;
 }
 
+export interface OllamaTestCredentialRequest {
+  base_url: string;
+  model_name: string;
+}
+
+export interface OllamaTestCredentialResponse {
+  success?: boolean;
+  message?: string;
+  [key: string]: any;
+}
+
 export interface FigmaCredentialRequest {
   credential_name: string;
   personal_access_token: string;
@@ -373,6 +503,17 @@ export interface FigmaCredentialResponse {
   id?: string;
   credential_name: string;
   created_at?: string;
+  [key: string]: any;
+}
+
+export interface FigmaTestCredentialRequest {
+  credential_name: string;
+  personal_access_token: string;
+}
+
+export interface FigmaTestCredentialResponse {
+  success?: boolean;
+  message?: string;
   [key: string]: any;
 }
 
@@ -987,7 +1128,51 @@ export async function getAllGoogleCredentials(): Promise<BackendCredential[]> {
     throw new ApiError(message, response.status, 'GOOGLE_CREDENTIALS_ERROR', data?.errors);
   }
 
-  // Handle nested structure: credentials_by_table
+  // Handle Google API response structure: { all_credentials: { oauth_credentials: [...] } }
+  if (data && typeof data === 'object' && 'all_credentials' in data) {
+    const allCredentials: BackendCredential[] = [];
+    const allCreds = (data as any).all_credentials;
+    
+    // Handle oauth_credentials array
+    if (allCreds && typeof allCreds === 'object' && 'oauth_credentials' in allCreds) {
+      const oauthCreds = allCreds.oauth_credentials;
+      if (Array.isArray(oauthCreds)) {
+        oauthCreds.forEach((cred: any) => {
+          // Extract service_key from credential_name or use a default
+          const credName = cred.credential_name || '';
+          const credNameLower = credName.toLowerCase();
+          
+          // Try to extract service type from credential name
+          let serviceKey = '';
+          if (credNameLower.includes('gmail')) serviceKey = 'gmail';
+          else if (credNameLower.includes('bigquery') || credNameLower.includes('bigque')) serviceKey = 'bigquery';
+          else if (credNameLower.includes('drive')) serviceKey = 'drive';
+          else if (credNameLower.includes('sheets')) serviceKey = 'sheets';
+          else if (credNameLower.includes('calendar')) serviceKey = 'calendar';
+          else if (credNameLower.includes('docs')) serviceKey = 'docs';
+          else if (credNameLower.includes('slides')) serviceKey = 'slides';
+          else if (credNameLower.includes('analytics')) serviceKey = 'analytics';
+          else if (credNameLower.includes('contacts')) serviceKey = 'contacts';
+          else if (credNameLower.includes('tasks')) serviceKey = 'tasks';
+          else serviceKey = 'oauth2'; // Default to generic oauth2
+          
+          // Map scopes to oauth_scopes for consistency
+          const mappedCred: BackendCredential = {
+            ...cred,
+            provider: serviceKey,
+            service_key: serviceKey,
+            oauth_scopes: cred.scopes || cred.oauth_scopes || '',
+            id: cred.id?.toString() || String(Date.now() + Math.random())
+          };
+          allCredentials.push(mappedCred);
+        });
+      }
+    }
+    
+    return allCredentials;
+  }
+
+  // Handle nested structure: credentials_by_table (fallback)
   if (data && typeof data === 'object' && 'credentials_by_table' in data) {
     const responseData = data as AllCredentialsResponse;
     const allCredentials: BackendCredential[] = [];
@@ -1058,6 +1243,47 @@ export async function createTwilioCredential(
 }
 
 /**
+ * Test Twilio credential in backend
+ * POST /api/twilio/test
+ */
+export async function testTwilioCredential(
+  payload: TwilioTestCredentialRequest
+): Promise<TwilioTestCredentialResponse> {
+  const url = `${BASE_API_URL}/api/twilio/test`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Twilio test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Twilio credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'TWILIO_TEST_ERROR', data?.errors);
+  }
+
+  return data as TwilioTestCredentialResponse;
+}
+
+/**
  * Create HuggingFace credential in backend
  * POST /api/huggingface/credentials
  */
@@ -1096,6 +1322,47 @@ export async function createHuggingFaceCredential(
   }
 
   return data as HuggingFaceCredentialResponse;
+}
+
+/**
+ * Test HuggingFace credential in backend
+ * POST /api/huggingface/test
+ */
+export async function testHuggingFaceCredential(
+  payload: HuggingFaceTestCredentialRequest
+): Promise<HuggingFaceTestCredentialResponse> {
+  const url = `${BASE_API_URL}/api/huggingface/test`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach HuggingFace test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `HuggingFace credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'HUGGINGFACE_TEST_ERROR', data?.errors);
+  }
+
+  return data as HuggingFaceTestCredentialResponse;
 }
 
 /**
@@ -1181,6 +1448,47 @@ export async function createAnthropicCredential(
 }
 
 /**
+ * Test Anthropic credential in backend
+ * POST /api/anthropic/test
+ */
+export async function testAnthropicCredential(
+  payload: AnthropicTestCredentialRequest
+): Promise<AnthropicTestCredentialResponse> {
+  const url = `${BASE_API_URL}/api/anthropic/test`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Anthropic test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Anthropic credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'ANTHROPIC_TEST_ERROR', data?.errors);
+  }
+
+  return data as AnthropicTestCredentialResponse;
+}
+
+/**
  * Create DeepSeek credential in backend
  * POST /api/deepseek/create
  */
@@ -1219,6 +1527,47 @@ export async function createDeepSeekCredential(
   }
 
   return data as DeepSeekCredentialResponse;
+}
+
+/**
+ * Test DeepSeek credential in backend
+ * POST /api/deepseek/test
+ */
+export async function testDeepSeekCredential(
+  payload: DeepSeekTestCredentialRequest
+): Promise<DeepSeekTestCredentialResponse> {
+  const url = `${BASE_API_URL}/api/deepseek/test`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach DeepSeek test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `DeepSeek credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'DEEPSEEK_TEST_ERROR', data?.errors);
+  }
+
+  return data as DeepSeekTestCredentialResponse;
 }
 
 /**
@@ -1263,6 +1612,47 @@ export async function createOpenAICredential(
 }
 
 /**
+ * Test OpenAI credential in backend
+ * POST /api/credentials/openai/test
+ */
+export async function testOpenAICredential(
+  payload: OpenAITestCredentialRequest
+): Promise<OpenAITestCredentialResponse> {
+  const url = `${BASE_API_URL}/api/credentials/openai/test`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach OpenAI test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `OpenAI credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'OPENAI_TEST_ERROR', data?.errors);
+  }
+
+  return data as OpenAITestCredentialResponse;
+}
+
+/**
  * Create Trello credential in backend
  * POST /api/trello/save-credential
  */
@@ -1301,6 +1691,47 @@ export async function createTrelloCredential(
   }
 
   return data as TrelloCredentialResponse;
+}
+
+/**
+ * Test Trello credential in backend
+ * POST /api/trello/test-connection
+ */
+export async function testTrelloCredential(
+  payload: TrelloTestCredentialRequest
+): Promise<TrelloTestCredentialResponse> {
+  const url = `${BASE_API_URL}/api/trello/test-connection`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Trello test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Trello credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'TRELLO_TEST_ERROR', data?.errors);
+  }
+
+  return data as TrelloTestCredentialResponse;
 }
 
 /**
@@ -1345,6 +1776,47 @@ export async function createGitHubCredential(
 }
 
 /**
+ * Test GitHub credential in backend
+ * POST /api/github/test-connection
+ */
+export async function testGitHubCredential(
+  payload: GitHubTestCredentialRequest
+): Promise<GitHubTestCredentialResponse> {
+  const url = `${BASE_API_URL}/api/github/test-connection`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach GitHub test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `GitHub credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'GITHUB_TEST_ERROR', data?.errors);
+  }
+
+  return data as GitHubTestCredentialResponse;
+}
+
+/**
  * Create GitLab credential in backend
  * POST /api/gitlab/save-credential
  */
@@ -1383,6 +1855,47 @@ export async function createGitLabCredential(
   }
 
   return data as GitLabCredentialResponse;
+}
+
+/**
+ * Test GitLab credential in backend
+ * POST /api/gitlab/test-connection
+ */
+export async function testGitLabCredential(
+  payload: GitLabTestCredentialRequest
+): Promise<GitLabTestCredentialResponse> {
+  const url = `${BASE_API_URL}/api/gitlab/test-connection`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach GitLab test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `GitLab credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'GITLAB_TEST_ERROR', data?.errors);
+  }
+
+  return data as GitLabTestCredentialResponse;
 }
 
 /**
@@ -1427,6 +1940,47 @@ export async function createAsanaCredential(
 }
 
 /**
+ * Test Asana credential in backend
+ * POST /api/asana/test-connection
+ */
+export async function testAsanaCredential(
+  payload: AsanaTestCredentialRequest
+): Promise<AsanaTestCredentialResponse> {
+  const url = `${BASE_API_URL}/api/asana/test-connection`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Asana test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Asana credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'ASANA_TEST_ERROR', data?.errors);
+  }
+
+  return data as AsanaTestCredentialResponse;
+}
+
+/**
  * Create ActiveCampaign credential in backend
  * POST /api/activecampaign/create
  */
@@ -1465,6 +2019,47 @@ export async function createActiveCampaignCredential(
   }
 
   return data as ActiveCampaignCredentialResponse;
+}
+
+/**
+ * Test ActiveCampaign credential in backend
+ * POST /api/activecampaign/test
+ */
+export async function testActiveCampaignCredential(
+  payload: ActiveCampaignTestCredentialRequest
+): Promise<ActiveCampaignTestCredentialResponse> {
+  const url = `${BASE_API_URL}/api/activecampaign/test`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach ActiveCampaign test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `ActiveCampaign credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'ACTIVECAMPAIGN_TEST_ERROR', data?.errors);
+  }
+
+  return data as ActiveCampaignTestCredentialResponse;
 }
 
 /**
@@ -1509,6 +2104,47 @@ export async function createOllamaCredential(
 }
 
 /**
+ * Test Ollama credential in backend
+ * POST /api/ollama/test-connection
+ */
+export async function testOllamaCredential(
+  payload: OllamaTestCredentialRequest
+): Promise<OllamaTestCredentialResponse> {
+  const url = `${BASE_API_URL}/api/ollama/test-connection`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Ollama test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Ollama credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'OLLAMA_TEST_ERROR', data?.errors);
+  }
+
+  return data as OllamaTestCredentialResponse;
+}
+
+/**
  * Create Figma credential in backend
  * POST /api/figma-credentials/create
  */
@@ -1547,6 +2183,47 @@ export async function createFigmaCredential(
   }
 
   return data as FigmaCredentialResponse;
+}
+
+/**
+ * Test Figma credential in backend
+ * POST /api/figma-credentials/test
+ */
+export async function testFigmaCredential(
+  payload: FigmaTestCredentialRequest
+): Promise<FigmaTestCredentialResponse> {
+  const url = `${BASE_API_URL}/api/figma-credentials/test`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Figma test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Figma credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'FIGMA_TEST_ERROR', data?.errors);
+  }
+
+  return data as FigmaTestCredentialResponse;
 }
 
 /**
@@ -1714,6 +2391,47 @@ export async function createFacebookCredential(
   return data as FacebookCredentialResponse;
 }
 
+/**
+ * Test Facebook credential in backend
+ * POST /api/facebook/test
+ */
+export async function testFacebookCredential(
+  payload: FacebookTestCredentialRequest
+): Promise<FacebookTestCredentialResponse> {
+  const url = `${BASE_API_URL}/api/facebook/test`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Facebook test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Facebook credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'FACEBOOK_TEST_ERROR', data?.errors);
+  }
+
+  return data as FacebookTestCredentialResponse;
+}
+
 export default {
   createSMTPCredential,
   testSMTPCredential,
@@ -1728,23 +2446,36 @@ export default {
   getIntegrationRedirects,
   getAllCredentials,
   createTwilioCredential,
+  testTwilioCredential,
   createHuggingFaceCredential,
+  testHuggingFaceCredential,
   createGroqCredential,
   createAnthropicCredential,
+  testAnthropicCredential,
   createDeepSeekCredential,
+  testDeepSeekCredential,
   createOpenAICredential,
+  testOpenAICredential,
   createTrelloCredential,
+  testTrelloCredential,
   createGitHubCredential,
+  testGitHubCredential,
   createGitLabCredential,
+  testGitLabCredential,
   createGoogleServiceOAuthCredential,
   testGoogleServiceOAuthCredential,
   createPayPalCredential,
   testPayPalCredential,
   createFacebookCredential,
+  testFacebookCredential,
   createAsanaCredential,
+  testAsanaCredential,
   createActiveCampaignCredential,
+  testActiveCampaignCredential,
   createOllamaCredential,
+  testOllamaCredential,
   createFigmaCredential,
+  testFigmaCredential,
   getAllGoogleCredentials,
 };
 
