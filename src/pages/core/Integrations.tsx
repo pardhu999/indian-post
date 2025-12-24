@@ -30,7 +30,7 @@ import {
 } from '../../components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { credentialDefinitions, credentialCategories, CredentialDefinition } from '../../utils/credentialDefinitions';
-import { createSMTPCredential, SMTPCredentialRequest, createTelegramCredential, TelegramCredentialRequest, createAirtableCredential, AirtableCredentialRequest, createJWTCredential, JWTCredentialRequest, testJWTCredential, JWTTestCredentialRequest, createOAuthCredential, OAuthCredentialRequest, createApiTokenCredential, ApiTokenCredentialRequest, getIntegrationUrls, IntegrationUrl, getIntegrationRedirects, IntegrationRedirect, getAllCredentials, BackendCredential, createTwilioCredential, TwilioCredentialRequest, createHuggingFaceCredential, HuggingFaceCredentialRequest, createGroqCredential, GroqCredentialRequest, createAnthropicCredential, AnthropicCredentialRequest, createDeepSeekCredential, DeepSeekCredentialRequest, createGoogleServiceOAuthCredential, GoogleServiceOAuthCredentialRequest, createOpenAICredential, OpenAICredentialRequest, createTrelloCredential, TrelloCredentialRequest, createGitHubCredential, GitHubCredentialRequest, createGitLabCredential, GitLabCredentialRequest, createPayPalCredential, PayPalCredentialRequest, createFacebookCredential, FacebookCredentialRequest, createAsanaCredential, AsanaCredentialRequest, createOllamaCredential, OllamaCredentialRequest, createFigmaCredential, FigmaCredentialRequest } from '../../api/services/credential/integrationapi';
+import { createSMTPCredential, SMTPCredentialRequest, testSMTPCredential, SMTPTestCredentialRequest, createTelegramCredential, TelegramCredentialRequest, testTelegramCredential, TelegramTestCredentialRequest, createAirtableCredential, AirtableCredentialRequest, createJWTCredential, JWTCredentialRequest, testJWTCredential, JWTTestCredentialRequest, createOAuthCredential, OAuthCredentialRequest, createApiTokenCredential, ApiTokenCredentialRequest, getIntegrationUrls, IntegrationUrl, getIntegrationRedirects, IntegrationRedirect, getAllCredentials, getAllGoogleCredentials, BackendCredential, createTwilioCredential, TwilioCredentialRequest, createHuggingFaceCredential, HuggingFaceCredentialRequest, createGroqCredential, GroqCredentialRequest, createAnthropicCredential, AnthropicCredentialRequest, createDeepSeekCredential, DeepSeekCredentialRequest, createGoogleServiceOAuthCredential, GoogleServiceOAuthCredentialRequest, testGoogleServiceOAuthCredential, GoogleOAuthTestCredentialRequest, createOpenAICredential, OpenAICredentialRequest, createTrelloCredential, TrelloCredentialRequest, createGitHubCredential, GitHubCredentialRequest, createGitLabCredential, GitLabCredentialRequest, createPayPalCredential, PayPalCredentialRequest, testPayPalCredential, PayPalTestCredentialRequest, createFacebookCredential, FacebookCredentialRequest, createAsanaCredential, AsanaCredentialRequest, createOllamaCredential, OllamaCredentialRequest, createFigmaCredential, FigmaCredentialRequest } from '../../api/services/credential/integrationapi';
 
 interface SavedCredential {
   id: string;
@@ -62,10 +62,11 @@ export default function Integrations() {
   useEffect(() => {
     const fetchIntegrationData = async () => {
       try {
-        const [urls, redirects, credentials] = await Promise.all([
+        const [urls, redirects, credentials, googleCredentials] = await Promise.all([
           getIntegrationUrls(0, 100),
           getIntegrationRedirects(0, 100),
-          getAllCredentials()
+          getAllCredentials(),
+          getAllGoogleCredentials().catch(() => []) // Handle errors gracefully
         ]);
         setIntegrationUrls(urls);
         setIntegrationRedirects(redirects);
@@ -151,18 +152,169 @@ export default function Integrations() {
             definition = credentialDefinitions[0];
           }
           
+          // Extract ALL actual data from API response - store everything except metadata fields
+          const credentialData: Record<string, any> = {};
+          
+          // Extract all fields that exist in the API response
+          Object.keys(cred).forEach(key => {
+            // Skip metadata fields
+            if (['id', 'credential_name', 'created_at', 'last_used', 'status', 'provider'].includes(key)) {
+              return;
+            }
+            
+            // Map backend field names to form field names
+            let formKey = key;
+            
+            // Handle field name mappings
+            if (key === 'secret_key') formKey = 'secretKey';
+            else if (key === 'bot_token') formKey = 'botToken';
+            else if (key === 'api_key') formKey = 'apiKey';
+            else if (key === 'api_token') formKey = 'apiToken';
+            else if (key === 'account_sid') formKey = 'accountSid';
+            else if (key === 'auth_token') formKey = 'authToken';
+            else if (key === 'client_id') formKey = 'clientId';
+            else if (key === 'client_secret') formKey = 'clientSecret';
+            else if (key === 'oauth_scopes') formKey = 'scope';
+            else if (key === 'access_token') formKey = 'accessToken';
+            else if (key === 'personal_access_token') formKey = 'accessToken';
+            else if (key === 'user') formKey = 'user';
+            else if (key === 'username') formKey = 'user'; // SMTP uses 'user' field
+            else if (key === 'server') formKey = 'server';
+            else if (key === 'serverUrl') formKey = 'server';
+            else if (key === 'base_url') formKey = 'baseUrl';
+            else if (key === 'model_name') formKey = 'modelName';
+            else if (key === 'organizationId') formKey = 'organizationId';
+            
+            // Store the value
+            const value = cred[key];
+            if (value !== null && value !== undefined && value !== '') {
+              // Handle payload - convert object to JSON string if needed
+              if (key === 'payload' && typeof value === 'object') {
+                credentialData[formKey] = JSON.stringify(value, null, 2);
+              } else {
+                credentialData[formKey] = value;
+              }
+            }
+          });
+          
+          // Build a unique ID per credential using provider + backend ID
+          const uniqueIdParts = [
+            (cred.provider || 'credential').toString().toLowerCase(),
+            cred.id?.toString() || `${Date.now()}-${index}`,
+          ];
+
           return {
-            id: String(cred.id || `${Date.now()}-${index}`),
+            id: uniqueIdParts.join(':'),
             name: cred.credential_name || 'Unnamed Credential',
             type: definition.id,
             definition: definition,
             createdAt: cred.created_at ? (cred.created_at.split('T')[0] || cred.created_at) : new Date().toISOString().split('T')[0],
             lastUsed: cred.last_used ? (cred.last_used.split('T')[0] || cred.last_used) : undefined,
-            status: (cred.status as 'active' | 'expired' | 'error') || 'active'
+            status: (cred.status as 'active' | 'expired' | 'error') || 'active',
+            data: Object.keys(credentialData).length > 0 ? credentialData : undefined
+          };
+        });
+
+        // Map Google credentials to SavedCredential format
+        const mappedGoogleCredentials: SavedCredential[] = googleCredentials.map((cred: BackendCredential, index: number) => {
+          const credNameLower = (cred.credential_name || '').toLowerCase();
+          const providerLower = (cred.provider || cred.service_key || '').toLowerCase();
+          
+          // Map Google service keys to credential IDs
+          const googleServiceToCredentialId: Record<string, string> = {
+            'gmail': 'gmail-oauth2',
+            'oauth2': 'google-oauth2',
+            'drive': 'google-drive-oauth2',
+            'sheets': 'google-sheets-oauth2',
+            'calendar': 'google-calendar-oauth2',
+            'docs': 'google-docs-oauth2',
+            'slides': 'google-slides-oauth2',
+            'bigquery': 'google-bigquery-oauth2',
+            'nlp': 'google-nlp-oauth2',
+            'firestore': 'google-firestore-oauth2',
+            'admin': 'google-admin-oauth2',
+            'business': 'google-business-oauth2',
+            'perspective': 'google-perspective-oauth2',
+            'ads': 'google-ads-oauth2',
+            'analytics': 'google-analytics-oauth2',
+            'contacts': 'google-contacts-oauth2',
+            'tasks': 'google-tasks-oauth2',
+          };
+          
+          // Try to find definition by provider/service_key mapping
+          let definition = providerLower && googleServiceToCredentialId[providerLower]
+            ? credentialDefinitions.find(c => c.id === googleServiceToCredentialId[providerLower])
+            : null;
+          
+          // If not found, try matching by name/ID
+          if (!definition) {
+            definition = credentialDefinitions.find(c => {
+              const defNameLower = c.name.toLowerCase();
+              const defIdLower = c.id.toLowerCase();
+              
+              return defNameLower.includes(providerLower) || 
+                     providerLower.includes(defNameLower) ||
+                     credNameLower.includes(defIdLower) ||
+                     defIdLower.includes(providerLower) ||
+                     defIdLower.includes(credNameLower);
+            });
+          }
+          
+          // Fallback to google-oauth2 if it's a Google credential but no match found
+          if (!definition && (providerLower.includes('google') || credNameLower.includes('google'))) {
+            definition = credentialDefinitions.find(c => c.id === 'google-oauth2');
+          }
+          
+          // Final fallback
+          if (!definition) {
+            definition = credentialDefinitions.find(c => c.id === 'google-oauth2') || credentialDefinitions[0];
+          }
+          
+          // Extract ALL actual data from API response
+          const credentialData: Record<string, any> = {};
+          
+          Object.keys(cred).forEach(key => {
+            // Skip metadata fields
+            if (['id', 'credential_name', 'created_at', 'last_used', 'status', 'provider', 'service_key'].includes(key)) {
+              return;
+            }
+            
+            // Map backend field names to form field names
+            let formKey = key;
+            
+            if (key === 'client_id') formKey = 'clientId';
+            else if (key === 'client_secret') formKey = 'clientSecret';
+            else if (key === 'oauth_scopes') formKey = 'scope';
+            
+            const value = cred[key];
+            if (value !== null && value !== undefined && value !== '') {
+              credentialData[formKey] = value;
+            }
+          });
+          
+          // Build a unique ID per credential using provider + backend ID
+          const uniqueIdParts = [
+            'google',
+            (cred.provider || cred.service_key || 'credential').toString().toLowerCase(),
+            cred.id?.toString() || `${Date.now()}-${index}`,
+          ];
+
+          return {
+            id: uniqueIdParts.join(':'),
+            name: cred.credential_name || 'Unnamed Google Credential',
+            type: definition.id,
+            definition: definition,
+            createdAt: cred.created_at ? (cred.created_at.split('T')[0] || cred.created_at) : new Date().toISOString().split('T')[0],
+            lastUsed: cred.last_used ? (cred.last_used.split('T')[0] || cred.last_used) : undefined,
+            status: (cred.status as 'active' | 'expired' | 'error') || 'active',
+            data: Object.keys(credentialData).length > 0 ? credentialData : undefined
           };
         });
         
-        setSavedCredentials(mappedCredentials);
+        // Merge all credentials together
+        const allCredentials = [...mappedCredentials, ...mappedGoogleCredentials];
+        
+        setSavedCredentials(allCredentials);
       } catch (error) {
         toast.error('Failed to load integration data', {
           description: 'Some integration data may not be available'
@@ -364,7 +516,8 @@ export default function Integrations() {
       type: credentialData.type,
       definition: definition,
       createdAt: new Date().toISOString().split('T')[0],
-      status: 'active'
+      status: 'active',
+      data: credentialData.data || {}
     };
 
     setSavedCredentials(prev => [...prev, newCredential]);
@@ -377,7 +530,7 @@ export default function Integrations() {
   const handleUpdateCredential = (credentialData: { id: string; name: string; data: Record<string, any> }) => {
     setSavedCredentials(prev => prev.map(cred => 
       cred.id === credentialData.id 
-        ? { ...cred, name: credentialData.name }
+        ? { ...cred, name: credentialData.name, data: credentialData.data || cred.data || {} }
         : cred
     ));
     toast.success('Credential updated successfully', {
@@ -411,8 +564,61 @@ export default function Integrations() {
     });
 
     try {
+      // Test SMTP credentials
+      if (credential.type === 'smtp') {
+        const host = credential.data?.host;
+        const port = credential.data?.port;
+        const username = credential.data?.username || credential.data?.user;
+        const password = credential.data?.password;
+        
+        if (!host || !port || !username || !password) {
+          toast.error('Test failed', {
+            description: 'Missing required fields. Please edit the credential to add host, port, username, and password.'
+          });
+          setTestingCredentialId(null);
+          return;
+        }
+
+        const testPayload: SMTPTestCredentialRequest = {
+          credential_name: credential.name,
+          host: host,
+          port: Number(port),
+          username: username,
+          password: password,
+        };
+
+        const result = await testSMTPCredential(testPayload);
+        
+        // Check if test was successful
+        if (result.success) {
+          // Update credential status and last used
+          setSavedCredentials(prev => prev.map(cred => 
+            cred.id === credential.id 
+              ? { ...cred, status: 'active', lastUsed: new Date().toISOString().split('T')[0] }
+              : cred
+          ));
+          
+          // Show success message with API response message
+          const successMessage = result.message || 'SMTP credentials are valid';
+          toast.success('Connection successful', {
+            description: successMessage
+          });
+        } else {
+          // Test failed but didn't throw error
+          setSavedCredentials(prev => prev.map(cred => 
+            cred.id === credential.id 
+              ? { ...cred, status: 'error' }
+              : cred
+          ));
+          
+          const errorMessage = result.message || 'SMTP credentials are invalid';
+          toast.error('Connection failed', {
+            description: errorMessage
+          });
+        }
+      }
       // Test JWT Auth credentials
-      if (credential.type === 'jwt-auth') {
+      else if (credential.type === 'jwt-auth') {
         const secretKey = credential.data?.secretKey || credential.data?.secret_key;
         const algorithm = credential.data?.algorithm || 'HS256';
         
@@ -429,17 +635,193 @@ export default function Integrations() {
           algorithm: algorithm,
         };
 
-        await testJWTCredential(testPayload);
+        const result = await testJWTCredential(testPayload);
         
-        setSavedCredentials(prev => prev.map(cred => 
-          cred.id === credential.id 
-            ? { ...cred, status: 'active', lastUsed: new Date().toISOString().split('T')[0] }
-            : cred
-        ));
+        // Check if test was successful
+        if (result.success) {
+          // Update credential status and last used
+          setSavedCredentials(prev => prev.map(cred => 
+            cred.id === credential.id 
+              ? { ...cred, status: 'active', lastUsed: new Date().toISOString().split('T')[0] }
+              : cred
+          ));
+          
+          // Show success message with API response message
+          const successMessage = result.message || 'JWT credentials are valid';
+          toast.success('Connection successful', {
+            description: successMessage
+          });
+        } else {
+          // Test failed but didn't throw error
+          setSavedCredentials(prev => prev.map(cred => 
+            cred.id === credential.id 
+              ? { ...cred, status: 'error' }
+              : cred
+          ));
+          
+          const errorMessage = result.message || 'JWT credentials are invalid';
+          toast.error('Connection failed', {
+            description: errorMessage
+          });
+        }
+      }
+      // Test Telegram API credentials
+      else if (credential.type === 'telegram-api') {
+        const botToken = credential.data?.botToken || credential.data?.bot_token;
         
-        toast.success('Connection successful', {
-          description: `${credential.name} is working correctly.`
-        });
+        if (!botToken) {
+          toast.error('Test failed', {
+            description: 'Bot token not found. Please edit the credential to add the bot token.'
+          });
+          setTestingCredentialId(null);
+          return;
+        }
+
+        const testPayload: TelegramTestCredentialRequest = {
+          bot_token: botToken,
+        };
+
+        const result = await testTelegramCredential(testPayload);
+        
+        // Check if test was successful
+        if (result.success) {
+          // Update credential status and last used
+          setSavedCredentials(prev => prev.map(cred => 
+            cred.id === credential.id 
+              ? { ...cred, status: 'active', lastUsed: new Date().toISOString().split('T')[0] }
+              : cred
+          ));
+          
+          // Show success message with API response message
+          const successMessage = result.message || 'Telegram credentials are valid';
+          toast.success('Connection successful', {
+            description: successMessage
+          });
+        } else {
+          // Test failed but didn't throw error
+          setSavedCredentials(prev => prev.map(cred => 
+            cred.id === credential.id 
+              ? { ...cred, status: 'error' }
+              : cred
+          ));
+          
+          const errorMessage = result.message || 'Telegram credentials are invalid';
+          toast.error('Connection failed', {
+            description: errorMessage
+          });
+        }
+      }
+      // Test Google service-specific OAuth2 credentials (Gmail, Drive, Sheets, Calendar, Docs, Slides, BigQuery, Analytics, etc.)
+      else if ([
+        'gmail-oauth2',
+        'google-oauth2',
+        'google-drive-oauth2',
+        'google-sheets-oauth2',
+        'google-calendar-oauth2',
+        'google-docs-oauth2',
+        'google-slides-oauth2',
+        'google-bigquery-oauth2',
+        'google-nlp-oauth2',
+        'google-firestore-oauth2',
+        'google-admin-oauth2',
+        'google-business-oauth2',
+        'google-perspective-oauth2',
+        'google-analytics-oauth2',
+        'google-contacts-oauth2',
+        'google-tasks-oauth2',
+      ].includes(credential.type)) {
+        const clientId = credential.data?.clientId || credential.data?.client_id;
+        const clientSecret = credential.data?.clientSecret || credential.data?.client_secret;
+
+        if (!clientId || !clientSecret) {
+          toast.error('Test failed', {
+            description: 'Missing required fields. Please edit the credential to add client ID and client secret.'
+          });
+          setTestingCredentialId(null);
+          return;
+        }
+
+        const testPayload: GoogleOAuthTestCredentialRequest = {
+          client_id: clientId,
+          client_secret: clientSecret,
+        };
+
+        const result = await testGoogleServiceOAuthCredential(testPayload);
+
+        if (result.success) {
+          setSavedCredentials(prev => prev.map(cred =>
+            cred.id === credential.id
+              ? { ...cred, status: 'active', lastUsed: new Date().toISOString().split('T')[0] }
+              : cred
+          ));
+
+          const successMessage = result.message || 'Google OAuth credentials are valid';
+          toast.success('Connection successful', {
+            description: successMessage
+          });
+        } else {
+          setSavedCredentials(prev => prev.map(cred =>
+            cred.id === credential.id
+              ? { ...cred, status: 'error' }
+              : cred
+          ));
+
+          const errorMessage = result.message || 'Google OAuth credentials are invalid';
+          toast.error('Connection failed', {
+            description: errorMessage
+          });
+        }
+      }
+      // Test PayPal API credentials
+      else if (credential.type === 'paypal-api') {
+        const clientId = credential.data?.clientId || credential.data?.client_id;
+        const clientSecret = credential.data?.clientSecret || credential.data?.client_secret;
+        const environment = credential.data?.environment || 'sandbox';
+        
+        if (!clientId || !clientSecret) {
+          toast.error('Test failed', {
+            description: 'Missing required fields. Please edit the credential to add client ID and client secret.'
+          });
+          setTestingCredentialId(null);
+          return;
+        }
+
+        const testPayload: PayPalTestCredentialRequest = {
+          credential_name: credential.name,
+          client_id: clientId,
+          client_secret: clientSecret,
+          environment: environment,
+        };
+
+        const result = await testPayPalCredential(testPayload);
+        
+        // Check if test was successful
+        if (result.success) {
+          // Update credential status and last used
+          setSavedCredentials(prev => prev.map(cred => 
+            cred.id === credential.id 
+              ? { ...cred, status: 'active', lastUsed: new Date().toISOString().split('T')[0] }
+              : cred
+          ));
+          
+          // Show success message with API response message
+          const successMessage = result.message || 'PayPal credentials are valid';
+          toast.success('Connection successful', {
+            description: successMessage
+          });
+        } else {
+          // Test failed but didn't throw error
+          setSavedCredentials(prev => prev.map(cred => 
+            cred.id === credential.id 
+              ? { ...cred, status: 'error' }
+              : cred
+          ));
+          
+          const errorMessage = result.message || 'PayPal credentials are invalid';
+          toast.error('Connection failed', {
+            description: errorMessage
+          });
+        }
       } else {
         // TODO: Implement test API for other credential types
         toast.info('Test not implemented', {
@@ -529,9 +911,11 @@ export default function Integrations() {
       description: 'Fetching latest credentials from backend.'
     });
 
-    // TODO: Implement actual API call to refresh credentials
     try {
-      const credentials = await getAllCredentials();
+      const [credentials, googleCredentials] = await Promise.all([
+        getAllCredentials(),
+        getAllGoogleCredentials().catch(() => []) // Handle errors gracefully
+      ]);
       
       // Map backend credentials to SavedCredential format
       const mappedCredentials: SavedCredential[] = credentials.map((cred: BackendCredential, index: number) => {
@@ -608,18 +992,169 @@ export default function Integrations() {
           definition = credentialDefinitions[0];
         }
         
+        // Extract ALL actual data from API response - store everything except metadata fields
+        const credentialData: Record<string, any> = {};
+        
+        // Extract all fields that exist in the API response
+        Object.keys(cred).forEach(key => {
+          // Skip metadata fields
+          if (['id', 'credential_name', 'created_at', 'last_used', 'status', 'provider'].includes(key)) {
+            return;
+          }
+          
+          // Map backend field names to form field names
+          let formKey = key;
+          
+          // Handle field name mappings
+          if (key === 'secret_key') formKey = 'secretKey';
+          else if (key === 'bot_token') formKey = 'botToken';
+          else if (key === 'api_key') formKey = 'apiKey';
+          else if (key === 'api_token') formKey = 'apiToken';
+          else if (key === 'account_sid') formKey = 'accountSid';
+          else if (key === 'auth_token') formKey = 'authToken';
+          else if (key === 'client_id') formKey = 'clientId';
+          else if (key === 'client_secret') formKey = 'clientSecret';
+          else if (key === 'oauth_scopes') formKey = 'scope';
+          else if (key === 'access_token') formKey = 'accessToken';
+          else if (key === 'personal_access_token') formKey = 'accessToken';
+          else if (key === 'user') formKey = 'user';
+          else if (key === 'username') formKey = 'user'; // SMTP uses 'user' field
+          else if (key === 'server') formKey = 'server';
+          else if (key === 'serverUrl') formKey = 'server';
+          else if (key === 'base_url') formKey = 'baseUrl';
+          else if (key === 'model_name') formKey = 'modelName';
+          else if (key === 'organizationId') formKey = 'organizationId';
+          
+          // Store the value
+          const value = cred[key];
+          if (value !== null && value !== undefined && value !== '') {
+            // Handle payload - convert object to JSON string if needed
+            if (key === 'payload' && typeof value === 'object') {
+              credentialData[formKey] = JSON.stringify(value, null, 2);
+            } else {
+              credentialData[formKey] = value;
+            }
+          }
+        });
+        
+        // Build a unique ID per credential using provider + backend ID
+        const uniqueIdParts = [
+          (cred.provider || 'credential').toString().toLowerCase(),
+          cred.id?.toString() || `${Date.now()}-${index}`,
+        ];
+
         return {
-          id: String(cred.id || `${Date.now()}-${index}`),
+          id: uniqueIdParts.join(':'),
           name: cred.credential_name || 'Unnamed Credential',
           type: definition.id,
           definition: definition,
           createdAt: cred.created_at ? (cred.created_at.split('T')[0] || cred.created_at) : new Date().toISOString().split('T')[0],
           lastUsed: cred.last_used ? (cred.last_used.split('T')[0] || cred.last_used) : undefined,
-          status: (cred.status as 'active' | 'expired' | 'error') || 'active'
+          status: (cred.status as 'active' | 'expired' | 'error') || 'active',
+          data: Object.keys(credentialData).length > 0 ? credentialData : undefined
+        };
+      });
+
+      // Map Google credentials to SavedCredential format
+      const mappedGoogleCredentials: SavedCredential[] = googleCredentials.map((cred: BackendCredential, index: number) => {
+        const credNameLower = (cred.credential_name || '').toLowerCase();
+        const providerLower = (cred.provider || cred.service_key || '').toLowerCase();
+        
+        // Map Google service keys to credential IDs
+        const googleServiceToCredentialId: Record<string, string> = {
+          'gmail': 'gmail-oauth2',
+          'oauth2': 'google-oauth2',
+          'drive': 'google-drive-oauth2',
+          'sheets': 'google-sheets-oauth2',
+          'calendar': 'google-calendar-oauth2',
+          'docs': 'google-docs-oauth2',
+          'slides': 'google-slides-oauth2',
+          'bigquery': 'google-bigquery-oauth2',
+          'nlp': 'google-nlp-oauth2',
+          'firestore': 'google-firestore-oauth2',
+          'admin': 'google-admin-oauth2',
+          'business': 'google-business-oauth2',
+          'perspective': 'google-perspective-oauth2',
+          'ads': 'google-ads-oauth2',
+          'analytics': 'google-analytics-oauth2',
+          'contacts': 'google-contacts-oauth2',
+          'tasks': 'google-tasks-oauth2',
+        };
+        
+        // Try to find definition by provider/service_key mapping
+        let definition = providerLower && googleServiceToCredentialId[providerLower]
+          ? credentialDefinitions.find(c => c.id === googleServiceToCredentialId[providerLower])
+          : null;
+        
+        // If not found, try matching by name/ID
+        if (!definition) {
+          definition = credentialDefinitions.find(c => {
+            const defNameLower = c.name.toLowerCase();
+            const defIdLower = c.id.toLowerCase();
+            
+            return defNameLower.includes(providerLower) || 
+                   providerLower.includes(defNameLower) ||
+                   credNameLower.includes(defIdLower) ||
+                   defIdLower.includes(providerLower) ||
+                   defIdLower.includes(credNameLower);
+          });
+        }
+        
+        // Fallback to google-oauth2 if it's a Google credential but no match found
+        if (!definition && (providerLower.includes('google') || credNameLower.includes('google'))) {
+          definition = credentialDefinitions.find(c => c.id === 'google-oauth2');
+        }
+        
+        // Final fallback
+        if (!definition) {
+          definition = credentialDefinitions.find(c => c.id === 'google-oauth2') || credentialDefinitions[0];
+        }
+        
+        // Extract ALL actual data from API response
+        const credentialData: Record<string, any> = {};
+        
+        Object.keys(cred).forEach(key => {
+          // Skip metadata fields
+          if (['id', 'credential_name', 'created_at', 'last_used', 'status', 'provider', 'service_key'].includes(key)) {
+            return;
+          }
+          
+          // Map backend field names to form field names
+          let formKey = key;
+          
+          if (key === 'client_id') formKey = 'clientId';
+          else if (key === 'client_secret') formKey = 'clientSecret';
+          else if (key === 'oauth_scopes') formKey = 'scope';
+          
+          const value = cred[key];
+          if (value !== null && value !== undefined && value !== '') {
+            credentialData[formKey] = value;
+          }
+        });
+        
+        // Build a unique ID per credential using provider + backend ID
+        const uniqueIdParts = [
+          'google',
+          (cred.provider || cred.service_key || 'credential').toString().toLowerCase(),
+          cred.id?.toString() || `${Date.now()}-${index}`,
+        ];
+
+        return {
+          id: uniqueIdParts.join(':'),
+          name: cred.credential_name || 'Unnamed Google Credential',
+          type: definition.id,
+          definition: definition,
+          createdAt: cred.created_at ? (cred.created_at.split('T')[0] || cred.created_at) : new Date().toISOString().split('T')[0],
+          lastUsed: cred.last_used ? (cred.last_used.split('T')[0] || cred.last_used) : undefined,
+          status: (cred.status as 'active' | 'expired' | 'error') || 'active',
+          data: Object.keys(credentialData).length > 0 ? credentialData : undefined
         };
       });
       
-      setSavedCredentials(mappedCredentials);
+      // Merge all credentials together
+      const allCredentials = [...mappedCredentials, ...mappedGoogleCredentials];
+      
+      setSavedCredentials(allCredentials);
       toast.success('Refresh complete', {
         description: 'Credentials refreshed from backend.'
       });
@@ -1050,6 +1585,17 @@ function CredentialForm({
   const [credentialName, setCredentialName] = useState(editingCredential?.name || '');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  // Initialize form data from editingCredential when editing (use API data, not defaults)
+  useEffect(() => {
+    if (editingCredential?.data) {
+      // Use actual API data when editing
+      setFormData(editingCredential.data);
+    } else {
+      // Reset form data when creating new credential
+      setFormData({});
+    }
+  }, [editingCredential]);
+
   // Initialize redirect URI if available and field exists
   useEffect(() => {
     if (redirectUri && credential.fields) {
@@ -1106,19 +1652,12 @@ function CredentialForm({
 
     // If this is an OAuth2 integration that uses the shared backend endpoint
     const sharedOAuthCredentialIds = [
-      'gmail-oauth2',
       'slack-oauth2',
       'discord-oauth2',
       'whatsapp-oauth',
       'notion-oauth2',
       'airtable-oauth2',
       'monday-oauth2',
-      'google-oauth2',
-      'google-drive-oauth2',
-      'google-sheets-oauth2',
-      'google-calendar-oauth2',
-      'google-docs-oauth2',
-      'google-slides-oauth2',
       'pipedrive-oauth2',
       'linkedin-oauth2',
       'github-oauth2',
@@ -1150,6 +1689,13 @@ function CredentialForm({
 
     // If this is a Google service that uses the specialized Google OAuth endpoint
     const googleServiceKeyMap: Record<string, string> = {
+      'gmail-oauth2': 'gmail',
+      'google-oauth2': 'oauth2',
+      'google-drive-oauth2': 'drive',
+      'google-sheets-oauth2': 'sheets',
+      'google-calendar-oauth2': 'calendar',
+      'google-docs-oauth2': 'docs',
+      'google-slides-oauth2': 'slides',
       'google-bigquery-oauth2': 'bigquery',
       'google-nlp-oauth2': 'nlp',
       'google-firestore-oauth2': 'firestore',
@@ -1519,12 +2065,165 @@ function CredentialForm({
     });
   };
 
-  const handleTestConnection = () => {
+  const handleTestConnection = async () => {
     toast.info('Testing connection...', {
       description: 'Validating your credentials'
     });
 
-    // TODO: Implement actual API call to test credential connection
+    try {
+      // Test Telegram API credentials from the form
+      if (credential.id === 'telegram-api') {
+        const botToken = formData.botToken || formData.bot_token;
+
+        if (!botToken) {
+          toast.error('Test failed', {
+            description: 'Bot token not found. Please enter the bot token.'
+          });
+          return;
+        }
+
+        const testPayload: TelegramTestCredentialRequest = {
+          bot_token: botToken,
+        };
+
+        const result = await testTelegramCredential(testPayload);
+
+        if (result.success) {
+          const successMessage = result.message || 'Telegram credentials are valid';
+          toast.success('Connection successful', {
+            description: successMessage
+          });
+        } else {
+          const errorMessage = result.message || 'Telegram credentials are invalid';
+          toast.error('Connection failed', {
+            description: errorMessage
+          });
+        }
+      }
+      // Test Google service-specific OAuth2 credentials from the form
+      else if ([
+        'gmail-oauth2',
+        'google-oauth2',
+        'google-drive-oauth2',
+        'google-sheets-oauth2',
+        'google-calendar-oauth2',
+        'google-docs-oauth2',
+        'google-slides-oauth2',
+        'google-bigquery-oauth2',
+        'google-nlp-oauth2',
+        'google-firestore-oauth2',
+        'google-admin-oauth2',
+        'google-business-oauth2',
+        'google-perspective-oauth2',
+        'google-analytics-oauth2',
+        'google-contacts-oauth2',
+        'google-tasks-oauth2',
+      ].includes(credential.id)) {
+        const clientId = formData.clientId || formData.client_id;
+        const clientSecret = formData.clientSecret || formData.client_secret;
+
+        if (!clientId || !clientSecret) {
+          toast.error('Test failed', {
+            description: 'Missing required fields. Please enter client ID and client secret.'
+          });
+          return;
+        }
+
+        const testPayload: GoogleOAuthTestCredentialRequest = {
+          client_id: clientId,
+          client_secret: clientSecret,
+        };
+
+        const result = await testGoogleServiceOAuthCredential(testPayload);
+
+        if (result.success) {
+          const successMessage = result.message || 'Google OAuth credentials are valid';
+          toast.success('Connection successful', {
+            description: successMessage
+          });
+        } else {
+          const errorMessage = result.message || 'Google OAuth credentials are invalid';
+          toast.error('Connection failed', {
+            description: errorMessage
+          });
+        }
+      }
+      // Test shared OAuth2 credentials from the form (non-Google providers)
+      else if ([
+        'slack-oauth2',
+        'discord-oauth2',
+        'notion-oauth2',
+        'airtable-oauth2',
+        'monday-oauth2',
+        'pipedrive-oauth2',
+        'linkedin-oauth2',
+        'github-oauth2',
+        'gitlab-oauth2',
+        'microsoft-oauth2',
+        'zoho-oauth2',
+        'zendesk-oauth2',
+        'helpscout-oauth2',
+        'highlevel-oauth2',
+        'oauth2-generic',
+      ].includes(credential.id)) {
+        const clientId = formData.clientId || formData.client_id;
+        const clientSecret = formData.clientSecret || formData.client_secret;
+
+        if (!clientId || !clientSecret) {
+          toast.error('Test failed', {
+            description: 'Missing required fields. Please enter client ID and client secret.'
+          });
+          return;
+        }
+
+        toast.info('Test not implemented', {
+          description: `Testing for ${credential.name} is not yet implemented from this dialog.`
+        });
+      }
+      // Test PayPal API credentials from the form
+      else if (credential.id === 'paypal-api') {
+        const clientId = formData.clientId || formData.client_id;
+        const clientSecret = formData.clientSecret || formData.client_secret;
+        const environment = formData.environment || 'sandbox';
+
+        if (!clientId || !clientSecret) {
+          toast.error('Test failed', {
+            description: 'Missing required fields. Please enter client ID and client secret.'
+          });
+          return;
+        }
+
+        const testPayload: PayPalTestCredentialRequest = {
+          credential_name: credentialName || 'paypal',
+          client_id: clientId,
+          client_secret: clientSecret,
+          environment: environment,
+        };
+
+        const result = await testPayPalCredential(testPayload);
+
+        if (result.success) {
+          const successMessage = result.message || 'PayPal credentials are valid';
+          toast.success('Connection successful', {
+            description: successMessage
+          });
+        } else {
+          const errorMessage = result.message || 'PayPal credentials are invalid';
+          toast.error('Connection failed', {
+            description: errorMessage
+          });
+        }
+      } else {
+        // Fallback for other credential types where test is not implemented yet
+        toast.info('Test not implemented', {
+          description: `Testing for ${credential.name} is not yet implemented from this dialog.`
+        });
+      }
+    } catch (error: any) {
+      toast.error('Connection failed', {
+        description: error?.message || 'Failed to test credentials. Please check your configuration.'
+      });
+    }
   };
 
   return (
@@ -1593,7 +2292,9 @@ function CredentialForm({
                 className={`w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-[#C21807] focus:border-transparent resize-none ${errors[field.key] ? 'border-red-500' : 'border-gray-300'}`}
                 rows={4}
                 placeholder={field.placeholder}
-                value={formData[field.key] || field.default || ''}
+                value={formData[field.key] !== undefined && formData[field.key] !== null
+                  ? formData[field.key] 
+                  : (editingCredential ? '' : (field.default || ''))}
                 onChange={(e) => handleFieldChange(field.key, e.target.value)}
                 disabled={field.readonly}
               />
@@ -1601,7 +2302,9 @@ function CredentialForm({
               <div className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={formData[field.key] ?? field.default ?? false}
+                  checked={formData[field.key] !== undefined 
+                    ? formData[field.key] 
+                    : (editingCredential ? false : (field.default ?? false))}
                   onChange={(e) => handleFieldChange(field.key, e.target.checked)}
                   className="w-4 h-4 text-[#C21807] border-gray-300 rounded focus:ring-[#C21807]"
                 />
@@ -1609,7 +2312,9 @@ function CredentialForm({
               </div>
             ) : field.type === 'select' && field.options ? (
               <Select
-                value={formData[field.key] || field.default}
+                value={formData[field.key] !== undefined && formData[field.key] !== null
+                  ? String(formData[field.key])
+                  : (editingCredential ? '' : (field.default !== undefined && field.default !== null ? String(field.default) : ''))}
                 onValueChange={(value) => handleFieldChange(field.key, value)}
               >
                 <SelectTrigger className={errors[field.key] ? 'border-red-500' : ''}>
@@ -1627,7 +2332,9 @@ function CredentialForm({
               <Input
                 type={field.type === 'password' ? 'password' : field.type === 'number' ? 'number' : 'text'}
                 placeholder={field.placeholder}
-                value={formData[field.key] || field.default || ''}
+                value={formData[field.key] !== undefined && formData[field.key] !== null
+                  ? formData[field.key]
+                  : (editingCredential ? '' : (field.default || ''))}
                 onChange={(e) => handleFieldChange(field.key, field.type === 'number' ? Number(e.target.value) : e.target.value)}
                 disabled={field.readonly}
                 className={errors[field.key] ? 'border-red-500' : ''}

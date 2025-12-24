@@ -28,6 +28,20 @@ export interface SMTPCredentialResponse {
   [key: string]: any;
 }
 
+export interface SMTPTestCredentialRequest {
+  credential_name: string;
+  host: string;
+  port: number;
+  username: string;
+  password: string;
+}
+
+export interface SMTPTestCredentialResponse {
+  success?: boolean;
+  message?: string;
+  [key: string]: any;
+}
+
 export interface TelegramCredentialRequest {
   credential_name: string;
   bot_token: string;
@@ -37,6 +51,24 @@ export interface TelegramCredentialResponse {
   id?: string;
   credential_name: string;
   created_at?: string;
+  [key: string]: any;
+}
+
+export interface TelegramTestCredentialRequest {
+  bot_token: string;
+}
+
+export interface TelegramTestCredentialResponse {
+  success?: boolean;
+  message?: string;
+  details?: {
+    bot_id?: number;
+    bot_username?: string;
+    bot_first_name?: string;
+    bot_is_bot?: boolean;
+    can_join_groups?: boolean;
+    can_read_all_group_messages?: boolean;
+  };
   [key: string]: any;
 }
 
@@ -90,6 +122,8 @@ export interface OAuthCredentialResponse {
   created_at?: string;
   [key: string]: any;
 }
+
+// OAuth test request/response for shared Airtable OAuth test endpoint
 
 export interface ApiTokenCredentialRequest {
   credential_name: string;
@@ -279,6 +313,19 @@ export interface PayPalCredentialResponse {
   [key: string]: any;
 }
 
+export interface PayPalTestCredentialRequest {
+  credential_name: string;
+  client_id: string;
+  client_secret: string;
+  environment: string;
+}
+
+export interface PayPalTestCredentialResponse {
+  success?: boolean;
+  message?: string;
+  [key: string]: any;
+}
+
 export interface FacebookCredentialRequest {
   credential_name: string;
   access_token: string;
@@ -340,6 +387,18 @@ export interface GoogleServiceOAuthCredentialResponse {
   id?: string;
   credential_name: string;
   created_at?: string;
+  [key: string]: any;
+}
+
+// Google service OAuth test request/response
+export interface GoogleOAuthTestCredentialRequest {
+  client_id: string;
+  client_secret: string;
+}
+
+export interface GoogleOAuthTestCredentialResponse {
+  success?: boolean;
+  message?: string;
   [key: string]: any;
 }
 
@@ -545,6 +604,130 @@ export async function testJWTCredential(
 }
 
 /**
+ * Test SMTP credential in backend
+ * POST /integrations/smtp/credentials/test
+ */
+export async function testSMTPCredential(
+  payload: SMTPTestCredentialRequest
+): Promise<SMTPTestCredentialResponse> {
+  const url = `${BASE_API_URL}/integrations/smtp/credentials/test`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach SMTP test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `SMTP credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'SMTP_TEST_ERROR', data?.errors);
+  }
+
+  return data as SMTPTestCredentialResponse;
+}
+
+/**
+ * Test Telegram credential in backend
+ * POST /integrations/telegram/credentials/test
+ */
+export async function testTelegramCredential(
+  payload: TelegramTestCredentialRequest
+): Promise<TelegramTestCredentialResponse> {
+  const url = `${BASE_API_URL}/integrations/telegram/credentials/test`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Telegram test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Telegram credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'TELEGRAM_TEST_ERROR', data?.errors);
+  }
+
+  return data as TelegramTestCredentialResponse;
+}
+
+
+/**
+ * Test PayPal credential in backend
+ * POST /integrations/paypal/credentials/test
+ */
+export async function testPayPalCredential(
+  payload: PayPalTestCredentialRequest
+): Promise<PayPalTestCredentialResponse> {
+  const url = `${BASE_API_URL}/integrations/paypal/credentials/test`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach PayPal test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `PayPal credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'PAYPAL_TEST_ERROR', data?.errors);
+  }
+
+  return data as PayPalTestCredentialResponse;
+}
+
+/**
  * Create generic OAuth2 credential in backend
  * Used by multiple OAuth integrations (Gmail, Slack, Discord, etc.)
  */
@@ -552,7 +735,6 @@ export async function createOAuthCredential(
   payload: OAuthCredentialRequest
 ): Promise<OAuthCredentialResponse> {
   const url = `${BASE_API_URL}/integrations/airtable/oauth-credentials/`;
-
   let response: Response;
   try {
     response = await fetch(url, {
@@ -756,6 +938,69 @@ export async function getAllCredentials(): Promise<BackendCredential[]> {
             const credentialWithProvider: BackendCredential = {
               ...cred,
               provider: cred.provider || tableName.replace('_credentials', '').replace('_', '-'),
+              id: cred.id?.toString() || String(Date.now() + Math.random())
+            };
+            allCredentials.push(credentialWithProvider);
+          });
+        }
+      });
+    }
+    
+    return allCredentials;
+  }
+
+  // Fallback: if backend returns array directly
+  return Array.isArray(data) ? data as BackendCredential[] : [];
+}
+
+/**
+ * Fetch all Google credentials from backend
+ * GET /google/all-credentials
+ */
+export async function getAllGoogleCredentials(): Promise<BackendCredential[]> {
+  const url = `${BASE_API_URL}/google/all-credentials`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        accept: 'application/json',
+      },
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Google credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Failed to fetch Google credentials with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'GOOGLE_CREDENTIALS_ERROR', data?.errors);
+  }
+
+  // Handle nested structure: credentials_by_table
+  if (data && typeof data === 'object' && 'credentials_by_table' in data) {
+    const responseData = data as AllCredentialsResponse;
+    const allCredentials: BackendCredential[] = [];
+    
+    // Flatten credentials from all tables
+    if (responseData.credentials_by_table) {
+      Object.entries(responseData.credentials_by_table).forEach(([tableName, credentials]) => {
+        if (Array.isArray(credentials)) {
+          credentials.forEach(cred => {
+            // Add provider info based on table name or service_key
+            const credentialWithProvider: BackendCredential = {
+              ...cred,
+              provider: cred.provider || cred.service_key || tableName.replace('_credentials', '').replace('_', '-'),
               id: cred.id?.toString() || String(Date.now() + Math.random())
             };
             allCredentials.push(credentialWithProvider);
@@ -1306,13 +1551,13 @@ export async function createFigmaCredential(
 
 /**
  * Create Google service-specific OAuth credential in backend
- * POST /auth/google/credentials?service_key=...
+ * POST /google/oauth-credentials?service_key=...
  */
 export async function createGoogleServiceOAuthCredential(
   serviceKey: string,
   payload: GoogleServiceOAuthCredentialRequest
 ): Promise<GoogleServiceOAuthCredentialResponse> {
-  const url = `${BASE_API_URL}/auth/google/credentials?service_key=${encodeURIComponent(serviceKey)}`;
+  const url = `${BASE_API_URL}/google/oauth-credentials?service_key=${encodeURIComponent(serviceKey)}`;
 
   let response: Response;
   try {
@@ -1344,6 +1589,47 @@ export async function createGoogleServiceOAuthCredential(
   }
 
   return data as GoogleServiceOAuthCredentialResponse;
+}
+
+/**
+ * Test Google service OAuth credentials in backend
+ * POST /google/oauth-credentials/test
+ */
+export async function testGoogleServiceOAuthCredential(
+  payload: GoogleOAuthTestCredentialRequest
+): Promise<GoogleOAuthTestCredentialResponse> {
+  const url = `${BASE_API_URL}/google/oauth-credentials/test`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Google OAuth test credentials service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Google OAuth credential test failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'GOOGLE_OAUTH_TEST_ERROR', data?.errors);
+  }
+
+  return data as GoogleOAuthTestCredentialResponse;
 }
 
 /**
@@ -1430,7 +1716,9 @@ export async function createFacebookCredential(
 
 export default {
   createSMTPCredential,
+  testSMTPCredential,
   createTelegramCredential,
+  testTelegramCredential,
   createAirtableCredential,
   createJWTCredential,
   testJWTCredential,
@@ -1448,12 +1736,16 @@ export default {
   createTrelloCredential,
   createGitHubCredential,
   createGitLabCredential,
+  createGoogleServiceOAuthCredential,
+  testGoogleServiceOAuthCredential,
   createPayPalCredential,
+  testPayPalCredential,
   createFacebookCredential,
   createAsanaCredential,
   createActiveCampaignCredential,
   createOllamaCredential,
   createFigmaCredential,
+  getAllGoogleCredentials,
 };
 
 

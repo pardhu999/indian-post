@@ -581,19 +581,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
  
 
   // === Google Services ===
-  {
-    id: 'google-ads-oauth2',
-    name: 'Google Ads OAuth2 API',
-    category: 'Marketing',
-    authType: 'OAuth2',
-    description: 'Google Ads API OAuth2 authentication',
-    fields: [
-      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
-      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
-      { label: 'Developer Token', key: 'developerToken', type: 'text', required: true, description: 'Google Ads developer token' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
-    ]
-  },
+  
   {
     id: 'google-analytics-oauth2',
     name: 'Google Analytics OAuth2 API',

@@ -180,7 +180,7 @@ function LandingPage() {
 }
 
 // Page wrapper with navigation
-function PageWrapper({ children }: { children: React.ReactNode; onNavigate?: (page: string, params?: any) => void }) {
+function PageWrapper({ children, onNavigate: _onNavigate }: { children: React.ReactNode; onNavigate?: (page: string, params?: any) => void }) {
   return <>{children}</>;
 }
 
@@ -473,7 +473,7 @@ export default function App() {
             {(navigate) => (
               <MainLayout activePage="database-old" onPageChange={(page) => navigate(page)}>
                 <PageWrapper onNavigate={navigate}>
-                  <DatabaseHubSplitPane onNavigate={navigate} />
+                  <DatabaseHubSplitPane />
                 </PageWrapper>
               </MainLayout>
             )}

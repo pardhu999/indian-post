@@ -1,12 +1,10 @@
-/**
- * API Configuration Constants
- * Centralized configuration for API endpoints and settings
- */
+
 
 /**
  * Base API URL for all backend services
+ * Updated to match backend: http://192.168.100.202:8000
  */
-export const BASE_API_URL = 'http://192.168.100.193:8000';
+export const BASE_API_URL = 'http://192.168.100.202:8000';
 
 /**
  * API Endpoints
