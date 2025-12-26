@@ -218,8 +218,8 @@ export interface CreateConnectionRequest {
   keyspace?: string;
   datacenter?: string;
   account?: string;
-  warehouse?: string;
   role?: string;
+  collection?: string;
 }
 
 /**
