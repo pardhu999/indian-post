@@ -30,7 +30,7 @@ import {
 } from '../../components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { credentialDefinitions, credentialCategories, CredentialDefinition } from '../../utils/credentialDefinitions';
-import { createSMTPCredential, SMTPCredentialRequest, testSMTPCredential, SMTPTestCredentialRequest, createTelegramCredential, TelegramCredentialRequest, testTelegramCredential, TelegramTestCredentialRequest, createAirtableCredential, AirtableCredentialRequest, createJWTCredential, JWTCredentialRequest, testJWTCredential, JWTTestCredentialRequest, createOAuthCredential, OAuthCredentialRequest, createApiTokenCredential, ApiTokenCredentialRequest, getIntegrationUrls, IntegrationUrl, getIntegrationRedirects, IntegrationRedirect, getAllCredentials, getAllGoogleCredentials, BackendCredential, createTwilioCredential, TwilioCredentialRequest, testTwilioCredential, TwilioTestCredentialRequest, createHuggingFaceCredential, HuggingFaceCredentialRequest, testHuggingFaceCredential, HuggingFaceTestCredentialRequest, createGroqCredential, GroqCredentialRequest, createAnthropicCredential, AnthropicCredentialRequest, testAnthropicCredential, AnthropicTestCredentialRequest, createDeepSeekCredential, DeepSeekCredentialRequest, testDeepSeekCredential, DeepSeekTestCredentialRequest, createGoogleServiceOAuthCredential, GoogleServiceOAuthCredentialRequest, testGoogleServiceOAuthCredential, GoogleOAuthTestCredentialRequest, createOpenAICredential, OpenAICredentialRequest, testOpenAICredential, OpenAITestCredentialRequest, createTrelloCredential, TrelloCredentialRequest, testTrelloCredential, TrelloTestCredentialRequest, createGitHubCredential, GitHubCredentialRequest, testGitHubCredential, GitHubTestCredentialRequest, createGitLabCredential, GitLabCredentialRequest, testGitLabCredential, GitLabTestCredentialRequest, createPayPalCredential, PayPalCredentialRequest, testPayPalCredential, PayPalTestCredentialRequest, createFacebookCredential, FacebookCredentialRequest, testFacebookCredential, FacebookTestCredentialRequest, createAsanaCredential, AsanaCredentialRequest, testAsanaCredential, AsanaTestCredentialRequest, createActiveCampaignCredential, ActiveCampaignCredentialRequest, testActiveCampaignCredential, ActiveCampaignTestCredentialRequest, createOllamaCredential, OllamaCredentialRequest, testOllamaCredential, OllamaTestCredentialRequest, createFigmaCredential, FigmaCredentialRequest, testFigmaCredential, FigmaTestCredentialRequest } from '../../api/services/credential/integrationapi';
+import { createSMTPCredential, SMTPCredentialRequest, testSMTPCredential, SMTPTestCredentialRequest, createTelegramCredential, TelegramCredentialRequest, testTelegramCredential, TelegramTestCredentialRequest, createAirtableCredential, AirtableCredentialRequest, createJWTCredential, JWTCredentialRequest, testJWTCredential, JWTTestCredentialRequest, createOAuthCredential, OAuthCredentialRequest, createApiTokenCredential, ApiTokenCredentialRequest, getIntegrationUrls, IntegrationUrl, getIntegrationRedirects, IntegrationRedirect, getAllCredentials, getAllGoogleCredentials, BackendCredential, createTwilioCredential, TwilioCredentialRequest, testTwilioCredential, TwilioTestCredentialRequest, createHuggingFaceCredential, HuggingFaceCredentialRequest, testHuggingFaceCredential, HuggingFaceTestCredentialRequest, createGroqCredential, GroqCredentialRequest, createAnthropicCredential, AnthropicCredentialRequest, testAnthropicCredential, AnthropicTestCredentialRequest, createDeepSeekCredential, DeepSeekCredentialRequest, testDeepSeekCredential, DeepSeekTestCredentialRequest, createGoogleServiceOAuthCredential, GoogleServiceOAuthCredentialRequest, testGoogleServiceOAuthCredential, GoogleOAuthTestCredentialRequest, createOpenAICredential, OpenAICredentialRequest, testOpenAICredential, OpenAITestCredentialRequest, createTrelloCredential, TrelloCredentialRequest, testTrelloCredential, TrelloTestCredentialRequest, createGitHubCredential, GitHubCredentialRequest, testGitHubCredential, GitHubTestCredentialRequest, createGitLabCredential, GitLabCredentialRequest, testGitLabCredential, GitLabTestCredentialRequest, createPayPalCredential, PayPalCredentialRequest, testPayPalCredential, PayPalTestCredentialRequest, createFacebookCredential, FacebookCredentialRequest, testFacebookCredential, FacebookTestCredentialRequest, createAsanaCredential, AsanaCredentialRequest, testAsanaCredential, AsanaTestCredentialRequest, createActiveCampaignCredential, ActiveCampaignCredentialRequest, testActiveCampaignCredential, ActiveCampaignTestCredentialRequest, createOllamaCredential, OllamaCredentialRequest, testOllamaCredential, OllamaTestCredentialRequest, createFigmaCredential, FigmaCredentialRequest, testFigmaCredential, FigmaTestCredentialRequest, initiateGoogleOAuthLogin, GoogleOAuthLoginRequest } from '../../api/services/credential/integrationapi';
 
 interface SavedCredential {
   id: string;
@@ -57,6 +57,80 @@ export default function Integrations() {
   
   // Saved credentials with state management
   const [savedCredentials, setSavedCredentials] = useState<SavedCredential[]>([]);
+
+  // Handle OAuth callback from Google
+  useEffect(() => {
+    const handleOAuthCallback = async () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const code = urlParams.get('code');
+      const state = urlParams.get('state');
+      
+      // Check if this is a Google OAuth callback
+      if (code && state) {
+        // Check if we have pending credential data
+        const pendingCredential = localStorage.getItem('pendingGoogleCredential');
+        if (pendingCredential) {
+          try {
+            const credentialData = JSON.parse(pendingCredential);
+            
+            // Save the credential to backend using createGoogleServiceOAuthCredential
+            const payload: GoogleServiceOAuthCredentialRequest = {
+              credential_name: credentialData.name,
+              client_id: credentialData.data.clientId,
+              client_secret: credentialData.data.clientSecret,
+              oauth_scopes: credentialData.data.scope || '',
+            };
+
+            try {
+              await createGoogleServiceOAuthCredential(credentialData.serviceKey, payload);
+              
+              // Clear the pending credential
+              localStorage.removeItem('pendingGoogleCredential');
+              
+              // Remove callback parameters from URL
+              window.history.replaceState({}, document.title, window.location.pathname);
+              
+              // Show success message
+              toast.success('OAuth authentication successful', {
+                description: `Your ${credentialData.name} credential has been saved to backend.`
+              });
+              
+              // Refresh credentials by fetching from backend
+              try {
+                const [credentials, googleCredentials] = await Promise.all([
+                  getAllCredentials(),
+                  getAllGoogleCredentials().catch(() => [])
+                ]);
+                
+                // Map and merge credentials (same logic as in fetchIntegrationData)
+                // ... credentials mapping logic would go here, but for now just trigger a refresh
+                // The main fetchIntegrationData useEffect will handle the refresh
+                window.location.reload(); // Simple approach: reload page to refresh credentials
+              } catch (refreshError) {
+                console.error('Error refreshing credentials:', refreshError);
+                // Still show success, credentials will refresh on next page load
+              }
+            } catch (saveError: any) {
+              // Clear pending credential on error
+              localStorage.removeItem('pendingGoogleCredential');
+              console.error('Error saving credential to backend:', saveError);
+              toast.error('Failed to save credential to backend', {
+                description: saveError?.message || 'There was an error saving the credential after OAuth authorization.'
+              });
+            }
+          } catch (error) {
+            console.error('Error processing OAuth callback:', error);
+            localStorage.removeItem('pendingGoogleCredential');
+            toast.error('OAuth callback processing failed', {
+              description: 'There was an error processing the OAuth callback.'
+            });
+          }
+        }
+      }
+    };
+
+    handleOAuthCallback();
+  }, []);
 
   // Fetch integration URLs, redirects, and credentials from backend
   useEffect(() => {
@@ -2503,18 +2577,50 @@ function CredentialForm({
 
     const googleServiceKey = googleServiceKeyMap[credential.id];
     if (googleServiceKey) {
-      const payload: GoogleServiceOAuthCredentialRequest = {
-        credential_name: credentialName,
+      // For Google OAuth, initiate the OAuth login flow instead of directly saving
+      const scopes = formData.scope || '';
+
+      const loginPayload: GoogleOAuthLoginRequest = {
+        service_key: googleServiceKey,
         client_id: formData.clientId,
         client_secret: formData.clientSecret,
-        oauth_scopes: formData.scope || '',
+        scopes: scopes,
       };
 
       try {
-        await createGoogleServiceOAuthCredential(googleServiceKey, payload);
-        toast.success(`${credential.name} credential saved to backend`);
-      } catch (error) {
-        toast.error(`Failed to save ${credential.name} credential to Google OAuth backend`);
+        // Store pending credential data in localStorage for callback handling
+        const pendingCredentialData = {
+          name: credentialName,
+          type: credential.id,
+          data: formData,
+          serviceKey: googleServiceKey,
+        };
+        localStorage.setItem('pendingGoogleCredential', JSON.stringify(pendingCredentialData));
+
+        // Initiate OAuth login flow
+        const loginResponse = await initiateGoogleOAuthLogin(loginPayload);
+        
+        if (loginResponse.auth_url) {
+          // Redirect to Google OAuth authorization page
+          toast.info('Redirecting to Google OAuth...', {
+            description: 'Please authorize the application to continue.'
+          });
+          
+          // Small delay to show toast, then redirect
+          setTimeout(() => {
+            window.location.href = loginResponse.auth_url;
+          }, 500);
+          
+          return; // Don't call onSave yet, wait for OAuth callback
+        } else {
+          throw new Error('No auth_url received from OAuth login endpoint');
+        }
+      } catch (error: any) {
+        // Clear pending credential on error
+        localStorage.removeItem('pendingGoogleCredential');
+        toast.error(`Failed to initiate Google OAuth login`, {
+          description: error?.message || 'Please check your credentials and try again.'
+        });
         return;
       }
     }

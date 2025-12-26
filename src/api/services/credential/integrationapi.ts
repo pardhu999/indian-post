@@ -543,6 +543,17 @@ export interface GoogleOAuthTestCredentialResponse {
   [key: string]: any;
 }
 
+export interface GoogleOAuthLoginRequest {
+  service_key: string;
+  client_id: string;
+  client_secret: string;
+  scopes: string;
+}
+
+export interface GoogleOAuthLoginResponse {
+  auth_url: string;
+}
+
 /**
  * Create SMTP credential in backend
  */
@@ -2310,6 +2321,52 @@ export async function testGoogleServiceOAuthCredential(
 }
 
 /**
+ * Initiate Google OAuth login flow
+ * POST /auth/google/login?service_key=...&client_id=...&client_secret=...&scopes=...
+ */
+export async function initiateGoogleOAuthLogin(
+  payload: GoogleOAuthLoginRequest
+): Promise<GoogleOAuthLoginResponse> {
+  const params = new URLSearchParams({
+    service_key: payload.service_key,
+    client_id: payload.client_id,
+    client_secret: payload.client_secret,
+    scopes: payload.scopes,
+  });
+  const url = `${BASE_API_URL}/auth/google/login?${params.toString()}`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+      },
+      body: '',
+    });
+  } catch (error) {
+    throw new ApiError(
+      'Unable to reach Google OAuth login service. Please check your network connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+  }
+
+  const isJson = response.headers.get('content-type')?.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const message =
+      (data && (data.message || data.error)) ||
+      `Google OAuth login initiation failed with status ${response.status}`;
+
+    throw new ApiError(message, response.status, 'GOOGLE_OAUTH_LOGIN_ERROR', data?.errors);
+  }
+
+  return data as GoogleOAuthLoginResponse;
+}
+
+/**
  * Create PayPal credential in backend
  * POST /integrations/paypal/configure
  */
@@ -2477,6 +2534,7 @@ export default {
   createFigmaCredential,
   testFigmaCredential,
   getAllGoogleCredentials,
+  initiateGoogleOAuthLogin,
 };
 
 
