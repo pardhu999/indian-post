@@ -469,7 +469,6 @@ export function DatabaseHubSplitPane() {
     if (!isSQLite && !isDynamoDB && !isBigQuery && !isFirestore && !isInflux && !connectionForm.port) return false;
     if (selectedDatabase.requiresDatabase && !isNeo4j && !isBigQuery && !isFirestore && !isInflux && !connectionForm.database) return false;
     if (isCassandra && !connectionForm.database) return false;
-    if (isRedis && !connectionForm.database) return false; // Redis DB
     if (!isSQLite && !isDynamoDB && !isRedis && !isBigQuery && !isFirestore && !isInflux && selectedDatabase.requiresAuth && !connectionForm.username) {
       return false;
     }
@@ -1421,21 +1420,7 @@ export function DatabaseHubSplitPane() {
                   </div>
                 )}
 
-                {isRedis && (
-                  <div>
-                    <Label htmlFor="redis-db">
-                      DB (varchar) *
-                    </Label>
-                    <Input
-                      id="redis-db"
-                      value={connectionForm.database}
-                      onChange={(e) => setConnectionForm({ ...connectionForm, database: e.target.value })}
-                      placeholder="0"
-                      className="border-[#E0E3E6]"
-                    />
-                  </div>
-                )}
-                {!isBigQuery && !isFirestore && !isInflux && (
+                {!isBigQuery && !isFirestore && !isInflux && !isRedis && (
                   <div>
                     <Label htmlFor="password">
                       {isDynamoDB ? 'Secret Access Key *' : 'Password'}
@@ -1479,7 +1464,7 @@ export function DatabaseHubSplitPane() {
               </>
             )}
 
-            {selectedDatabase?.requiresSSL && (
+            {selectedDatabase?.requiresSSL && !isRedis && (
               <div className="flex items-center gap-2">
                 <Switch
                   checked={connectionForm.useSSL}

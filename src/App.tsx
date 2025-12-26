@@ -5,6 +5,9 @@ import { MainLayout } from './components/layouts/MainLayout';
 import { Toaster } from './components/ui/sonner';
 import Component1440WDark from "./imports/1440WDark-enhanced";
 
+// Auth Pages
+import { Login } from './pages/auth/Login';
+
 // Core Pages
 import { Dashboard } from './pages/core/Dashboard';
 import { Analytics } from './pages/core/Analytics';
@@ -275,6 +278,9 @@ function PerformanceDetailRoute() {
 export default function App() {
   return (
     <Routes>
+      {/* Auth Pages */}
+      <Route path="/login" element={<Login />} />
+
       {/* Landing Page */}
       <Route path="/" element={<LandingPage />} />
       <Route path="/landing" element={<LandingPage />} />

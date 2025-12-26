@@ -213,7 +213,7 @@ const databases = [
     defaultPort: '6379',
     requiresSSL: false,
     requiresDatabase: false,
-    requiresAuth: true,
+    requiresAuth: false,
   },
   {
     id: 'memcached',
@@ -874,14 +874,11 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
       !isBigQuery &&
       !isFirestore &&
       !isInflux &&
+      !isRedis &&
       selectedDatabase?.requiresAuth &&
       !connectionForm.password
     ) {
       errors.password = 'Password is required';
-    }
-
-    if (isRedis && !connectionForm.database.trim()) {
-      errors.database = 'Database name is required';
     }
 
     if (isBigQuery || isFirestore) {
@@ -1018,7 +1015,7 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
       case 'mongodb':
         return `mongodb://${userPlaceholder && `${userPlaceholder}:`}${password}@${connectionForm.host}:${connectionForm.port}/${connectionForm.database}${ssl}`;
       case 'redis':
-        return `redis://${userPlaceholder && `${userPlaceholder}:`}${password}@${connectionForm.host}:${connectionForm.port}`;
+        return `redis://${connectionForm.host}:${connectionForm.port}`;
       case 'sqlite':
         return `sqlite:${connectionForm.database}`;
       default:
@@ -2340,7 +2337,7 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
             {/* Username / Access Key ID / Redis DB / BigQuery & Firestore extras */}
             {selectedDatabase?.requiresAuth && (
               <>
-                {/* For Redis, repurpose this slot as DB (varchar); for Influx, this is Token */}
+                {/* For Influx, this is Token */}
                 {!isRedis && !isBigQuery && !isFirestore && (
                   <div>
                     <Label htmlFor="username" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
@@ -2369,32 +2366,6 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
                   </div>
                 )}
 
-                {isRedis && (
-                  <div>
-                    <Label htmlFor="redis-db" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                      Database Name *
-                    </Label>
-                    <Input
-                      id="redis-db"
-                      autoComplete="off"
-                      value={connectionForm.database}
-                      onChange={(e) => {
-                        setConnectionForm({ ...connectionForm, database: e.target.value });
-                        if (formErrors.database) setFormErrors({ ...formErrors, database: '' });
-                      }}
-                      placeholder="0"
-                      className={`border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807] ${
-                        formErrors.database ? 'border-red-500' : ''
-                      }`}
-                    />
-                    {formErrors.database && (
-                      <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
-                        <AlertCircle className="w-3 h-3" />
-                        {formErrors.database}
-                      </p>
-                    )}
-                  </div>
-                )}
 
                 {/* BigQuery / Firestore credentials & project ID */}
                 {(isBigQuery || isFirestore) && (
@@ -2452,8 +2423,8 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
               </>
             )}
 
-            {/* Password / Secret Access Key (hidden for BigQuery, Firestore & Influx) */}
-            {selectedDatabase?.requiresAuth && !isBigQuery && !isFirestore && !isInflux && (
+            {/* Password / Secret Access Key (hidden for BigQuery, Firestore, Influx & Redis) */}
+            {selectedDatabase?.requiresAuth && !isBigQuery && !isFirestore && !isInflux && !isRedis && (
               <div>
                 <Label htmlFor="password" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
                    {isDynamoDB ? 'Secret Access Key *' : 'Password *'}
@@ -2482,44 +2453,48 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
               </div>
             )}
 
-            {/* SSL Option */}
-            <div className="flex items-center justify-between p-3 bg-[#F5F7FA] rounded-lg">
-              <div className="flex items-center gap-2">
-                <Shield className="w-4 h-4 text-[#2E7D32]" />
-                <div>
-                  <Label htmlFor="useSSL" className="text-sm font-medium text-[#1A1A1A] cursor-pointer">
-                    Use SSL/TLS
-                  </Label>
-                  <p className="text-xs text-[#5C5F62]">Encrypt connection</p>
+            {/* SSL Option (hidden for Redis) */}
+            {!isRedis && (
+              <div className="flex items-center justify-between p-3 bg-[#F5F7FA] rounded-lg">
+                <div className="flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-[#2E7D32]" />
+                  <div>
+                    <Label htmlFor="useSSL" className="text-sm font-medium text-[#1A1A1A] cursor-pointer">
+                      Use SSL/TLS
+                    </Label>
+                    <p className="text-xs text-[#5C5F62]">Encrypt connection</p>
+                  </div>
                 </div>
+                <Switch
+                  id="useSSL"
+                  checked={connectionForm.useSSL}
+                  onCheckedChange={(checked) => setConnectionForm({ ...connectionForm, useSSL: checked })}
+                />
               </div>
-              <Switch
-                id="useSSL"
-                checked={connectionForm.useSSL}
-                onCheckedChange={(checked) => setConnectionForm({ ...connectionForm, useSSL: checked })}
-              />
-            </div>
+            )}
 
-            {/* Connection Timeout */}
-            <div>
-              <Label htmlFor="timeout" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                Connection Timeout (seconds)
-              </Label>
-              <Select
-                value={connectionForm.connectionTimeout}
-                onValueChange={(value) => setConnectionForm({ ...connectionForm, connectionTimeout: value })}
-              >
-                <SelectTrigger id="timeout" className="border-[#E0E3E6]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="10">10 seconds</SelectItem>
-                  <SelectItem value="30">30 seconds</SelectItem>
-                  <SelectItem value="60">60 seconds</SelectItem>
-                  <SelectItem value="120">120 seconds</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {/* Connection Timeout (hidden for Redis) */}
+            {!isRedis && (
+              <div>
+                <Label htmlFor="timeout" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                  Connection Timeout (seconds)
+                </Label>
+                <Select
+                  value={connectionForm.connectionTimeout}
+                  onValueChange={(value) => setConnectionForm({ ...connectionForm, connectionTimeout: value })}
+                >
+                  <SelectTrigger id="timeout" className="border-[#E0E3E6]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="10">10 seconds</SelectItem>
+                    <SelectItem value="30">30 seconds</SelectItem>
+                    <SelectItem value="60">60 seconds</SelectItem>
+                    <SelectItem value="120">120 seconds</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {/* Test Progress */}
             {isTesting && (
