@@ -60,7 +60,7 @@ function ModuleCard({ icon: Icon, title, description, status, left, top, onNavig
     >
       <div className="flex items-start justify-between w-full">
         <div className="flex items-center gap-[10px]">
-          <div className="bg-gradient-to-br from-orange-600 to-orange-500 rounded-[8px] p-[6px] flex items-center justify-center shadow-sm">
+        <div className="bg-linear-to-br from-orange-600 to-orange-500 rounded-[8px] p-[6px] flex items-center justify-center shadow-sm">
             <Icon className="w-[16px] h-[16px] text-white" />
           </div>
           <div className="h-[24px] relative shrink-0">
@@ -83,7 +83,7 @@ function TechStackItem({ icon: Icon, title, items, left, top }: { icon: any; tit
   return (
     <div className="absolute bg-white box-border content-stretch flex flex-col gap-[12px] h-auto items-start p-[24px] rounded-[20px] w-[400px] hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 cursor-pointer border border-gray-100 hover:border-blue-200" style={{ left: `${left}px`, top: `${top}px` }} data-name="Tech Stack Item">
       <div className="flex items-center gap-[10px]">
-        <div className="bg-gradient-to-br from-blue-600 to-blue-500 rounded-[8px] p-[6px] flex items-center justify-center shadow-sm">
+        <div className="bg-linear-to-br from-blue-600 to-blue-500 rounded-[8px] p-[6px] flex items-center justify-center shadow-sm">
           <Icon className="w-[16px] h-[16px] text-white" />
         </div>
         <p className="font-['Manrope:Regular',sans-serif] font-normal leading-[24px] text-[16px] text-black whitespace-pre">{title}</p>
@@ -108,7 +108,7 @@ function TechStackItem({ icon: Icon, title, items, left, top }: { icon: any; tit
 function Paragraph() {
   return (
     <div className="basis-0 grow h-[20px] min-h-px min-w-px relative shrink-0" data-name="Paragraph">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border content-stretch flex h-[20px] items-start relative w-full">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border content-stretch flex h-[20px] items-start relative w-full">
         <p className="font-['Manrope:Regular',sans-serif] font-normal leading-[20px] relative shrink-0 text-[14px] text-black text-nowrap whitespace-pre">Government of India</p>
       </div>
     </div>
@@ -126,7 +126,7 @@ function Container() {
 function Heading() {
   return (
     <div className="basis-0 grow min-h-px min-w-px relative shrink-0 w-[577.2px]" data-name="Heading 1">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border h-full relative w-[577.2px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border h-full relative w-[577.2px]">
         <p className="absolute font-['Manrope:Regular',sans-serif] font-normal leading-[50px] left-0 text-[42px] text-white top-0 w-[577px] drop-shadow-lg">IP² — AI-Powered Unified Command Center</p>
       </div>
     </div>
@@ -136,7 +136,7 @@ function Heading() {
 function Paragraph1() {
   return (
     <div className="h-[66px] relative shrink-0 w-[460px]" data-name="Paragraph">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border h-[66px] relative w-[460px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border h-[66px] relative w-[460px]">
         <p className="absolute font-['Manrope:Regular',sans-serif] font-normal leading-[22px] left-0 text-[18px] text-white top-[-0.6px] w-[450px]">Intelligent automation and real-time analytics transforming postal, banking, and logistics operations across India.</p>
       </div>
     </div>
@@ -168,7 +168,7 @@ function Button({ onNavigate }: { onNavigate?: (page: string) => void }) {
       role="button" 
       tabIndex={0} 
       aria-label="Access Dashboard"
-      onClick={() => onNavigate?.('dashboard')}
+      onClick={() => onNavigate?.('login')}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -223,7 +223,7 @@ function Container2({ onNavigate }: { onNavigate?: (page: string) => void }) {
 function Container3({ onNavigate }: { onNavigate?: (page: string) => void }) {
   return (
     <div className="h-[297.2px] relative shrink-0 w-[577.2px]" data-name="Container">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border h-[297.2px] relative w-[577.2px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border h-[297.2px] relative w-[577.2px]">
         <Container />
         <Container1 />
         <Container2 onNavigate={onNavigate} />
@@ -256,7 +256,7 @@ function Icon() {
 function Text() {
   return (
     <div className="basis-0 grow h-[20px] min-h-px min-w-px relative shrink-0" data-name="Text">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border content-stretch flex h-[20px] items-start relative w-full">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border content-stretch flex h-[20px] items-start relative w-full">
         <p className="font-['Manrope:Regular',sans-serif] font-normal leading-[20px] relative shrink-0 text-[14px] text-nowrap text-white whitespace-pre">12 AI Modules</p>
       </div>
     </div>
@@ -266,7 +266,7 @@ function Text() {
 function Container4() {
   return (
     <div className="h-[20px] relative shrink-0 w-[132.675px]" data-name="Container">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border content-stretch flex gap-[4px] h-[20px] items-center relative w-[132.675px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border content-stretch flex gap-[4px] h-[20px] items-center relative w-[132.675px]">
         <Icon />
         <Text />
       </div>
@@ -277,7 +277,7 @@ function Container4() {
 function Container5() {
   return (
     <div className="bg-white h-[31.988px] relative rounded-[26px] shrink-0 w-[95.713px]" data-name="Container">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border h-[31.988px] relative w-[95.713px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border h-[31.988px] relative w-[95.713px]">
         <p className="absolute font-['Manrope:Regular',sans-serif] font-normal leading-[16px] left-[12px] text-[12px] text-black text-nowrap top-[7.2px] whitespace-pre">45K+ Users</p>
       </div>
     </div>
@@ -296,7 +296,7 @@ function Container6() {
 function Paragraph4() {
   return (
     <div className="h-[24px] relative shrink-0 w-[151.525px]" data-name="Paragraph">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border h-[24px] relative w-[151.525px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border h-[24px] relative w-[151.525px]">
         <p className="absolute font-['Manrope:Regular',sans-serif] font-normal leading-[24px] left-0 text-[16px] text-nowrap text-white top-[-0.2px] whitespace-pre">2.4M Daily Ops</p>
       </div>
     </div>
@@ -306,7 +306,7 @@ function Paragraph4() {
 function Text1() {
   return (
     <div className="h-[20px] relative shrink-0 w-[73.325px]" data-name="Text">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border content-stretch flex h-[20px] items-start relative w-[73.325px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border content-stretch flex h-[20px] items-start relative w-[73.325px]">
         <p className="font-['Manrope:Regular',sans-serif] font-normal leading-[20px] relative shrink-0 text-[14px] text-nowrap text-white whitespace-pre">96% Efficiency</p>
       </div>
     </div>
@@ -315,7 +315,7 @@ function Text1() {
 
 function Container7() {
   return (
-    <div className="absolute bg-gradient-to-t box-border content-stretch flex from-[rgba(0,0,0,0.6)] h-[72px] items-center justify-between left-0 px-[24px] py-0 to-[rgba(0,0,0,0)] top-[218px] w-[442px]" data-name="Container">
+    <div className="absolute bg-linear-to-t box-border content-stretch flex from-[rgba(0,0,0,0.6)] h-[72px] items-center justify-between left-0 px-[24px] py-0 to-[rgba(0,0,0,0)] top-[218px] w-[442px]" data-name="Container">
       <Paragraph4 />
       <Text1 />
     </div>
@@ -335,7 +335,7 @@ function Container8() {
 function Container9() {
   return (
     <div className="bg-white h-[298px] relative rounded-[24px] shrink-0 w-[450px]" data-name="Container">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border content-stretch flex flex-col h-[298px] items-start pb-0 pt-[4px] px-[4px] relative w-[450px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border content-stretch flex flex-col h-[298px] items-start pb-0 pt-[4px] px-[4px] relative w-[450px]">
         <Container8 />
       </div>
     </div>
@@ -363,7 +363,7 @@ function Background({ onNavigate }: { onNavigate?: (page: string) => void }) {
   return (
     <div className="box-border content-stretch flex flex-col items-center justify-end min-h-[650px] pb-[34px] pt-[320px] px-[34px] relative rounded-[40px] shrink-0 w-[1304px]" data-name="Background">
       <img alt="" className="absolute inset-0 max-w-none object-50%-50% object-cover pointer-events-none rounded-[40px] size-full" src={imgBackground} />
-      <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/40 to-black/30 rounded-[40px] pointer-events-none" />
+      <div className="absolute inset-0 bg-linear-to-b from-black/60 via-black/40 to-black/30 rounded-[40px] pointer-events-none" />
       <Container11 onNavigate={onNavigate} />
     </div>
   );
@@ -398,18 +398,18 @@ function FeatureCard({ icon, title, description, left, top }: { icon: React.Reac
   return (
     <div className="absolute bg-white box-border flex flex-col gap-[24px] h-[200px] items-start pb-[24px] pl-[24.8px] pr-[24px] pt-[24.8px] rounded-[24px] w-[340px] hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 cursor-pointer border border-gray-100 hover:border-orange-200" style={{ left: `${left}px`, top: `${top}px` }} data-name="Container">
       <div className="relative shrink-0 size-[22px]">
-        <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border content-stretch flex items-center justify-center relative size-[22px]">
+        <div className="bg-clip-padding border-0 border-transparent border-solid box-border content-stretch flex items-center justify-center relative size-[22px]">
           {icon}
         </div>
       </div>
       <div className="flex flex-col gap-[10px] items-start relative flex-1 w-full overflow-hidden">
         <div className="relative shrink-0 w-full">
-          <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border relative w-full">
+          <div className="bg-clip-padding border-0 border-transparent border-solid box-border relative w-full">
             <p className="font-['Manrope:Regular',sans-serif] font-normal leading-[28px] text-[18px] text-black">{title}</p>
           </div>
         </div>
         <div className="relative flex-1 w-full overflow-hidden">
-          <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border h-full relative w-full">
+          <div className="bg-clip-padding border-0 border-transparent border-solid box-border h-full relative w-full">
             <p className="font-['Manrope:Regular',sans-serif] font-normal leading-[22px] text-[#4a5565] text-[16px] w-full">{description}</p>
           </div>
         </div>
@@ -536,7 +536,7 @@ function Text2() {
 function Container24() {
   return (
     <div className="bg-black h-[40px] relative rounded-[26px] shrink-0 w-[154.825px]" data-name="Container">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border content-stretch flex flex-col h-[40px] items-start pb-0 pt-[10.4px] px-[14px] relative w-[154.825px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border content-stretch flex flex-col h-[40px] items-start pb-0 pt-[10.4px] px-[14px] relative w-[154.825px]">
         <Text2 />
       </div>
     </div>
@@ -546,8 +546,8 @@ function Container24() {
 function Heading1() {
   return (
     <div className="h-[46px] relative shrink-0 w-[648.413px]" data-name="Heading 2">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border h-[46px] relative w-[648.413px]">
-        <p className="absolute font-['Manrope:Regular',sans-serif] font-normal leading-[46px] left-[324.5px] text-[38px] text-center text-nowrap top-[-0.2px] translate-x-[-50%] whitespace-pre bg-gradient-to-r from-orange-600 via-orange-500 to-yellow-500 bg-clip-text text-transparent tracking-tight">12 AI Modules Working Together</p>
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border h-[46px] relative w-[648.413px]">
+        <p className="absolute font-['Manrope:Regular',sans-serif] font-normal leading-[46px] left-[324.5px] text-[38px] text-center text-nowrap top-[-0.2px] translate-x-[-50%] whitespace-pre bg-linear-to-r from-orange-600 via-orange-500 to-yellow-500 bg-clip-text text-transparent tracking-tight">12 AI Modules Working Together</p>
       </div>
     </div>
   );
@@ -556,7 +556,7 @@ function Heading1() {
 function Paragraph9() {
   return (
     <div className="basis-0 grow min-h-px min-w-px relative shrink-0 w-[460px]" data-name="Paragraph">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border h-full relative w-[460px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border h-full relative w-[460px]">
         <p className="absolute font-['Manrope:Regular',sans-serif] font-normal leading-[28px] left-[230.28px] text-[#4a5565] text-[18px] text-center top-[-0.4px] translate-x-[-50%] w-[439px]">Seamlessly integrated platform covering every aspect of postal and banking operations.</p>
       </div>
     </div>
@@ -566,7 +566,7 @@ function Paragraph9() {
 function Container25() {
   return (
     <div className="basis-0 grow min-h-px min-w-px relative shrink-0 w-[648.413px]" data-name="Container">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border content-stretch flex flex-col gap-[10px] h-full items-center relative w-[648.413px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border content-stretch flex flex-col gap-[10px] h-full items-center relative w-[648.413px]">
         <Heading1 />
         <Paragraph9 />
       </div>
@@ -732,7 +732,7 @@ function Text3() {
 function Container24Dept() {
   return (
     <div className="bg-black h-[40px] relative rounded-[26px] shrink-0 w-[184.825px]" data-name="Container">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border content-stretch flex flex-col h-[40px] items-start pb-0 pt-[10.4px] px-[14px] relative w-[184.825px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border content-stretch flex flex-col h-[40px] items-start pb-0 pt-[10.4px] px-[14px] relative w-[184.825px]">
         <Text3 />
       </div>
     </div>
@@ -742,8 +742,8 @@ function Container24Dept() {
 function Heading1Dept() {
   return (
     <div className="h-[46px] relative shrink-0 w-[648.413px]" data-name="Heading 2">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border h-[46px] relative w-[648.413px]">
-        <p className="absolute font-['Manrope:Regular',sans-serif] font-normal leading-[46px] left-[324.5px] text-[38px] text-center text-nowrap top-[-0.2px] translate-x-[-50%] whitespace-pre bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 bg-clip-text text-transparent tracking-tight">All Departments Connected</p>
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border h-[46px] relative w-[648.413px]">
+        <p className="absolute font-['Manrope:Regular',sans-serif] font-normal leading-[46px] left-[324.5px] text-[38px] text-center text-nowrap top-[-0.2px] translate-x-[-50%] whitespace-pre bg-linear-to-r from-blue-600 via-blue-500 to-cyan-500 bg-clip-text text-transparent tracking-tight">All Departments Connected</p>
       </div>
     </div>
   );
@@ -752,7 +752,7 @@ function Heading1Dept() {
 function Paragraph9Dept() {
   return (
     <div className="basis-0 grow min-h-px min-w-px relative shrink-0 w-[460px]" data-name="Paragraph">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border h-full relative w-[460px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border h-full relative w-[460px]">
         <p className="absolute font-['Manrope:Regular',sans-serif] font-normal leading-[28px] left-[230.28px] text-[#4a5565] text-[18px] text-center top-[-0.4px] translate-x-[-50%] w-[439px]">Real-time metrics and performance tracking across all operational units.</p>
       </div>
     </div>
@@ -762,7 +762,7 @@ function Paragraph9Dept() {
 function Container25Dept() {
   return (
     <div className="basis-0 grow min-h-px min-w-px relative shrink-0 w-[648.413px]" data-name="Container">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border content-stretch flex flex-col gap-[10px] h-full items-center relative w-[648.413px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border content-stretch flex flex-col gap-[10px] h-full items-center relative w-[648.413px]">
         <Heading1Dept />
         <Paragraph9Dept />
       </div>
@@ -804,7 +804,7 @@ function Component68C0F238Ec1660243De7E8F4MingcuteLocationLineSvgFill() {
 
 function Component68C0F238Ec1660243De7E8F4MingcuteLocationLineSvg() {
   return (
-    <div className="content-stretch flex items-center justify-center overflow-clip relative shrink-0 size-[22px] z-[2]" data-name="68c0f238ec1660243de7e8f4_mingcute--location-line.svg">
+    <div className="content-stretch flex items-center justify-center overflow-clip relative shrink-0 size-[22px] z-2" data-name="68c0f238ec1660243de7e8f4_mingcute--location-line.svg">
       <Component68C0F238Ec1660243De7E8F4MingcuteLocationLineSvgFill />
     </div>
   );
@@ -846,7 +846,7 @@ function DepartmentCard({ title, metric, image, left, top, onNavigate }: { title
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          handleClick();
+          onNavigate?.('login');
         }
       }}
       role="button"
@@ -862,8 +862,8 @@ function DepartmentCard({ title, metric, image, left, top, onNavigate }: { title
         <div className="absolute bottom-[77.71%] box-border content-stretch flex gap-[267.95px] items-center left-0 p-[24px] right-0 rounded-bl-[24px] rounded-br-[24px] top-0">
           <div className="content-stretch flex gap-[4px] isolate items-center justify-center relative shrink-0">
             <Component68C0F238Ec1660243De7E8F4MingcuteLocationLineSvg />
-            <div className="content-stretch flex flex-col items-start relative shrink-0 z-[1]">
-              <div className="flex flex-col font-['Manrope:Light',sans-serif] font-light justify-center leading-[0] relative shrink-0 text-[14px] text-nowrap text-white">
+            <div className="content-stretch flex flex-col items-start relative shrink-0 z-1">
+              <div className="flex flex-col font-['Manrope:Light',sans-serif] font-light justify-center leading-0 relative shrink-0 text-[14px] text-nowrap text-white">
                 <p className="leading-[14px] whitespace-pre">{title}</p>
               </div>
             </div>
@@ -871,7 +871,7 @@ function DepartmentCard({ title, metric, image, left, top, onNavigate }: { title
         </div>
         <div className="absolute backdrop-blur-[2.5px] backdrop-filter bottom-0 box-border content-stretch flex gap-[10px] items-center left-0 p-[24px] right-0 rounded-bl-[24px] rounded-br-[24px] top-[79.43%]">
           <div className="basis-0 content-stretch flex flex-col grow items-start justify-center min-h-px min-w-px relative shrink-0">
-            <div className="flex flex-col font-['Manrope:Regular',sans-serif] font-normal justify-center leading-[0] relative shrink-0 text-[16px] text-white w-full">
+            <div className="flex flex-col font-['Manrope:Regular',sans-serif] font-normal justify-center leading-0 relative shrink-0 text-[16px] text-white w-full">
               <p className="leading-[24px]">{metric}</p>
             </div>
           </div>
@@ -923,7 +923,7 @@ function Text4() {
 function Container24Tech() {
   return (
     <div className="bg-black h-[40px] relative rounded-[26px] shrink-0 w-[154.825px]" data-name="Container">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border content-stretch flex flex-col h-[40px] items-start pb-0 pt-[10.4px] px-[14px] relative w-[154.825px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border content-stretch flex flex-col h-[40px] items-start pb-0 pt-[10.4px] px-[14px] relative w-[154.825px]">
         <Text4 />
       </div>
     </div>
@@ -933,8 +933,8 @@ function Container24Tech() {
 function Heading1Tech() {
   return (
     <div className="h-[46px] relative shrink-0 w-[648.413px]" data-name="Heading 2">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border h-[46px] relative w-[648.413px]">
-        <p className="absolute font-['Manrope:Regular',sans-serif] font-normal leading-[46px] left-[324.5px] text-[38px] text-center text-nowrap top-[-0.2px] translate-x-[-50%] whitespace-pre bg-gradient-to-r from-purple-600 via-purple-500 to-pink-500 bg-clip-text text-transparent tracking-tight">Built on Cutting-Edge Technology</p>
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border h-[46px] relative w-[648.413px]">
+        <p className="absolute font-['Manrope:Regular',sans-serif] font-normal leading-[46px] left-[324.5px] text-[38px] text-center text-nowrap top-[-0.2px] translate-x-[-50%] whitespace-pre bg-linear-to-r from-purple-600 via-purple-500 to-pink-500 bg-clip-text text-transparent tracking-tight">Built on Cutting-Edge Technology</p>
       </div>
     </div>
   );
@@ -943,7 +943,7 @@ function Heading1Tech() {
 function Paragraph9Tech() {
   return (
     <div className="basis-0 grow min-h-px min-w-px relative shrink-0 w-[460px]" data-name="Paragraph">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border h-full relative w-[460px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border h-full relative w-[460px]">
         <p className="absolute font-['Manrope:Regular',sans-serif] font-normal leading-[28px] left-[230.28px] text-[#4a5565] text-[18px] text-center top-[-0.4px] translate-x-[-50%] w-[439px]">Enterprise-grade infrastructure powering India's digital transformation.</p>
       </div>
     </div>
@@ -953,7 +953,7 @@ function Paragraph9Tech() {
 function Container25Tech() {
   return (
     <div className="basis-0 grow min-h-px min-w-px relative shrink-0 w-[648.413px]" data-name="Container">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border content-stretch flex flex-col gap-[10px] h-full items-center relative w-[648.413px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border content-stretch flex flex-col gap-[10px] h-full items-center relative w-[648.413px]">
         <Heading1Tech />
         <Paragraph9Tech />
       </div>
@@ -1033,7 +1033,7 @@ function Section2A() {
 function Heading7() {
   return (
     <div className="content-stretch flex flex-col items-center max-w-[800px] relative shrink-0 w-full" data-name="Heading 3">
-      <div className="flex flex-col font-['Manrope:Light',sans-serif] font-light justify-center leading-[0] relative shrink-0 text-[32px] text-center text-nowrap text-white">
+      <div className="flex flex-col font-['Manrope:Light',sans-serif] font-light justify-center leading-0 relative shrink-0 text-[32px] text-center text-nowrap text-white">
         <p className="leading-[40px] whitespace-pre">Enterprise-Grade Performance & Security</p>
       </div>
     </div>
@@ -1043,7 +1043,7 @@ function Heading7() {
 function Container47() {
   return (
     <div className="content-stretch flex items-center justify-center max-w-[560px] relative shrink-0 w-[560px]" data-name="Container">
-      <div className="flex flex-col font-['Manrope:Light',sans-serif] font-light justify-center leading-[0] relative shrink-0 text-[18px] text-center text-white">
+      <div className="flex flex-col font-['Manrope:Light',sans-serif] font-light justify-center leading-0 relative shrink-0 text-[18px] text-center text-white">
         <p className="leading-[22px]">Military-grade security • Real-time processing • Pan-India coverage • 99.9% uptime • 99.2% AI accuracy • ₹45Cr annual savings</p>
       </div>
     </div>
@@ -1062,20 +1062,20 @@ function Container48() {
 function Button2({ onNavigate }: { onNavigate?: (page: string) => void }) {
   return (
     <div 
-      className="bg-white h-[51.2px] rounded-[2.68435e+07px] shadow-[0px_10px_15px_-3px_rgba(0,0,0,0.1),0px_4px_6px_-4px_rgba(0,0,0,0.1)] w-[177.4px] cursor-pointer transition-all duration-300 hover:shadow-2xl hover:scale-105 hover:bg-gradient-to-r hover:from-orange-500 hover:to-orange-600 group flex items-center justify-center relative overflow-hidden" 
+      className="bg-white h-[51.2px] rounded-[2.68435e+07px] shadow-[0px_10px_15px_-3px_rgba(0,0,0,0.1),0px_4px_6px_-4px_rgba(0,0,0,0.1)] w-[177.4px] cursor-pointer transition-all duration-300 hover:shadow-2xl hover:scale-105 hover:bg-linear-to-r hover:from-orange-500 hover:to-orange-600 group flex items-center justify-center relative overflow-hidden" 
       data-name="Button"
       role="button"
       tabIndex={0}
       aria-label="Get Started Now"
-      onClick={() => onNavigate?.('dashboard')}
+      onClick={() => onNavigate?.('login')}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onNavigate?.('dashboard');
+          onNavigate?.('login');
         }
       }}
     >
-      <div className="absolute inset-0 bg-gradient-to-r from-orange-400 to-orange-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+      <div className="absolute inset-0 bg-linear-to-r from-orange-400 to-orange-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
       <p className="font-['Manrope:Regular',sans-serif] font-normal leading-[24px] text-[16px] text-black text-nowrap whitespace-pre group-hover:text-white transition-colors duration-300 relative z-10">Get Started Now</p>
     </div>
   );
@@ -1100,7 +1100,7 @@ function Container50({ onNavigate }: { onNavigate?: (page: string) => void }) {
 
 function Background1({ onNavigate }: { onNavigate?: (page: string) => void }) {
   return (
-    <div className="bg-gradient-to-r bg-repeat bg-size-[1304px_1630px,auto] bg-top-left box-border content-stretch flex flex-col from-[#ffffff] items-center justify-center min-h-[420px] px-[34px] py-[93.5px] relative rounded-[40px] shrink-0 to-[#ffffff] w-[1304px]" data-name="Background" style={{ backgroundImage: `url('${imgBackground1}')` }}>
+    <div className="bg-linear-to-r bg-repeat bg-size-[1304px_1630px,auto] bg-top-left box-border content-stretch flex flex-col from-[#ffffff] items-center justify-center min-h-[420px] px-[34px] py-[93.5px] relative rounded-[40px] shrink-0 to-[#ffffff] w-[1304px]" data-name="Background" style={{ backgroundImage: `url('${imgBackground1}')` }}>
       <Container50 onNavigate={onNavigate} />
     </div>
   );
@@ -1150,15 +1150,15 @@ function Container51({ onNavigate }: { onNavigate?: (page: string) => void }) {
         role="button" 
         tabIndex={0} 
         aria-label="Access Platform"
-        onClick={() => onNavigate?.('dashboard')}
+        onClick={() => onNavigate?.('login')}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            onNavigate?.('dashboard');
+            onNavigate?.('login');
           }
         }}
       >
-        <div className="flex flex-col font-['Manrope:Light',sans-serif] font-light justify-center leading-[0] relative shrink-0 text-[14px] text-center text-nowrap text-white">
+        <div className="flex flex-col font-['Manrope:Light',sans-serif] font-light justify-center leading-0 relative shrink-0 text-[14px] text-center text-nowrap text-white">
           <p className="leading-[20px] whitespace-pre">Access Platform</p>
         </div>
       </div>
@@ -1194,7 +1194,7 @@ function ImageWithFallback1() {
 function Heading8() {
   return (
     <div className="h-[45.99px] relative shrink-0 w-[559.742px]" data-name="Heading 2">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border h-[45.99px] relative w-[559.742px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border h-[45.99px] relative w-[559.742px]">
         <p className="absolute font-['Manrope:Regular',sans-serif] font-normal leading-[45.99px] left-[280px] text-[41.391px] text-center text-nowrap text-white top-[-0.92px] translate-x-[-50%] whitespace-pre">Empowering 45,000+ Users Nationwide</p>
       </div>
     </div>
@@ -1204,7 +1204,7 @@ function Heading8() {
 function Paragraph10() {
   return (
     <div className="h-[64.386px] relative shrink-0 w-[689.851px]" data-name="Paragraph">
-      <div className="bg-clip-padding border-0 border-[transparent] border-solid box-border h-[64.386px] relative w-[689.851px]">
+      <div className="bg-clip-padding border-0 border-transparent border-solid box-border h-[64.386px] relative w-[689.851px]">
         <p className="absolute font-['Manrope:Regular',sans-serif] font-normal leading-[32.193px] left-[344.94px] text-[22.995px] text-center text-white top-[-1.15px] translate-x-[-50%] w-[605.919px]">Trusted by postal workers, bankers, and administrators across all departments and circles.</p>
       </div>
     </div>
@@ -1234,7 +1234,7 @@ function Section4() {
 function Heading9() {
   return (
     <div className="content-stretch flex h-[32.224px] items-start relative shrink-0 w-full" data-name="Heading 3">
-      <p className="basis-0 font-['Manrope:Regular',sans-serif] font-normal grow leading-[32.224px] min-h-px min-w-px relative shrink-0 text-[23.017px] bg-gradient-to-r from-orange-500 via-orange-400 to-yellow-400 bg-clip-text text-transparent">India Post IP²</p>
+      <p className="basis-0 font-['Manrope:Regular',sans-serif] font-normal grow leading-[32.224px] min-h-px min-w-px relative shrink-0 text-[23.017px] bg-linear-to-r from-orange-500 via-orange-400 to-yellow-400 bg-clip-text text-transparent">India Post IP²</p>
     </div>
   );
 }
@@ -1429,7 +1429,7 @@ function Container57({ onNavigate }: { onNavigate?: (page: string) => void }) {
 function Footer({ onNavigate }: { onNavigate?: (page: string) => void }) {
   return (
     <div className="w-full box-border content-stretch flex items-center justify-center px-[20px] pb-[48px] pt-[48px] bg-black border-t-2 border-orange-600 relative" data-name="Footer">
-      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-orange-500 to-transparent opacity-50" />
+      <div className="absolute top-0 left-0 right-0 h-px bg-linear-to-r from-transparent via-orange-500 to-transparent opacity-50" />
       <Container57 onNavigate={onNavigate} />
     </div>
   );

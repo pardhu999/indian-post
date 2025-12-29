@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   Bell, 
   Share2, 
@@ -15,13 +16,23 @@ import {
   Blocks,
   Code2,
   Bot,
-  Key
+  Key,
+  LogOut,
+  User
 } from 'lucide-react';
 import { CommandPalette } from '../ip2/CommandPalette';
 import { ContextualHelp } from '../ip2/ContextualHelp';
 import { MobileNav } from '../ip2/MobileNav';
 import { Badge } from '../ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -30,7 +41,14 @@ interface MainLayoutProps {
 }
 
 export function MainLayout({ children, activePage, onPageChange }: MainLayoutProps) {
+  const navigate = useNavigate();
   const [notificationCount] = useState(3);
+
+  const handleLogout = () => {
+    // Clear any session data (if you have any)
+    // For now, just navigate to login
+    navigate('/login');
+  };
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard' },
@@ -63,7 +81,7 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
         <div className="flex items-center justify-between px-3 sm:px-6 h-[72px]">
           {/* Logo */}
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-gradient-to-br from-[#C21807] to-[#F5C518] flex items-center justify-center flex-shrink-0">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-linear-to-br from-[#C21807] to-[#F5C518] flex items-center justify-center shrink-0">
               <span className="text-white font-bold text-sm sm:text-base">IP²</span>
             </div>
             <span className="text-lg sm:text-xl font-semibold truncate hidden sm:inline">India Post Intelligent Platform</span>
@@ -110,10 +128,43 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
               <Share2 className="w-5 h-5 text-gray-600" />
             </button>
 
-            {/* User Avatar */}
-            <button className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-[#C21807] to-[#F5C518] flex items-center justify-center flex-shrink-0 hover:scale-110 transition-transform">
-              <Users className="w-5 h-5 text-white" />
-            </button>
+            {/* User Avatar with Dropdown */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-linear-to-br from-[#C21807] to-[#F5C518] flex items-center justify-center shrink-0 hover:scale-110 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C518]">
+                  <Users className="w-5 h-5 text-white" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="flex flex-col">
+                  <span className="font-semibold">Admin User</span>
+                  <span className="text-xs text-gray-500 font-normal">admin@indiapost.gov.in</span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => onPageChange('settings')}
+                  className="cursor-pointer"
+                >
+                  <User className="mr-2 h-4 w-4" />
+                  <span>Profile</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => onPageChange('settings')}
+                  className="cursor-pointer"
+                >
+                  <SettingsIcon className="mr-2 h-4 w-4" />
+                  <span>Settings</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={handleLogout}
+                  className="cursor-pointer text-[#C21807] focus:text-[#C21807]"
+                >
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>Logout</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </nav>
@@ -133,7 +184,7 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
                         p-3 rounded-full transition-all min-h-[44px] min-w-[44px] flex items-center justify-center
                         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C518]
                         ${activePage === item.id
-                          ? 'bg-gradient-to-br from-[#C21807] to-[#F5C518] text-white shadow-md'
+                          ? 'bg-linear-to-br from-[#C21807] to-[#F5C518] text-white shadow-md'
                           : 'hover:bg-gray-100 text-gray-600 active:scale-95'
                         }
                       `}

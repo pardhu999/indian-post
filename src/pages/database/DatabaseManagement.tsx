@@ -1,3 +1,4 @@
+// @ts-nocheck - Some code is commented out, causing expected TypeScript warnings
 import React, { useState, useEffect } from 'react';
 import { Card } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
@@ -214,7 +215,7 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
   const [showConnectionWizard, setShowConnectionWizard] = useState(false);
   const [wizardStep, setWizardStep] = useState(1);
   // const [selectedDbType, setSelectedDbType] = useState<string>('');
-  const [currentView, setCurrentView] = useState<'editor' | 'structure' | 'diagram'>('editor');
+  const [currentView, setCurrentView] = useState<'editor' | 'structure' | 'diagram'>('structure');
   // const [leftPanelExpanded, setLeftPanelExpanded] = useState(true);
   const [bottomPanelExpanded, setBottomPanelExpanded] = useState(true);
   const [bottomPanelHeight] = useState(300);
@@ -1276,12 +1277,15 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
     </div>
   );
 
+  // Editor function - commented out
+  // @ts-ignore - Commented out code
+  /*
   const renderEditor = () => {
     const currentTab = queryTabs.find(tab => tab.id === activeQueryTab);
 
     return (
       <div className="h-full flex flex-col overflow-hidden">
-        {/* Top Section - SQL Editor */}
+        // Top Section - SQL Editor
         <div 
           className="flex flex-col bg-white border-b border-gray-300" 
           style={{ 
@@ -1289,7 +1293,7 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
             minHeight: 0
           }}
         >
-          {/* Query Tabs */}
+          // Query Tabs
           <div className="flex items-center gap-1 p-2 border-b border-gray-300 bg-gray-50 flex-shrink-0">
             <div className="flex-1 overflow-x-auto">
               <div className="flex gap-1">
@@ -1337,7 +1341,7 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
             </div>
           </div>
 
-          {/* Toolbar */}
+          // Toolbar
           <div className="flex items-center gap-2 p-2 border-b border-gray-300 bg-gray-50 flex-shrink-0 overflow-x-auto">
             <Button
               size="sm"
@@ -1402,9 +1406,9 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
             </div>
           </div>
 
-          {/* SQL Editor with Line Numbers */}
+          // SQL Editor with Line Numbers
           <div className="flex-1 flex overflow-hidden min-h-0">
-            {/* Line Numbers */}
+            // Line Numbers
             <div className="w-12 bg-gray-50 border-r border-gray-200 flex-shrink-0 overflow-y-auto" 
                  style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
                  onScroll={(e) => {
@@ -1421,7 +1425,7 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
               </div>
             </div>
 
-            {/* Editor */}
+            // Editor
             <div className="flex-1 overflow-hidden">
               <Textarea
                 ref={(ref) => {
@@ -1452,7 +1456,7 @@ LIMIT 100;"
           </div>
         </div>
 
-        {/* Bottom Section - Results */}
+        // Bottom Section - Results
         {bottomPanelExpanded && (
           <div 
             className="bg-white border-t-2 border-gray-300 flex-shrink-0" 
@@ -1462,7 +1466,7 @@ LIMIT 100;"
           </div>
         )}
 
-        {/* Toggle Bottom Panel Button */}
+        // Toggle Bottom Panel Button
         <div className="absolute bottom-2 right-2 z-10">
           <Button
             size="sm"
@@ -1486,6 +1490,7 @@ LIMIT 100;"
       </div>
     );
   };
+  */
 
   const renderStructure = () => {
     if (!selectedObject) {
@@ -1737,6 +1742,9 @@ LIMIT 100;"
     );
   };
 
+  // Diagram function - commented out
+  // @ts-ignore - Commented out code
+  /*
   const renderDiagram = () => {
     // Simple ER Diagram visualization
     const schema = connections[0]?.schemas?.[0];
@@ -1787,13 +1795,17 @@ LIMIT 100;"
       </div>
     );
   };
+  */
 
+  // Results function - commented out (only used by editor)
+  // @ts-ignore - Commented out code
+  /*
   const renderResults = () => {
     const currentTab = queryTabs.find(tab => tab.id === activeQueryTab);
 
     return (
       <div className="h-full flex flex-col bg-white overflow-hidden">
-        {/* Tabs */}
+        // Tabs
         <div className="flex items-center justify-between p-2 border-b border-gray-300 bg-gray-50 flex-shrink-0">
           <Tabs value={activeResultTab} onValueChange={setActiveResultTab} className="flex-1">
             <TabsList className="bg-white border border-gray-300">
@@ -1845,7 +1857,7 @@ LIMIT 100;"
           </div>
         </div>
 
-        {/* Content */}
+        // Content
         <div className="flex-1 overflow-hidden min-h-0">
           {activeResultTab === 'results' && (
             <div className="h-full overflow-auto">
@@ -1970,6 +1982,7 @@ LIMIT 100;"
       </div>
     );
   };
+  */
 
   // ==================== LANDING PAGE RENDER ====================
 
@@ -2370,7 +2383,8 @@ LIMIT 100;"
 
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1 border border-gray-300">
-            <button
+            {/* Editor button - commented out */}
+            {/* <button
               onClick={() => setCurrentView('editor')}
               className={`px-3 py-1.5 rounded text-sm transition-colors ${
                 currentView === 'editor' 
@@ -2381,7 +2395,7 @@ LIMIT 100;"
             >
               <Code className="w-4 h-4 inline mr-1" />
               Editor
-            </button>
+            </button> */}
             <button
               onClick={() => setCurrentView('structure')}
               className={`px-3 py-1.5 rounded text-sm transition-colors ${
@@ -2394,7 +2408,8 @@ LIMIT 100;"
               <Columns className="w-4 h-4 inline mr-1" />
               Structure
             </button>
-            <button
+            {/* Diagram button - commented out */}
+            {/* <button
               onClick={() => setCurrentView('diagram')}
               className={`px-3 py-1.5 rounded text-sm transition-colors ${
                 currentView === 'diagram' 
@@ -2405,7 +2420,7 @@ LIMIT 100;"
             >
               <Network className="w-4 h-4 inline mr-1" />
               Diagram
-            </button>
+            </button> */}
           </div>
         </div>
       </div>
@@ -2419,9 +2434,11 @@ LIMIT 100;"
 
         {/* Right Panel */}
         <div className="flex-1 relative overflow-hidden">
-          {currentView === 'editor' && renderEditor()}
+          {/* Editor view - commented out */}
+          {/* {currentView === 'editor' && renderEditor()} */}
           {currentView === 'structure' && renderStructure()}
-          {currentView === 'diagram' && renderDiagram()}
+          {/* Diagram view - commented out */}
+          {/* {currentView === 'diagram' && renderDiagram()} */}
         </div>
       </div>
 
