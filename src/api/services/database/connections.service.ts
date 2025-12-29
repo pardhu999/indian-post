@@ -4,45 +4,50 @@
  */
 
 import { IdParam } from '../../types/common';
-import { BASE_API_URL } from '../../config/constants';
-
-/**
- * Database API Configuration
- * Database service uses BASE_API_URL with version prefix
- */
-const DATABASE_API_CONFIG = {
-  /** API Version prefix */
-  VERSION: 'api/v1',
-};
+import { getDatabaseUrl, SERVICE_URLS } from '../../config/serviceUrls';
 
 /**
  * Database API Endpoints
- * All endpoints are relative paths that will be combined with BASE_API_URL + VERSION
- * Final URLs: BASE_API_URL/api/v1/database/...
+ * All endpoints are relative paths that will be combined with gateway database URL
+ * Final URLs: {gateway_database_url}/api/v1/database/...
  */
 const DATABASE_ENDPOINTS = {
   /** List all database connections */
-  CONNECTIONS: '/database/databases',
+  CONNECTIONS: '/api/database/databases',
   /** Create/connect a new database */
-  CONNECT: '/database/connect',
+  CONNECT: '/api/database/connect',
   /** Get a single database connection (summary) */
-  GET_CONNECTION: (id: string) => `/database/databases/${id}`,
+  GET_CONNECTION: (id: string) => `/api/database/databases/${id}`,
   /** Delete a database connection */
-  DELETE_CONNECTION: (id: string) => `/database/databases/${id}`,
+  DELETE_CONNECTION: (id: string) => `/api/database/databases/${id}`,
   /** Get database hierarchy (tables, views, functions, triggers) */
-  OBJECTS: (id: string) => `/database/databases/${id}/hierarchy`,
+  OBJECTS: (id: string) => `/api/database/databases/${id}/hierarchy`,
   /** Get table details (columns, ddl, indexes, constraints) via query param */
-  TABLE_DETAILS_BASE: (id: string) => `/database/databases/${id}/object-details`,
+  TABLE_DETAILS_BASE: (id: string) => `/api/database/databases/${id}/object-details`,
 };
 
 /**
- * Build database API URL
- * Combines BASE_API_URL + VERSION + endpoint
+ * Get Database service base URL
+ * Always fetches from gateway to ensure we get the latest URL with correct port
  */
-function buildDatabaseUrl(endpoint: string, params?: Record<string, any>): string {
-  const base = `${BASE_API_URL.replace(/\/$/, '')}/${DATABASE_API_CONFIG.VERSION.replace(/^\/|\/$/g, '')}`;
+async function getDatabaseServiceUrl(): Promise<string> {
+  // Always fetch from gateway to ensure we get the latest URL (e.g., correct port 8002)
+  const url = await getDatabaseUrl();
+  // Update cache for future use
+  if (url) {
+    SERVICE_URLS.DATABASE = url;
+  }
+  return url;
+}
+
+/**
+ * Build database API URL
+ * Combines gateway database URL + endpoint
+ */
+async function buildDatabaseUrl(endpoint: string, params?: Record<string, any>): Promise<string> {
+  const databaseBaseUrl = await getDatabaseServiceUrl();
   const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-  const url = new URL(base + path);
+  const url = new URL(`${databaseBaseUrl.replace(/\/$/, '')}${path}`);
 
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
@@ -61,7 +66,7 @@ function buildDatabaseUrl(endpoint: string, params?: Record<string, any>): strin
 
 /**
  * Database API Client
- * Custom client for database service using BASE_API_URL
+ * Custom client for database service using gateway URL
  */
 interface DatabaseClientResponse<T = any> {
   data: T;
@@ -74,7 +79,7 @@ async function databaseRequest<T = any>(
   config: RequestInit & { params?: Record<string, any> } = {}
 ): Promise<DatabaseClientResponse<T>> {
   const { params, ...fetchConfig } = config;
-  const url = buildDatabaseUrl(endpoint, params);
+  const url = await buildDatabaseUrl(endpoint, params);
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
