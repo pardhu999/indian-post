@@ -107,19 +107,16 @@ export default function Integrations() {
                 // The main fetchIntegrationData useEffect will handle the refresh
                 window.location.reload(); // Simple approach: reload page to refresh credentials
               } catch (refreshError) {
-                console.error('Error refreshing credentials:', refreshError);
                 // Still show success, credentials will refresh on next page load
               }
             } catch (saveError: any) {
               // Clear pending credential on error
               localStorage.removeItem('pendingGoogleCredential');
-              console.error('Error saving credential to backend:', saveError);
               toast.error('Failed to save credential to backend', {
                 description: saveError?.message || 'There was an error saving the credential after OAuth authorization.'
               });
             }
           } catch (error) {
-            console.error('Error processing OAuth callback:', error);
             localStorage.removeItem('pendingGoogleCredential');
             toast.error('OAuth callback processing failed', {
               description: 'There was an error processing the OAuth callback.'

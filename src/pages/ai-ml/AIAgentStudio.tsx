@@ -30,10 +30,7 @@ import {
   Terminal,
   Settings,
   Database,
-  Shield,
-  Clock,
   Activity,
-  Layers,
   Package,
   Brain,
   Wrench,
@@ -613,7 +610,7 @@ export function AIAgentStudio() {
             {/* Overview Tab */}
             <TabsContent value="overview" className="p-6">
               <div className="text-center py-12">
-                <div className="inline-flex items-center justify-center w-24 h-24 bg-gradient-to-br from-[#C21807] to-[#F5C518] rounded-full mb-6">
+                <div className="inline-flex items-center justify-center w-24 h-24 bg-linear-to-br from-[#C21807] to-[#F5C518] rounded-full mb-6">
                   <Bot className="w-12 h-12 text-white" />
                 </div>
                 <h3 className="text-2xl font-semibold text-[#1A1A1A] mb-3">
