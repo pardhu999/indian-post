@@ -33,6 +33,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
+import { clearVisitedModules } from '../../App';
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -45,8 +46,9 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
   const [notificationCount] = useState(3);
 
   const handleLogout = () => {
-    // Clear any session data (if you have any)
-    // For now, just navigate to login
+    // Clear visited modules so loading screens show again on next login
+    clearVisitedModules();
+    // Navigate to login
     navigate('/login');
   };
 

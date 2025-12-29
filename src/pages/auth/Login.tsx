@@ -6,6 +6,7 @@ import { Input } from '../../components/ui/input';
 import { Button } from '../../components/ui/button';
 import { Label } from '../../components/ui/label';
 import { Mail, Lock, Eye, EyeOff, User, CheckCircle2, Phone, ArrowLeft } from 'lucide-react';
+import { clearVisitedModules } from '../../App';
 import { toast } from 'sonner';
 
 export function Login() {
@@ -70,6 +71,8 @@ export function Login() {
       setIsLoading(false);
 
       if (isValid) {
+        // Clear visited modules so loading screens show again after login
+        clearVisitedModules();
         toast.success('Login successful!');
         navigate('/dashboard');
       } else {
