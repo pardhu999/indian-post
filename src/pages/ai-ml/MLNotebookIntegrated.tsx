@@ -12,9 +12,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../components/ui/dialog';
-import { 
-  Play, 
-  Save, 
+import {
+  Play,
+  Save,
   Plus,
   FileCode,
   Database,
@@ -46,6 +46,21 @@ export function MLNotebookIntegrated() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [notebookName, setNotebookName] = useState('');
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [editingTitle, setEditingTitle] = useState('');
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Set body background color to match dark theme
+  useEffect(() => {
+    const originalBg = document.body.style.backgroundColor;
+    document.body.style.backgroundColor = '#0B1B34';
+    document.documentElement.style.backgroundColor = '#0B1B34';
+   
+    return () => {
+      document.body.style.backgroundColor = originalBg;
+      document.documentElement.style.backgroundColor = '';
+    };
+  }, []);
 
   // Load notebooks list from backend on mount
   useEffect(() => {
@@ -290,10 +305,60 @@ export function MLNotebookIntegrated() {
   };
 
   const handleSaveNotebook = async () => {
-    // Show dialog to get notebook name
+    // Directly save the current notebook with its current title
     const currentTitle = notebooks[0]?.title || 'Notebook';
-    setNotebookName(currentTitle);
-    setShowSaveDialog(true);
+    const currentNotebook = notebooks[0];
+    const nowIso = new Date().toISOString();
+   
+    try {
+      setLoading(true);
+     
+      // If a notebook already exists, update it or create a new one
+      if (currentNotebook && currentNotebook.id) {
+        // Update the current notebook
+        setNotebooks((prev) => {
+          const copy = [...prev];
+          if (copy[0] && copy[0].id === currentNotebook.id) {
+            copy[0] = { ...copy[0], title: currentTitle, updated_at: nowIso };
+          }
+          // Also update if the notebook exists elsewhere in the list
+          const existingIndex = copy.findIndex(n => n.id === currentNotebook.id);
+          if (existingIndex >= 0 && existingIndex !== 0) {
+            copy[existingIndex] = { ...copy[existingIndex], title: currentTitle, updated_at: nowIso };
+          }
+          return copy;
+        });
+       
+        // Try to update the notebook on the backend if session_id exists
+        if (currentNotebook.session_id && currentNotebook.session_id !== 'local') {
+          mlNotebookApi.notebook(currentNotebook.session_id, {
+            action: 'update_notebook',
+            data: {
+              title: currentTitle,
+            },
+          } as any).catch((apiError) => {
+            console.warn('Backend update API not available', apiError);
+          });
+        }
+      } else {
+        // No existing notebook, create a new one
+        const newNotebook: NotebookItem = {
+          id: Date.now(),
+          session_id: 'local',
+          title: currentTitle,
+          created_at: nowIso,
+          updated_at: nowIso,
+        };
+       
+        setNotebooks((prev) => {
+          return [newNotebook, ...prev];
+        });
+      }
+    } catch (err: any) {
+      console.error('Failed to save notebook', err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSaveNotebookConfirm = async () => {
@@ -306,36 +371,172 @@ export function MLNotebookIntegrated() {
       setShowSaveDialog(false);
 
       const title = notebookName.trim();
-
+      const currentNotebook = notebooks[0];
       const nowIso = new Date().toISOString();
-      const fallbackNotebook: NotebookItem = {
-        id: notebooks[0]?.id ?? Date.now(),
-        session_id: 'local',
-        title,
-        created_at: notebooks[0]?.created_at ?? nowIso,
-        updated_at: nowIso,
-      };
-
-      // Optimistically ensure the saved notebook appears in the left "Saved Notebooks" list
-      setNotebooks((prev) => {
-        const existingIndex = prev.findIndex(
-          (n) =>
-            n.id === fallbackNotebook.id ||
-            String(n.session_id) === String(fallbackNotebook.session_id),
-        );
-
-        if (existingIndex >= 0) {
-          const copy = [...prev];
-          copy[existingIndex] = { ...copy[existingIndex], ...fallbackNotebook };
-          return copy;
-        }        
-        return [fallbackNotebook, ...prev];
-      });
+     
+      // If a notebook already exists, create a new one instead of updating
+      if (currentNotebook && currentNotebook.id) {
+        const newNotebook: NotebookItem = {
+          id: Date.now(), // New ID for new notebook
+          session_id: currentNotebook.session_id || 'local',
+          title,
+          created_at: nowIso,
+          updated_at: nowIso,
+        };
+       
+        // Add new notebook to the list, keep the previous one
+        setNotebooks((prev) => {
+          return [newNotebook, ...prev];
+        });
+      } else {
+        // No existing notebook, create a new one
+        const newNotebook: NotebookItem = {
+          id: Date.now(),
+          session_id: 'local',
+          title,
+          created_at: nowIso,
+          updated_at: nowIso,
+        };
+       
+        setNotebooks((prev) => {
+          return [newNotebook, ...prev];
+        });
+      }
     } catch (err: any) {
       console.error('Failed to save notebook', err);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleEditTitle = () => {
+    const currentTitle = notebooks[0]?.title || 'Notebook';
+    setEditingTitle(currentTitle);
+    setIsEditingTitle(true);
+    setTimeout(() => {
+      titleInputRef.current?.focus();
+      titleInputRef.current?.select();
+    }, 0);
+  };
+
+  const handleSaveTitle = async () => {
+    if (!editingTitle.trim()) {
+      setIsEditingTitle(false);
+      return;
+    }
+
+    const title = editingTitle.trim();
+    const currentNotebook = notebooks[0];
+   
+    try {
+      setLoading(true);
+     
+      const nowIso = new Date().toISOString();
+     
+      // Just update the current notebook's title, don't create a duplicate
+      if (currentNotebook && currentNotebook.id) {
+        // Update the current active notebook's title immediately in UI
+        setNotebooks((prev) => {
+          const copy = [...prev];
+          // Update the current active notebook's title (index 0) so it shows in UI immediately
+          if (copy[0] && copy[0].id === currentNotebook.id) {
+            copy[0] = { ...copy[0], title, updated_at: nowIso };
+          }
+          // Also update if the notebook exists elsewhere in the list
+          const existingIndex = copy.findIndex(n => n.id === currentNotebook.id);
+          if (existingIndex >= 0 && existingIndex !== 0) {
+            copy[existingIndex] = { ...copy[existingIndex], title, updated_at: nowIso };
+          }
+          return copy;
+        });
+       
+        // Close editing mode immediately so UI shows updated title
+        setIsEditingTitle(false);
+       
+        // Try to update the notebook on the backend if session_id exists (async, don't wait)
+        if (currentNotebook.session_id && currentNotebook.session_id !== 'local') {
+          // Don't await - let it run in background
+          mlNotebookApi.notebook(currentNotebook.session_id, {
+            action: 'update_notebook',
+            data: {
+              title: title,
+            },
+          } as any).catch((apiError) => {
+            // If update API doesn't exist, that's okay
+            console.warn('Backend update API not available', apiError);
+          });
+        }
+       
+        // Refresh notebooks list from backend in background (don't block UI)
+        // But preserve our local update
+        mlNotebookApi.listNotebooks().then((response) => {
+          const updatedNotebooks = response.notebooks || [];
+         
+          // Merge with current state - preserve our local title update
+          setNotebooks((prev) => {
+            // Keep our local update if it exists
+            const localUpdate = prev.find(n => n.id === currentNotebook.id);
+            const localTitle = localUpdate?.title === title ? title : null;
+           
+            const merged = [...updatedNotebooks];
+            // Find and update the notebook in the merged list
+            const notebookIndex = merged.findIndex(n =>
+              n.id === currentNotebook.id ||
+              (currentNotebook.session_id && n.session_id === currentNotebook.session_id)
+            );
+           
+            if (notebookIndex >= 0) {
+              // Use our local title if it's the one we just updated, otherwise use backend title
+              merged[notebookIndex] = {
+                ...merged[notebookIndex],
+                title: localTitle || merged[notebookIndex].title,
+                updated_at: localTitle ? nowIso : merged[notebookIndex].updated_at
+              };
+            } else if (localTitle) {
+              // If not found in backend but we have a local update, add it
+              merged.unshift({
+                ...currentNotebook,
+                title,
+                updated_at: nowIso,
+                created_at: currentNotebook.created_at || nowIso,
+                session_id: currentNotebook.session_id || 'local'
+              });
+            }
+           
+            return merged;
+          });
+        }).catch((refreshError) => {
+          console.error('Failed to refresh notebooks list', refreshError);
+          // Continue with local update even if refresh fails
+        });
+      } else {
+        // No existing notebook, just create/update the title
+        setNotebooks((prev) => {
+          if (prev.length > 0) {
+            const copy = [...prev];
+            copy[0] = { ...copy[0], title, updated_at: nowIso };
+            return copy;
+          }
+          return [{
+            id: Date.now(),
+            session_id: 'local',
+            title,
+            created_at: nowIso,
+            updated_at: nowIso,
+          }];
+        });
+        setIsEditingTitle(false);
+      }
+    } catch (err: any) {
+      console.error('Failed to save notebook title', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCancelEditTitle = () => {
+    setIsEditingTitle(false);
+    setEditingTitle('');
   };
 
   const handleLoadNotebook = async (notebook: NotebookItem) => {
@@ -414,29 +615,38 @@ export function MLNotebookIntegrated() {
   }, [leftTab]);
 
   return (
-    <div className="flex h-[calc(100vh-72px)] bg-[#0B1B34]">
+    <div className="flex min-h-[calc(100vh-72px)] w-full bg-[#0B1B34] min-w-0">
       {/* Left Sidebar */}
-      <div className="w-72 bg-[#0f1f38] border-r border-[#1a2840] flex flex-col overflow-hidden">
-        <Tabs value={leftTab} onValueChange={setLeftTab} className="flex-1 flex flex-col">
-          <TabsList className="grid grid-cols-5 bg-[#1a2332] border-b border-[#1a2840] rounded-none h-12">
-            <TabsTrigger value="notebooks" className="data-[state=active]:bg-[#C21807] data-[state=active]:text-white">
+      <div className="w-72 bg-[#0f1f38] border-r border-[#1a2840] flex flex-col shrink-0 min-h-[calc(100vh-72px)]">
+        <Tabs value={leftTab} onValueChange={setLeftTab} className="flex flex-col min-h-[calc(100vh-72px)]">
+          <TabsList className="grid grid-cols-4 bg-[#1a2332] border-b border-[#1a2840] rounded-none h-12 text-xs text-gray-400">
+            <TabsTrigger
+              value="notebooks"
+              className="flex items-center justify-center text-gray-300 hover:text-white data-[state=active]:bg-[#C21807] data-[state=active]:text-white"
+            >
               <BookOpen className="w-4 h-4" />
             </TabsTrigger>
-            <TabsTrigger value="datasets" className="data-[state=active]:bg-[#C21807] data-[state=active]:text-white">
+            <TabsTrigger
+              value="datasets"
+              className="flex items-center justify-center text-gray-300 hover:text-white data-[state=active]:bg-[#C21807] data-[state=active]:text-white"
+            >
               <Database className="w-4 h-4" />
             </TabsTrigger>
-            <TabsTrigger value="models" className="data-[state=active]:bg-[#C21807] data-[state=active]:text-white">
-              <Brain className="w-4 h-4" />
-            </TabsTrigger>
-            <TabsTrigger value="files" className="data-[state=active]:bg-[#C21807] data-[state=active]:text-white">
+            <TabsTrigger
+              value="files"
+              className="flex items-center justify-center text-gray-300 hover:text-white data-[state=active]:bg-[#C21807] data-[state=active]:text-white"
+            >
               <FileCode className="w-4 h-4" />
             </TabsTrigger>
-            <TabsTrigger value="env" className="data-[state=active]:bg-[#C21807] data-[state=active]:text-white">
+            <TabsTrigger
+              value="env"
+              className="flex items-center justify-center text-gray-300 hover:text-white data-[state=active]:bg-[#C21807] data-[state=active]:text-white"
+            >
               <SettingsIcon className="w-4 h-4" />
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="notebooks" className="flex-1 overflow-auto p-4 mt-0">
+          <TabsContent value="notebooks" className="p-4 mt-0 bg-[#0f1f38] min-h-[calc(100vh-72px-48px)]">
             <h4 className="text-xs font-medium text-gray-400 mb-3">SAVED NOTEBOOKS</h4>
             <div className="space-y-2">
               {notebooks && notebooks.length > 0 ? (
@@ -476,7 +686,7 @@ export function MLNotebookIntegrated() {
             </div>
           </TabsContent>
 
-          <TabsContent value="datasets" className="flex-1 overflow-auto p-4 mt-0">
+          <TabsContent value="datasets" className="p-4 mt-0 bg-[#0f1f38]">
             <h4 className="text-xs font-medium text-gray-400 mb-3">INDIA POST DATA</h4>
             <div className="space-y-2">
               {datasets && datasets.length > 0 ? (
@@ -512,7 +722,7 @@ export function MLNotebookIntegrated() {
             </div>
           </TabsContent>
 
-          <TabsContent value="models" className="flex-1 overflow-auto p-4 mt-0">
+          <TabsContent value="models" className="p-4 mt-0 bg-[#0f1f38]">
             <div className="space-y-2">
               {models && models.length > 0 ? (
                 models.map((model: any, index: number) => (
@@ -554,7 +764,7 @@ export function MLNotebookIntegrated() {
             </div>
           </TabsContent>
 
-          <TabsContent value="files" className="flex-1 overflow-auto p-4 mt-0">
+          <TabsContent value="files" className="p-4 mt-0 bg-[#0f1f38]">
             <h4 className="text-xs font-medium text-gray-400 mb-3">UPLOADED FILES</h4>
             <div className="space-y-2">
               {files && files.length > 0 ? (
@@ -589,7 +799,7 @@ export function MLNotebookIntegrated() {
             </div>
           </TabsContent>
 
-          <TabsContent value="env" className="flex-1 overflow-auto p-4 mt-0">
+          <TabsContent value="env" className="p-4 mt-0 bg-[#0f1f38]">
             <h4 className="text-xs font-medium text-gray-400 mb-3">ENVIRONMENT</h4>
             <div className="space-y-3">
               <div className="bg-[#1a2840]/50 border border-[#2a3441] rounded-lg p-3">
@@ -611,9 +821,9 @@ export function MLNotebookIntegrated() {
       </div>
 
       {/* Main Editor Area */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 min-h-[calc(100vh-72px)]">
         {/* Toolbar */}
-        <div className="h-14 bg-[#0f1f38] border-b border-[#1a2840] flex items-center justify-between px-6">
+        <div className="h-14 bg-[#0f1f38] border-b border-[#1a2840] flex items-center justify-between px-6 shrink-0">
           <div className="flex items-center gap-3">
             <input
               ref={fileInputRef}
@@ -623,13 +833,35 @@ export function MLNotebookIntegrated() {
               onChange={handleFileChange}
             />
             <FileCode className="w-5 h-5 text-[#F5C518]" />
-            <span className="text-gray-300 font-medium">
-              {notebooks[0]?.title || 'Notebook'}
-            </span>
+            {isEditingTitle ? (
+              <Input
+                ref={titleInputRef}
+                value={editingTitle}
+                onChange={(e) => setEditingTitle(e.target.value)}
+                onBlur={handleSaveTitle}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    handleSaveTitle();
+                  } else if (e.key === 'Escape') {
+                    handleCancelEditTitle();
+                  }
+                }}
+                className="h-8 w-48 bg-[#1a2840] border-[#2a3441] text-gray-300 text-sm"
+                autoFocus
+              />
+            ) : (
+              <span
+                className="text-gray-300 font-medium cursor-pointer hover:text-white transition-colors px-2 py-1 rounded hover:bg-[#1a2840]/50"
+                onClick={handleEditTitle}
+                title="Click to edit notebook name"
+              >
+                {notebooks[0]?.title || 'Notebook'}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-3">
-            <Select value={runtime} onValueChange={setRuntime}>
+            {/* <Select value={runtime} onValueChange={setRuntime}>
               <SelectTrigger className="w-32 h-9 bg-[#1a2840] border-[#2a3441] text-gray-300">
                 <SelectValue />
               </SelectTrigger>
@@ -638,9 +870,9 @@ export function MLNotebookIntegrated() {
                 <SelectItem value="gpu">GPU</SelectItem>
                 <SelectItem value="tpu">TPU</SelectItem>
               </SelectContent>
-            </Select>
+            </Select> */}
 
-            <Button
+            {/* <Button
               size="sm"
               variant="outline"
               onClick={handleRunAll}
@@ -649,7 +881,7 @@ export function MLNotebookIntegrated() {
             >
               <Play className="w-4 h-4 mr-2" />
               {loading ? 'Running...' : 'Run All'}
-            </Button>
+            </Button> */}
             <Button
               size="sm"
               variant="outline"
@@ -691,14 +923,8 @@ export function MLNotebookIntegrated() {
         </div>
 
         {/* Notebook Content */}
-        <div className="flex-1 overflow-auto">
-          <div className="max-w-5xl mx-auto p-6">
-            <div className="mb-6">
-              <h1 className="text-2xl text-white mb-2">
-                {notebooks[0]?.title || 'Notebook'}
-              </h1>
-            </div>
-
+        <div className="flex-1 bg-[#0B1B34]">
+          <div className="max-w-5xl mx-auto p-6 pb-12">
             <div className="space-y-4">
               {cells.map((cell) => (
                 <NotebookCell
@@ -725,7 +951,7 @@ export function MLNotebookIntegrated() {
               ))}
             </div>
 
-            <div className="mt-6 flex justify-center">
+            <div className="mt-6 mb-6 flex justify-center">
               <Button
                 variant="outline"
                 onClick={handleAddCell}
@@ -739,52 +965,8 @@ export function MLNotebookIntegrated() {
         </div>
       </div>
 
-      {/* Save Notebook Dialog */}
-      <Dialog open={showSaveDialog} onOpenChange={setShowSaveDialog}>
-        <DialogContent className="max-w-md bg-[#1a2840] border-[#2a3441]">
-          <DialogHeader>
-            <DialogTitle className="text-white">Save Notebook</DialogTitle>
-            <DialogDescription className="text-gray-400">
-              Enter a name for your notebook
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div>
-              <Label className="text-gray-300">Notebook Name</Label>
-              <Input
-                value={notebookName}
-                onChange={(e) => setNotebookName(e.target.value)}
-                placeholder="e.g., My Notebook"
-                className="mt-2 bg-[#0f1f38] border-[#2a3441] text-gray-300"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    handleSaveNotebookConfirm();
-                  }
-                }}
-                autoFocus
-              />
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <Button 
-              variant="outline" 
-              onClick={() => setShowSaveDialog(false)} 
-              className="flex-1 border-[#2a3441] text-gray-300"
-            >
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleSaveNotebookConfirm} 
-              className="flex-1 bg-[#C21807] hover:bg-[#A11505]"
-              disabled={loading}
-            >
-              <Save className="w-4 h-4 mr-2" />
-              Save
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
     </div>
   );
 }
+

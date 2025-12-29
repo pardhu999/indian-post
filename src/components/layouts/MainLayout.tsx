@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Bell, 
-  Share2, 
-  Home, 
-  Users, 
-  Settings as SettingsIcon, 
+import {
+  Bell,
+  Share2,
+  Home,
+  Users,
+  Settings as SettingsIcon,
   FileText,
   BarChart3,
   Database,
@@ -75,7 +75,7 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
   ];
 
   return (
-    <div className="min-h-screen bg-[#F4F6FA]">
+    <div className={`min-h-screen ${activePage === 'mlnotebook' ? 'bg-[#0B1B34]' : 'bg-[#F4F6FA]'}`}>
       {/* Top Navigation Bar */}
       <nav className="bg-white shadow-sm sticky top-0 z-50">
         <div className="flex items-center justify-between px-3 sm:px-6 h-[72px]">
@@ -98,7 +98,7 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
                   px-3 xl:px-4 py-2 rounded-full transition-all text-sm min-h-[44px]
                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C518]
                   ${activePage === item.id
-                    ? 'bg-black text-white' 
+                    ? 'bg-black text-white'
                     : 'text-gray-600 hover:bg-gray-100 active:scale-95'
                   }
                 `}
@@ -169,9 +169,9 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
         </div>
       </nav>
 
-      <div className="flex">
+      <div className={`flex ${activePage === 'mlnotebook' ? 'min-h-[calc(100vh-72px)]' : ''}`}>
         {/* Left Sidebar - Desktop Only */}
-        <aside className="hidden sm:flex w-16 bg-white shadow-sm min-h-[calc(100vh-72px)] flex-col items-center py-6 gap-3">
+        <aside className={`hidden sm:flex w-16 bg-white shadow-sm ${activePage === 'mlnotebook' ? 'min-h-[calc(100vh-72px)] shrink-0 sticky top-[72px] self-start' : 'min-h-[calc(100vh-72px)]'} flex-col items-center py-6 gap-3 z-10`}>
           <TooltipProvider delayDuration={300}>
             {sidebarIcons.map((item) => {
               const Icon = item.icon;
@@ -199,9 +199,9 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
               );
             })}
           </TooltipProvider>
-          
+         
           <div className="flex-1" />
-          
+         
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -227,7 +227,7 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 w-full overflow-x-hidden pb-20 lg:pb-0">
+        <main className={`flex-1 w-full overflow-x-hidden pb-20 lg:pb-0 ${activePage === 'mlnotebook' ? 'bg-[#0B1B34] min-w-0' : ''}`}>
           {children}
         </main>
       </div>
@@ -240,3 +240,4 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
     </div>
   );
 }
+

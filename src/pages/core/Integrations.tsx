@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Plus, Key, Shield, Database, Cloud, Zap, Mail, MessageSquare, CreditCard, Users, BarChart3, Code, Lock, Package, Settings, Filter, Edit2, Trash2, RefreshCw, Copy, Download, Upload, CheckCircle } from 'lucide-react';
+import { Search, Plus, Key, Shield, Database, Cloud, Zap, Mail, MessageSquare, CreditCard, Users, BarChart3, Code, Lock, Package, Settings, Filter, Edit2, Trash2, RefreshCw, Download, Upload, CheckCircle } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
@@ -2304,13 +2304,6 @@ export default function Integrations() {
                           ) : (
                             <><CheckCircle className="w-3 h-3 mr-1" /> Test</>
                           )}
-                        </Button>
-                        <Button 
-                          variant="outline" 
-                          size="sm"
-                          onClick={() => handleDuplicateCredential(cred)}
-                          className="hover:border-[#C21807] hover:text-[#C21807]">
-                          <Copy className="w-3 h-3 mr-1" /> Duplicate
                         </Button>
                         <Button 
                           variant="outline" 
