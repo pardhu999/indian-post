@@ -1,314 +1,279 @@
 /**
  * ML Notebook API
- * Integration with Python notebook backend
+ * Integration with ML Notebook backend for session management and code execution
  *
- * Backend example (from curl):
- * curl -X 'POST' \
- *   'http://192.168.100.202:8002/api/session' \
- *   -H 'accept: application/json' \
- *   -H 'Content-Type: application/json' \
- *   -d '{
- *   "action": "create_cell",
- *   "data": {
- *     "cell_type": "code",
- *     "source": "a = 5\nb = 3\nprint(a + b)"
- *   }
- * }'
+ * Default Backend:
+ *   http://192.168.100.120:8000
  */
 
+const DEFAULT_BASE_URL = 'http://192.168.100.120:8000';
 
-import { getMLNotebookUrl, SERVICE_URLS } from '../config/serviceUrls';
+/* =========================
+   Request / Response Types
+   ========================= */
 
-export interface MLNotebookCellData {
-  /**
-   * Type of the cell to create or manipulate
-   * e.g. "code", "markdown"
-   */
-  cell_type: string;
-  /**
-   * Source code / markdown content of the cell
-   */
-  source: string;
-}
-
-/**
- * Payload for creating a new notebook session
- * Mirrors:
- * {
- *   "action": "create_session"
- * }
- */
-export interface MLNotebookCreateSessionPayload {
-  action: 'create_session';
-}
-
-/**
- * Payload for creating a cell inside a notebook
- * Mirrors:
- * {
- *   "action": "create_cell",
- *   "data": { "cell_type": "...", "source": "..." }
- * }
- */
-export interface MLNotebookCreateCellPayload {
-  action: 'create_cell';
-  data: MLNotebookCellData;
-}
-
-export interface MLNotebookRunCellData {
-  /**
-   * ID of the cell to run (from create_cell response)
-   */
-  cell_id: number;
-  /**
-   * Code to execute for this cell
-   */
-  code: string;
-}
-
-export interface MLNotebookRunCellPayload {
-  action: 'run_cell';
-  data: MLNotebookRunCellData;
+export interface MLNotebookSessionRequest {
+  /** Action name like: create_session, create_cell, run_cell, etc */
+  action: string;
+  /** Payload data required for the action */
+  data: Record<string, any>;
 }
 
 export interface MLNotebookSessionResponse {
-  session_id: string;
-  notebook_id: number;
-  status: string;
-}
-
-export interface MLNotebookCellCreateResponse {
-  cell_id: number;
-  status: string;
-}
-
-export interface MLNotebookRunCellResponse {
-  execution_id: number;
-  output: string;
-  error: string;
-  status: string;
+  success?: boolean;
+  message?: string;
+  session_id?: string;
+  result?: any;
+  output?: string;
+  error?: string;
+  [key: string]: any;
 }
 
 export interface MLNotebookUploadResponse {
-  status: string;
-  filename: string;
-  path: string;
+  success?: boolean;
+  message?: string;
+  filename?: string;
+  file_path?: string;
+  file_id?: string;
+  file_size?: number;
+  file_type?: string;
+  uploaded_at?: string;
+  [key: string]: any;
 }
 
-export interface MLNotebookFileInfo {
-  name: string;
-  size: number;
-  is_notebook: boolean;
+export interface MLNotebookDataResponse {
+  session_id?: string;
+  title?: string;
+  cells?: any[];
+  files?: any[];
+  created_at?: string;
+  updated_at?: string;
+  metadata?: Record<string, any>;
+  [key: string]: any;
+}
+
+export interface MLNotebookListItem {
+  id?: number;
+  session_id?: string;
+  title?: string;
+  created_at?: string;
+  updated_at?: string;
+  cells_count?: number;
+  files_count?: number;
+  [key: string]: any;
+}
+
+export interface MLNotebooksListResponse {
+  notebooks?: MLNotebookListItem[];
+  data?: MLNotebookListItem[];
+  count?: number;
+  [key: string]: any;
+}
+
+export interface MLNotebookFileItem {
+  id?: string;
+  file_id?: string;
+  filename?: string;
+  file_path?: string;
+  file_size?: number;
+  file_type?: string;
+  uploaded_at?: string;
+  [key: string]: any;
 }
 
 export interface MLNotebookFilesResponse {
-  files: MLNotebookFileInfo[];
-}
-
-export interface MLNotebookSummary {
-  id: number;
-  session_id: string;
-  title: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface MLNotebookListResponse {
-  notebooks: MLNotebookSummary[];
-}
-
-export interface MLNotebookCell {
-  id: number;
-  cell_type: string;
-  source: string;
-  output: string | null;
-  order_index: number;
-}
-
-export interface MLNotebookDetail {
-  id: number;
-  title: string;
-  created_at: string;
-  updated_at: string;
-  cells: MLNotebookCell[];
-}
-
-export interface MLNotebookDetailResponse {
-  notebook: MLNotebookDetail;
+  files?: MLNotebookFileItem[];
+  data?: MLNotebookFileItem[];
+  count?: number;
+  [key: string]: any;
 }
 
 export interface MLNotebookApiConfig {
-  /**
-   * Full base URL of the ML notebook backend,
-   * e.g. "http://192.168.100.202:8002"
-   *
-   * Defaults to the service URL from gateway.
-   */
   baseUrl?: string;
 }
 
-/**
- * Get ML Notebook service base URL
- * Uses cached URL if available, otherwise fetches from gateway
- */
-async function getMLNotebookServiceUrl(): Promise<string> {
-  // Try cached URL first for performance
-  if (SERVICE_URLS.ML_NOTEBOOK) {
-    return SERVICE_URLS.ML_NOTEBOOK;
+/* =========================
+   Helper
+   ========================= */
+
+async function parseJsonSafe<T>(response: Response): Promise<T> {
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    return (await response.json()) as T;
   }
-  // Fallback to fetching from gateway
-  return await getMLNotebookUrl();
+  return {} as T;
 }
 
+/* =========================
+   API Wrapper
+   ========================= */
 
-/**
- * Simple wrapper over fetch specifically for the ML Notebook backend.
- * This intentionally does NOT use the shared apiClient because it targets
- * a different host/base path.
- */
 export const mlNotebookApi = {
-  /**
-   * Create or update notebook session / cell.
-   *
-   * Mirrors:
-   * curl -X 'POST' \
-   *   'http://192.168.100.202:8002/api/session' \
-   *   -H 'accept: application/json' \
-   *   -H 'Content-Type: application/json' \
-   *   -d '{ "action": "...", "data": { ... } }'
-   */
+  /* -------- Session -------- */
+
   async session(
-    payload: MLNotebookCreateSessionPayload,
+    payload: MLNotebookSessionRequest,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookSessionResponse> {
-    const baseUrl = config?.baseUrl ?? await getMLNotebookServiceUrl();
-    const url = `${baseUrl}/api/session`;
+    const url = `${config?.baseUrl ?? DEFAULT_BASE_URL}/api/session`;
 
     const response = await fetch(url, {
       method: 'POST',
       headers: {
-        accept: 'application/json',
+        Accept: 'application/json',
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(payload),
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
       throw new Error(
-        `ML Notebook session request failed: ${response.status} ${response.statusText} - ${errorText}`
+        `Session API failed (${response.status}): ${await response.text()}`
       );
     }
 
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      return (await response.json()) as MLNotebookSessionResponse;
-    }
-
-    throw new Error('ML Notebook API returned non-JSON response');
+    return parseJsonSafe<MLNotebookSessionResponse>(response);
   },
 
-  /**
-   * Create a cell in an existing notebook session.
-   *
-   * Mirrors:
-   * curl -X 'POST' \
-   *   'http://192.168.100.202:8002/api/notebook/{session_id}' \
-   *   -H 'accept: application/json' \
-   *   -H 'Content-Type: application/json' \
-   *   -d '{ "action": "create_cell", "data": { ... } }'
-   */
+  async deleteSession(
+    sessionId: string,
+    config?: MLNotebookApiConfig
+  ): Promise<{ success?: boolean; message?: string }> {
+    const url = `${config?.baseUrl ?? DEFAULT_BASE_URL}/api/session/${sessionId}`;
+
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: { Accept: 'application/json' },
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Delete session failed (${response.status}): ${await response.text()}`
+      );
+    }
+
+    if (response.status === 204) {
+      return { success: true, message: 'Session deleted successfully' };
+    }
+
+    return parseJsonSafe(response);
+  },
+
+  /* -------- Notebooks -------- */
+
+  async getNotebooks(
+    config?: MLNotebookApiConfig
+  ): Promise<MLNotebooksListResponse> {
+    const url = `${config?.baseUrl ?? DEFAULT_BASE_URL}/api/notebooks`;
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Get notebooks failed (${response.status}): ${await response.text()}`
+      );
+    }
+
+    return parseJsonSafe<MLNotebooksListResponse>(response);
+  },
+
+  async getNotebook(
+    sessionId: string,
+    config?: MLNotebookApiConfig
+  ): Promise<MLNotebookDataResponse> {
+    const url = `${config?.baseUrl ?? DEFAULT_BASE_URL}/api/notebook/${sessionId}`;
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Get notebook failed (${response.status}): ${await response.text()}`
+      );
+    }
+
+    return parseJsonSafe<MLNotebookDataResponse>(response);
+  },
+
   async notebook(
     sessionId: string,
-    payload: MLNotebookCreateCellPayload,
+    payload: MLNotebookSessionRequest,
     config?: MLNotebookApiConfig
-  ): Promise<MLNotebookCellCreateResponse> {
-    const baseUrl = config?.baseUrl ?? await getMLNotebookServiceUrl();
-    const url = `${baseUrl}/api/notebook/${sessionId}`;
+  ): Promise<MLNotebookSessionResponse> {
+    const url = `${config?.baseUrl ?? DEFAULT_BASE_URL}/api/notebook/${sessionId}`;
 
     const response = await fetch(url, {
       method: 'POST',
       headers: {
-        accept: 'application/json',
+        Accept: 'application/json',
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(payload),
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
       throw new Error(
-        `ML Notebook cell request failed: ${response.status} ${response.statusText} - ${errorText}`
+        `Notebook action failed (${response.status}): ${await response.text()}`
       );
     }
 
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      return (await response.json()) as MLNotebookCellCreateResponse;
-    }
-
-    throw new Error('ML Notebook API returned non-JSON response');
+    return parseJsonSafe<MLNotebookSessionResponse>(response);
   },
 
-  /**
-   * Run an existing cell in a notebook session.
-   *
-   * Mirrors:
-   * curl -X 'POST' \
-   *   'http://192.168.100.202:8002/api/notebook/{session_id}' \
-   *   -H 'accept: application/json' \
-   *   -H 'Content-Type: application/json' \
-   *   -d '{ "action": "run_cell", "data": { "cell_id": 200, "code": "a=..." } }'
-   */
   async runCell(
     sessionId: string,
-    payload: MLNotebookRunCellPayload,
+    cellId: string | number,
+    code: string,
+    stdin?: string,
     config?: MLNotebookApiConfig
-  ): Promise<MLNotebookRunCellResponse> {
-    const baseUrl = config?.baseUrl ?? await getMLNotebookServiceUrl();
-    const url = `${baseUrl}/api/notebook/${sessionId}`;
+  ): Promise<MLNotebookSessionResponse> {
+    const url = `${config?.baseUrl ?? DEFAULT_BASE_URL}/api/notebook/${sessionId}`;
+
+    const payload: MLNotebookSessionRequest = {
+      action: 'run_cell',
+      data: {
+        session_id: sessionId,
+        cell_id: cellId,
+        code: code,
+      },
+    };
+
+    // Include stdin if provided
+    if (stdin !== undefined && stdin !== null && stdin !== '') {
+      payload.data.stdin = stdin;
+    }
 
     const response = await fetch(url, {
       method: 'POST',
       headers: {
-        accept: 'application/json',
+        Accept: 'application/json',
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(payload),
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
       throw new Error(
-        `ML Notebook run_cell request failed: ${response.status} ${response.statusText} - ${errorText}`
+        `Run cell failed (${response.status}): ${await response.text()}`
       );
     }
 
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      return (await response.json()) as MLNotebookRunCellResponse;
-    }
-
-    throw new Error('ML Notebook API returned non-JSON response');
+    return parseJsonSafe<MLNotebookSessionResponse>(response);
   },
 
-  /**
-   * Upload a file (e.g., PDF) to be associated with a notebook session.
-   *
-   * Mirrors:
-   * curl -X 'POST' \
-   *   'http://192.168.100.202:8002/api/upload/{session_id}' \
-   *   -H 'accept: application/json' \
-   *   -H 'Content-Type: multipart/form-data' \
-   *   -F 'file=@Running-notes--devops.pdf;type=application/pdf'
-   */
-  async upload(
+  /* -------- Files -------- */
+
+  async uploadFile(
     sessionId: string,
     file: File,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookUploadResponse> {
-    const baseUrl = config?.baseUrl ?? await getMLNotebookServiceUrl();
-    const url = `${baseUrl}/api/upload/${sessionId}`;
+    const url = `${config?.baseUrl ?? DEFAULT_BASE_URL}/api/upload/${sessionId}`;
 
     const formData = new FormData();
     formData.append('file', file);
@@ -316,144 +281,40 @@ export const mlNotebookApi = {
     const response = await fetch(url, {
       method: 'POST',
       headers: {
-        accept: 'application/json',
-        // NOTE: let the browser set the multipart/form-data boundary
+        Accept: 'application/json',
+        // DO NOT set Content-Type manually for FormData
       },
       body: formData,
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
       throw new Error(
-        `ML Notebook upload request failed: ${response.status} ${response.statusText} - ${errorText}`
+        `File upload failed (${response.status}): ${await response.text()}`
       );
     }
 
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      return (await response.json()) as MLNotebookUploadResponse;
-    }
-
-    throw new Error('ML Notebook API returned non-JSON response');
+    return parseJsonSafe<MLNotebookUploadResponse>(response);
   },
 
-  /**
-   * List files associated with a notebook session.
-   *
-   * Mirrors:
-   * curl -X 'GET' \
-   *   'http://192.168.100.202:8002/api/files/{session_id}' \
-   *   -H 'accept: application/json'
-   */
-  async listFiles(
+  async getFiles(
     sessionId: string,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookFilesResponse> {
-    const baseUrl = config?.baseUrl ?? await getMLNotebookServiceUrl();
-    const url = `${baseUrl}/api/files/${sessionId}`;
+    const url = `${config?.baseUrl ?? DEFAULT_BASE_URL}/api/files/${sessionId}`;
 
     const response = await fetch(url, {
       method: 'GET',
-      headers: {
-        accept: 'application/json',
-      },
+      headers: { Accept: 'application/json' },
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
       throw new Error(
-        `ML Notebook files request failed: ${response.status} ${response.statusText} - ${errorText}`
+        `Get files failed (${response.status}): ${await response.text()}`
       );
     }
 
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      return (await response.json()) as MLNotebookFilesResponse;
-    }
-
-    throw new Error('ML Notebook API returned non-JSON response');
-  },
-
-  /**
-   * List all notebooks.
-   *
-   * Mirrors:
-   * curl -X 'GET' \
-   *   'http://192.168.100.202:8002/api/notebooks' \
-   *   -H 'accept: application/json'
-   */
-  async listNotebooks(
-    config?: MLNotebookApiConfig
-  ): Promise<MLNotebookListResponse> {
-    const baseUrl = config?.baseUrl ?? await getMLNotebookServiceUrl();
-    const url = `${baseUrl}/api/notebooks`;
-
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        accept: 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      // If the endpoint is not implemented on the backend yet, gracefully
-      // fall back to an empty list instead of throwing.
-      if (response.status === 404) {
-        return { notebooks: [] };
-      }
-
-      const errorText = await response.text();
-      throw new Error(
-        `ML Notebook list notebooks request failed: ${response.status} ${response.statusText} - ${errorText}`
-      );
-    }
-
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      return (await response.json()) as MLNotebookListResponse;
-    }
-
-    throw new Error('ML Notebook API returned non-JSON response');
-  },
-
-  /**
-   * Get a single notebook (with cells) by session id.
-   *
-   * Mirrors:
-   * curl -X 'GET' \
-   *   'http://192.168.100.202:8002/api/notebook/{session_id}' \
-   *   -H 'accept: application/json'
-   */
-  async getNotebook(
-    sessionId: string,
-    config?: MLNotebookApiConfig
-  ): Promise<MLNotebookDetailResponse> {
-    const baseUrl = config?.baseUrl ?? await getMLNotebookServiceUrl();
-    const url = `${baseUrl}/api/notebook/${sessionId}`;
-
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        accept: 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(
-        `ML Notebook detail request failed: ${response.status} ${response.statusText} - ${errorText}`
-      );
-    }
-
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      return (await response.json()) as MLNotebookDetailResponse;
-    }
-
-    throw new Error('ML Notebook API returned non-JSON response');
+    return parseJsonSafe<MLNotebookFilesResponse>(response);
   },
 };
 
 export default mlNotebookApi;
-
- 
