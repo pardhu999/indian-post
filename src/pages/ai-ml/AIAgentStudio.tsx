@@ -493,6 +493,14 @@ export function AIAgentStudio() {
             <Textarea
               value={userRequest}
               onChange={(e) => setUserRequest(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  if (!isBuilding && userRequest.trim()) {
+                    handleBuildAgent();
+                  }
+                }
+              }}
               placeholder="Describe your AI agent in natural language...&#10;&#10;Example:&#10;Create a customer support agent for India Post that can:&#10;- Answer tracking queries&#10;- Handle complaints with empathy&#10;- Provide information about postal services&#10;- Escalate complex issues to human agents&#10;- Integrate with our CRM and tracking systems"
               className="min-h-[240px] mb-4 text-sm"
               disabled={isBuilding}

@@ -558,6 +558,118 @@ export const credentialDefinitions: CredentialDefinition[] = [
  
 
   // === Microsoft Services ===
+  {
+    id: 'outlook-mail-oauth2',
+    name: 'Outlook Mail OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Access Outlook Mail for sending and reading emails',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/microsoft/callback' },
+    ],
+   
+  },
+  {
+    id: 'outlook-calendar-oauth2',
+    name: 'Outlook Calendar OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Manage Outlook Calendar events and meetings',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'https://graph.microsoft.com/Calendars.ReadWrite' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/microsoft/callback' },
+    ],
+    
+  },
+  {
+    id: 'onedrive-oauth2',
+    name: 'OneDrive OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Access OneDrive files and folders',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'https://graph.microsoft.com/Files.ReadWrite.All' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/microsoft/callback' },
+    ],
+   
+  },
+  {
+    id: 'microsoft-word-oauth2',
+    name: 'Microsoft Word OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Create and edit Microsoft Word documents',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'https://graph.microsoft.com/Files.ReadWrite.All' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/microsoft/callback' },
+    ],
+    
+  },
+  {
+    id: 'microsoft-excel-oauth2',
+    name: 'Microsoft Excel OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Read and write Microsoft Excel spreadsheets',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'https://graph.microsoft.com/Files.ReadWrite.All' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/microsoft/callback' },
+    ],
+   
+  },
+  {
+    id: 'microsoft-teams-oauth2',
+    name: 'Microsoft Teams OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Access Microsoft Teams for messaging and collaboration',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'https://graph.microsoft.com/Team.ReadWrite.All' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/microsoft/callback' },
+    ],
+ 
+  },
+  {
+    id: 'microsoft-tasks-oauth2',
+    name: 'Microsoft Tasks OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Access Microsoft To Do and Planner tasks',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'https://graph.microsoft.com/Tasks.ReadWrite' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/microsoft/callback' },
+    ],
+   
+  },
+  {
+    id: 'sharepoint-oauth2',
+    name: 'SharePoint OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Access SharePoint sites, lists, and documents',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'https://graph.microsoft.com/Sites.ReadWrite.All' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/microsoft/callback' },
+    ],
+   
+  },
  
 
   // === CRM Services ===
@@ -644,6 +756,7 @@ export const credentialCategories = [
   'Google Services',
   'Marketing',
   'Messaging',
+  'Microsoft Services',
   'Payment',
   'Productivity',
   'Social Media',

@@ -2298,39 +2298,12 @@ export async function createGoogleServiceOAuthCredential(
   serviceKey: string,
   payload: GoogleServiceOAuthCredentialRequest
 ): Promise<GoogleServiceOAuthCredentialResponse> {
-  const baseUrl = await getIntegrationsServiceUrl();
-  const url = `${baseUrl}/google/oauth-credentials?service_key=${encodeURIComponent(serviceKey)}`;
-
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-  } catch (error) {
-    throw new ApiError(
-      'Unable to reach Google OAuth credentials service. Please check your network connection.',
-      0,
-      'NETWORK_ERROR'
-    );
-  }
-
-  const isJson = response.headers.get('content-type')?.includes('application/json');
-  const data = isJson ? await response.json() : await response.text();
-
-  if (!response.ok) {
-    const message =
-      (data && (data.message || data.error)) ||
-      `Google OAuth credential creation failed with status ${response.status}`;
-
-    throw new ApiError(message, response.status, 'GOOGLE_OAUTH_ERROR', data?.errors);
-  }
-
-  return data as GoogleServiceOAuthCredentialResponse;
+  // POST method removed
+  throw new ApiError(
+    'Google OAuth credential creation is not available.',
+    0,
+    'GOOGLE_OAUTH_ERROR'
+  );
 }
 
 /**
@@ -2578,7 +2551,6 @@ export default {
   testGitHubCredential,
   createGitLabCredential,
   testGitLabCredential,
-  createGoogleServiceOAuthCredential,
   testGoogleServiceOAuthCredential,
   createPayPalCredential,
   testPayPalCredential,
