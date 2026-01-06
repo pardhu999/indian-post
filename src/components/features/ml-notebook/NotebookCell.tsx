@@ -170,18 +170,20 @@ export function NotebookCell({
         {!collapsed && (
           <>
             {/* Cell Input */}
-            <div className="relative">
-              <div className="absolute left-0 top-0 bottom-0 w-12 bg-[#0f1621] border-r border-[#2a3441] flex items-start justify-center pt-3">
-                <span className="text-xs text-gray-600">In [{id}]</span>
+            <div className="relative overflow-hidden">
+              <div className="absolute left-0 top-0 bottom-0 w-12 bg-[#0f1621] border-r border-[#2a3441] flex items-start justify-center pt-3 z-10">
+                <span className="text-xs text-gray-600">In</span>
               </div>
-              <textarea
-                value={localContent}
-                onChange={handleContentChange}
-                onKeyDown={handleKeyDown}
-                className="w-full bg-transparent text-gray-300 font-mono text-sm p-4 pl-14 resize-none focus:outline-none min-h-[100px]"
-                spellCheck={false}
-                style={{ fontFamily: 'monospace' }}
-              />
+              <div className="pl-14 overflow-hidden">
+                <textarea
+                  value={localContent}
+                  onChange={handleContentChange}
+                  onKeyDown={handleKeyDown}
+                  className="w-full bg-transparent text-gray-300 font-mono text-sm p-4 resize-none focus:outline-none min-h-[100px] max-h-[500px] overflow-y-auto"
+                  spellCheck={false}
+                  style={{ fontFamily: 'monospace' }}
+                />
+              </div>
             </div>
 
             {/* Value input row shown after Run is clicked, only for cells using input() */}
@@ -189,7 +191,7 @@ export function NotebookCell({
               <div className="border-t border-[#2a3441]">
                 <div className="relative">
                   <div className="absolute left-0 top-0 bottom-0 w-12 bg-[#0f1621] border-r border-[#2a3441] flex items-start justify-center pt-3">
-                    <span className="text-xs text-gray-600">In [{id}]</span>
+                    <span className="text-xs text-gray-600">In</span>
                   </div>
                   <div className="pl-14 pr-4 py-3 flex items-center gap-3">
                     <span className="text-xs text-gray-400">Input value</span>
@@ -211,12 +213,14 @@ export function NotebookCell({
             {/* Cell Output */}
             {output && (
               <div className="border-t border-[#2a3441]">
-                <div className="relative">
-                  <div className="absolute left-0 top-0 bottom-0 w-12 bg-[#0f1621] border-r border-[#2a3441] flex items-start justify-center pt-3">
-                    <span className="text-xs text-gray-600">Out [{id}]</span>
+                <div className="relative overflow-hidden">
+                  <div className="absolute left-0 top-0 bottom-0 w-12 bg-[#0f1621] border-r border-[#2a3441] flex items-start justify-center pt-3 z-10">
+                    <span className="text-xs text-gray-600">Out</span>
                   </div>
-                  <div className="p-4 pl-14 text-sm text-gray-300 font-mono bg-[#0f1621]">
-                    <pre className="whitespace-pre-wrap">{output}</pre>
+                  <div className="pl-14 overflow-hidden">
+                    <div className="p-4 text-sm text-gray-300 font-mono bg-[#0f1621] max-h-[500px] overflow-y-auto">
+                      <pre className="whitespace-pre-wrap m-0">{output}</pre>
+                    </div>
                   </div>
                 </div>
               </div>
