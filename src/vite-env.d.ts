@@ -30,3 +30,5 @@ declare module '*.webp' {
   export default value;
 }
 
+declare module 'react-dom/client';
+

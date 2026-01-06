@@ -1,9 +1,12 @@
-import React, { useState } from 'react';
-import { Routes, Route, useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Routes, Route, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { MainLayout } from './components/layouts/MainLayout';
 import { Toaster } from './components/ui/sonner';
 import Component1440WDark from "./imports/1440WDark-enhanced";
+
+// Auth Pages
+import { Login } from './pages/auth/Login';
 
 // Core Pages
 import { Dashboard } from './pages/core/Dashboard';
@@ -59,17 +62,117 @@ import { AIAgentLoadingScreen } from './components/loading/AIAgentLoadingScreen'
 import { MLNotebookLoadingScreen } from './components/loading/MLNotebookLoadingScreen';
 import { DatabaseLoadingScreen } from './components/loading/DatabaseLoadingScreen';
 
+// Helper function to get visited modules from localStorage
+const getVisitedModules = (): Set<string> => {
+  try {
+    const visited = localStorage.getItem('visitedModules');
+    return visited ? new Set(JSON.parse(visited)) : new Set();
+  } catch {
+    return new Set();
+  }
+};
+
+// Helper function to mark a module as visited
+const markModuleAsVisited = (module: string) => {
+  try {
+    const visited = getVisitedModules();
+    visited.add(module);
+    localStorage.setItem('visitedModules', JSON.stringify(Array.from(visited)));
+  } catch {
+    // Ignore localStorage errors
+  }
+};
+
+// Helper function to check if a module has been visited
+const hasModuleBeenVisited = (module: string): boolean => {
+  return getVisitedModules().has(module);
+};
+
+// Helper function to clear visited modules (called on login/logout)
+export const clearVisitedModules = () => {
+  try {
+    localStorage.removeItem('visitedModules');
+  } catch {
+    // Ignore localStorage errors
+  }
+};
+
 // Navigation wrapper component
 function NavigationWrapper({ children }: { children: (navigate: (page: string, params?: any) => void) => React.ReactNode }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [isLoading, setIsLoading] = useState(false);
   const [loadingPageId, setLoadingPageId] = useState('');
+  const [previousPath, setPreviousPath] = useState<string | null>(null);
+  const [isNavigating, setIsNavigating] = useState(false);
+
+  // Check if current route needs loading screen when route changes (for direct URL navigation)
+  useEffect(() => {
+    const currentPath = location.pathname;
+    
+    // Skip if we're already navigating (handled by handleNavigate)
+    if (isNavigating) {
+      setIsNavigating(false);
+      setPreviousPath(currentPath);
+      return;
+    }
+    
+    // Only check if path actually changed
+    if (previousPath === currentPath) return;
+    
+    // Skip on initial mount - only show loading when actively navigating
+    if (previousPath === null) {
+      setPreviousPath(currentPath);
+      return;
+    }
+    
+    const path = currentPath.replace('/', '').split('/')[0]; // Get first segment
+    const loadingPages = ['mlnotebook', 'agents', 'database'];
+    const pageId = loadingPages.find(page => path === page);
+    
+    // Show loading if navigating TO a loading page that hasn't been visited
+    // This handles direct URL navigation and browser back/forward
+    if (pageId && !hasModuleBeenVisited(pageId)) {
+      setLoadingPageId(pageId);
+      setIsLoading(true);
+      
+      // Simulate loading time (5-10 seconds for AI/ML/Database modules to show background processing)
+      const loadingDuration = 5000 + Math.random() * 5000; // 5-10 seconds
+      
+      setTimeout(() => {
+        // Mark module as visited
+        markModuleAsVisited(pageId);
+        
+        // Fade out loading screen
+        setTimeout(() => {
+          setIsLoading(false);
+          setLoadingPageId('');
+        }, 300);
+      }, loadingDuration);
+    }
+    
+    setPreviousPath(currentPath);
+  }, [location.pathname, previousPath, isNavigating]);
 
   const handleNavigate = (page: string, params?: any) => {
     // Define pages that should show loading screen with their specific loaders
     const loadingPages = ['mlnotebook', 'agents', 'database'];
     
-    if (loadingPages.includes(page)) {
+    // Build URL with params
+    let url = `/${page}`;
+    if (params) {
+      const searchParams = new URLSearchParams();
+      Object.entries(params).forEach(([key, value]) => {
+        if (value) searchParams.set(key, String(value));
+      });
+      if (searchParams.toString()) {
+        url += `?${searchParams.toString()}`;
+      }
+    }
+    
+    if (loadingPages.includes(page) && !hasModuleBeenVisited(page)) {
+      // First time visiting this module - show loading screen
+      setIsNavigating(true);
       setLoadingPageId(page);
       setIsLoading(true);
       
@@ -77,17 +180,10 @@ function NavigationWrapper({ children }: { children: (navigate: (page: string, p
       const loadingDuration = 5000 + Math.random() * 5000; // 5-10 seconds
       
       setTimeout(() => {
-        // Build URL with params
-        let url = `/${page}`;
-        if (params) {
-          const searchParams = new URLSearchParams();
-          Object.entries(params).forEach(([key, value]) => {
-            if (value) searchParams.set(key, String(value));
-          });
-          if (searchParams.toString()) {
-            url += `?${searchParams.toString()}`;
-          }
-        }
+        // Mark module as visited
+        markModuleAsVisited(page);
+        
+        // Navigate to the page
         navigate(url);
         
         // Fade out loading screen
@@ -97,17 +193,7 @@ function NavigationWrapper({ children }: { children: (navigate: (page: string, p
         }, 300);
       }, loadingDuration);
     } else {
-      // Build URL with params
-      let url = `/${page}`;
-      if (params) {
-        const searchParams = new URLSearchParams();
-        Object.entries(params).forEach(([key, value]) => {
-          if (value) searchParams.set(key, String(value));
-        });
-        if (searchParams.toString()) {
-          url += `?${searchParams.toString()}`;
-        }
-      }
+      // Module already visited or not a loading page - navigate directly
       navigate(url);
     }
   };
@@ -180,13 +266,104 @@ function LandingPage() {
 }
 
 // Page wrapper with navigation
-function PageWrapper({ children }: { children: React.ReactNode; onNavigate?: (page: string, params?: any) => void }) {
+function PageWrapper({ children, onNavigate: _onNavigate }: { children: React.ReactNode; onNavigate?: (page: string, params?: any) => void }) {
   return <>{children}</>;
+}
+
+// =====================
+// Route helper components
+// =====================
+
+function DbManagerRoute() {
+  const [searchParams] = useSearchParams();
+
+  return (
+    <NavigationWrapper>
+      {(navigate) => (
+        <MainLayout activePage="dbmanager" onPageChange={(page) => navigate(page)}>
+          <PageWrapper onNavigate={navigate}>
+            <DatabaseManagement
+              onNavigate={navigate}
+              connectionId={searchParams.get('connectionId') || undefined}
+              connectionName={searchParams.get('connectionName') || undefined}
+              dbType={searchParams.get('dbType') || undefined}
+              dbTypeId={searchParams.get('dbTypeId') || undefined}
+              host={searchParams.get('host') || undefined}
+              port={searchParams.get('port') || undefined}
+            />
+          </PageWrapper>
+        </MainLayout>
+      )}
+    </NavigationWrapper>
+  );
+}
+
+function TableViewerRoute() {
+  const [searchParams] = useSearchParams();
+
+  return (
+    <NavigationWrapper>
+      {(navigate) => (
+        <MainLayout activePage="table-viewer" onPageChange={(page) => navigate(page)}>
+          <PageWrapper onNavigate={navigate}>
+            <TableViewer
+              onNavigate={navigate}
+              connectionId={searchParams.get('connectionId') || undefined}
+              connectionName={searchParams.get('connectionName') || undefined}
+              dbType={searchParams.get('dbType') || undefined}
+              tableName={searchParams.get('tableName') || undefined}
+            />
+          </PageWrapper>
+        </MainLayout>
+      )}
+    </NavigationWrapper>
+  );
+}
+
+function DepartmentDetailRoute() {
+  const [searchParams] = useSearchParams();
+
+  return (
+    <NavigationWrapper>
+      {(navigate) => (
+        <MainLayout activePage="department-detail" onPageChange={(page) => navigate(page)}>
+          <PageWrapper onNavigate={navigate}>
+            <DepartmentDetail
+              onNavigate={navigate}
+              departmentId={searchParams.get('departmentId') || undefined}
+            />
+          </PageWrapper>
+        </MainLayout>
+      )}
+    </NavigationWrapper>
+  );
+}
+
+function PerformanceDetailRoute() {
+  const [searchParams] = useSearchParams();
+
+  return (
+    <NavigationWrapper>
+      {(navigate) => (
+        <MainLayout activePage="performance-detail" onPageChange={(page) => navigate(page)}>
+          <PageWrapper onNavigate={navigate}>
+            <PerformanceDetail
+              onNavigate={navigate}
+              metricId={searchParams.get('metricId') || undefined}
+            />
+          </PageWrapper>
+        </MainLayout>
+      )}
+    </NavigationWrapper>
+  );
 }
 
 export default function App() {
   return (
     <Routes>
+      {/* Auth Pages */}
+      <Route path="/login" element={<Login />} />
+
       {/* Landing Page */}
       <Route path="/" element={<LandingPage />} />
       <Route path="/landing" element={<LandingPage />} />
@@ -385,61 +562,15 @@ export default function App() {
             {(navigate) => (
               <MainLayout activePage="database-old" onPageChange={(page) => navigate(page)}>
                 <PageWrapper onNavigate={navigate}>
-                  <DatabaseHubSplitPane onNavigate={navigate} />
+                  <DatabaseHubSplitPane />
                 </PageWrapper>
               </MainLayout>
             )}
           </NavigationWrapper>
         } 
       />
-      <Route 
-        path="/dbmanager" 
-        element={
-          <NavigationWrapper>
-            {(navigate) => {
-              const [searchParams] = useSearchParams();
-              return (
-                <MainLayout activePage="dbmanager" onPageChange={(page) => navigate(page)}>
-                  <PageWrapper onNavigate={navigate}>
-                    <DatabaseManagement 
-                      onNavigate={navigate}
-                      connectionId={searchParams.get('connectionId') || undefined}
-                      connectionName={searchParams.get('connectionName') || undefined}
-                      dbType={searchParams.get('dbType') || undefined}
-                      dbTypeId={searchParams.get('dbTypeId') || undefined}
-                      host={searchParams.get('host') || undefined}
-                      port={searchParams.get('port') || undefined}
-                    />
-                  </PageWrapper>
-                </MainLayout>
-              );
-            }}
-          </NavigationWrapper>
-        } 
-      />
-      <Route 
-        path="/table-viewer" 
-        element={
-          <NavigationWrapper>
-            {(navigate) => {
-              const [searchParams] = useSearchParams();
-              return (
-                <MainLayout activePage="table-viewer" onPageChange={(page) => navigate(page)}>
-                  <PageWrapper onNavigate={navigate}>
-                    <TableViewer 
-                      onNavigate={navigate} 
-                      connectionId={searchParams.get('connectionId') || undefined}
-                      connectionName={searchParams.get('connectionName') || undefined}
-                      dbType={searchParams.get('dbType') || undefined}
-                      tableName={searchParams.get('tableName') || undefined}
-                    />
-                  </PageWrapper>
-                </MainLayout>
-              );
-            }}
-          </NavigationWrapper>
-        } 
-      />
+      <Route path="/dbmanager" element={<DbManagerRoute />} />
+      <Route path="/table-viewer" element={<TableViewerRoute />} />
 
       {/* Complaints */}
       <Route 
@@ -486,46 +617,8 @@ export default function App() {
           </NavigationWrapper>
         } 
       />
-      <Route 
-        path="/department-detail" 
-        element={
-          <NavigationWrapper>
-            {(navigate) => {
-              const [searchParams] = useSearchParams();
-              return (
-                <MainLayout activePage="department-detail" onPageChange={(page) => navigate(page)}>
-                  <PageWrapper onNavigate={navigate}>
-                    <DepartmentDetail 
-                      onNavigate={navigate} 
-                      departmentId={searchParams.get('departmentId') || undefined}
-                    />
-                  </PageWrapper>
-                </MainLayout>
-              );
-            }}
-          </NavigationWrapper>
-        } 
-      />
-      <Route 
-        path="/performance-detail" 
-        element={
-          <NavigationWrapper>
-            {(navigate) => {
-              const [searchParams] = useSearchParams();
-              return (
-                <MainLayout activePage="performance-detail" onPageChange={(page) => navigate(page)}>
-                  <PageWrapper onNavigate={navigate}>
-                    <PerformanceDetail 
-                      onNavigate={navigate} 
-                      metricId={searchParams.get('metricId') || undefined}
-                    />
-                  </PageWrapper>
-                </MainLayout>
-              );
-            }}
-          </NavigationWrapper>
-        } 
-      />
+      <Route path="/department-detail" element={<DepartmentDetailRoute />} />
+      <Route path="/performance-detail" element={<PerformanceDetailRoute />} />
 
       {/* Mail & Logistics */}
       <Route 

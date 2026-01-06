@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Activity, Terminal, TrendingUp, Cpu, HardDrive } from 'lucide-react';
+import { Activity, Terminal, TrendingUp, Cpu } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../ui/tabs';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { LineChart, Line, ResponsiveContainer } from 'recharts';
 
 const trainingData = [
   { epoch: 1, loss: 0.85, accuracy: 0.72 },

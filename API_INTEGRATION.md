@@ -17,29 +17,31 @@ The API integration is organized in a scalable, maintainable structure that foll
 ```
 src/api/
 ├── config/
-│   ├── client.ts          # Axios instance with interceptors
-│   └── constants.ts       # API endpoints and configuration
-├── services/              # API service files
-│   ├── core/             # Core platform services
-│   │   ├── dashboard.service.ts
-│   │   └── analytics.service.ts
-│   ├── ai-ml/            # AI/ML services
-│   │   └── agents.service.ts
-│   ├── database/         # Database services
+│   ├── client.ts              # Axios instance with interceptors
+│   └── constants.ts           # API endpoints and configuration
+├── services/                  # API service files
+│   ├── core/                 # Core platform services
+│   │   └── dashboard.service.ts
+│   ├── ai-ml/                # AI/ML services
+│   │   ├── agents.service.ts
+│   │   └── aiAgent.service.ts
+│   ├── database/             # Database services
 │   │   └── connections.service.ts
-│   ├── mail-logistics/   # Mail & Logistics services
-│   ├── banking-finance/  # Banking & Finance services
-│   ├── customer-hrms/    # Customer & HRMS services
+│   ├── customer-hrms/        # Customer & HRMS services
 │   │   └── complaints.service.ts
-│   └── governance/       # Governance services
+│   ├── credential/           # Credential / external integration APIs
+│   │   └── integrationapi.ts
+│   ├── rag/                  # RAG console / LLM integration APIs
+│   │   └── ragconsoleapi.ts
+│   └── index.ts              # Barrel exports for all services
 ├── types/
-│   └── common.ts         # Common TypeScript types
+│   └── common.ts             # Common TypeScript types
 ├── hooks/
-│   └── useApi.ts         # React hooks for API calls
+│   └── useApi.ts             # React hooks for API calls
 ├── errors/
-│   └── handler.ts        # Error handling utilities
-├── index.ts              # Main export file
-└── README.md             # Detailed API documentation
+│   └── handler.ts            # Error handling utilities
+├── index.ts                  # Main export file
+└── README.md                 # Detailed API documentation
 ```
 
 ## Key Features
@@ -53,9 +55,13 @@ All API configuration is in `api/config/`:
 
 ### 2. Type-Safe Services
 
-Each service is fully typed:
+Each service is fully typed and can be imported directly or via the service barrel:
 
 ```typescript
+import { agentsService } from '@/api/services/ai-ml/agents.service';
+// or
+import { agentsService } from '@/api/services';
+
 const agent = await agentsService.getById('123');
 // agent is typed as AIAgent
 ```

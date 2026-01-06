@@ -1,4 +1,4 @@
-import { Home, Bot, Database, BarChart3, MessageSquare, Settings } from 'lucide-react';
+import { Home, Bot, Database, BarChart3, MessageSquare, } from 'lucide-react';
 
 interface MobileNavProps {
   activePage: string;

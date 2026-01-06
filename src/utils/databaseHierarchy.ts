@@ -65,7 +65,7 @@ export const generateDatabaseHierarchy = (dbTypeId: string, connectionName: stri
 const generatePostgreSQLHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'server',
-    name: 'PostgreSQL 16',
+    name: connectionName || 'PostgreSQL 16',
     type: 'server',
     children: [
       {
@@ -237,7 +237,7 @@ const generatePostgreSQLHierarchy = (connectionName: string): HierarchyNode => {
 const generateMySQLHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'server',
-    name: 'MySQL 8.0',
+    name: connectionName || 'MySQL 8.0',
     type: 'server',
     children: [
       {
@@ -339,7 +339,7 @@ const generateMySQLHierarchy = (connectionName: string): HierarchyNode => {
 const generateOracleHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'server',
-    name: 'Oracle 21c',
+    name: connectionName || 'Oracle 21c',
     type: 'server',
     children: [
       {
@@ -438,7 +438,7 @@ const generateOracleHierarchy = (connectionName: string): HierarchyNode => {
 const generateSQLServerHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'server',
-    name: 'SQL Server 2022',
+    name: connectionName || 'SQL Server 2022',
     type: 'server',
     children: [
       {
@@ -548,7 +548,7 @@ const generateSQLServerHierarchy = (connectionName: string): HierarchyNode => {
 const generateSQLiteHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'file',
-    name: 'company.db',
+    name: connectionName || 'company.db',
     type: 'database',
     children: [
       {
@@ -594,7 +594,7 @@ const generateSQLiteHierarchy = (connectionName: string): HierarchyNode => {
 const generateMongoDBHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'server',
-    name: 'MongoDB 7.0',
+    name: connectionName || 'MongoDB 7.0',
     type: 'server',
     children: [
       {
@@ -676,7 +676,7 @@ const generateMongoDBHierarchy = (connectionName: string): HierarchyNode => {
 const generateCassandraHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'cluster',
-    name: 'Cassandra Cluster',
+    name: connectionName || 'Cassandra Cluster',
     type: 'server',
     children: [
       {
@@ -741,7 +741,7 @@ const generateCassandraHierarchy = (connectionName: string): HierarchyNode => {
 const generateRedisHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'server',
-    name: 'Redis 7.2',
+    name: connectionName || 'Redis 7.2',
     type: 'server',
     children: [
       {
@@ -806,7 +806,7 @@ const generateRedisHierarchy = (connectionName: string): HierarchyNode => {
 const generateElasticsearchHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'cluster',
-    name: 'Elasticsearch Cluster',
+    name: connectionName || 'Elasticsearch Cluster',
     type: 'server',
     children: [
       {
@@ -847,7 +847,7 @@ const generateElasticsearchHierarchy = (connectionName: string): HierarchyNode =
 const generateNeo4jHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'server',
-    name: 'Neo4j 5.13',
+    name: connectionName || 'Neo4j 5.13',
     type: 'server',
     children: [
       {
@@ -905,7 +905,7 @@ const generateNeo4jHierarchy = (connectionName: string): HierarchyNode => {
 const generateInfluxDBHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'server',
-    name: 'InfluxDB 2.7',
+    name: connectionName || 'InfluxDB 2.7',
     type: 'server',
     children: [
       {
@@ -967,7 +967,7 @@ const generateInfluxDBHierarchy = (connectionName: string): HierarchyNode => {
 const generateTimescaleDBHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'server',
-    name: 'TimescaleDB (PostgreSQL 15)',
+    name: connectionName || 'TimescaleDB (PostgreSQL 15)',
     type: 'server',
     children: [
       {
@@ -1029,7 +1029,7 @@ const generateTimescaleDBHierarchy = (connectionName: string): HierarchyNode => 
 const generateSnowflakeHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'account',
-    name: 'Snowflake Account',
+    name: connectionName || 'Snowflake Account',
     type: 'server',
     children: [
       {
@@ -1110,7 +1110,7 @@ const generateSnowflakeHierarchy = (connectionName: string): HierarchyNode => {
 const generateBigQueryHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'project',
-    name: 'company-analytics',
+    name: connectionName || 'company-analytics',
     type: 'server',
     children: [
       {
@@ -1192,7 +1192,7 @@ const generateBigQueryHierarchy = (connectionName: string): HierarchyNode => {
 const generateDynamoDBHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'account',
-    name: 'AWS Account',
+    name: connectionName || 'AWS Account',
     type: 'server',
     children: [
       {
@@ -1233,7 +1233,7 @@ const generateDynamoDBHierarchy = (connectionName: string): HierarchyNode => {
 const generateFirebaseHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'project',
-    name: 'Firebase Project',
+    name: connectionName || 'Firebase Project',
     type: 'server',
     children: [
       {
@@ -1274,7 +1274,7 @@ const generateFirebaseHierarchy = (connectionName: string): HierarchyNode => {
 const generateCouchDBHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'server',
-    name: 'CouchDB 3.3',
+    name: connectionName || 'CouchDB 3.3',
     type: 'server',
     children: [
       {
@@ -1319,7 +1319,7 @@ const generateCouchDBHierarchy = (connectionName: string): HierarchyNode => {
 const generateArangoDBHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'server',
-    name: 'ArangoDB 3.11',
+    name: connectionName || 'ArangoDB 3.11',
     type: 'server',
     children: [
       {
@@ -1374,7 +1374,7 @@ const generateArangoDBHierarchy = (connectionName: string): HierarchyNode => {
 const generateMemcachedHierarchy = (connectionName: string): HierarchyNode => {
   return {
     id: 'cluster',
-    name: 'Memcached Cluster',
+    name: `Memcached Cluster - ${connectionName}`,
     type: 'server',
     children: [
       {

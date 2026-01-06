@@ -4,7 +4,6 @@
  */
 
 import apiClient from '../../config/client';
-import { API_ENDPOINTS } from '../../config/constants';
 import { ApiResponse, IdParam } from '../../types/common';
 
 /**
@@ -47,9 +46,7 @@ export const agentsService = {
    * Get all agents
    */
   async getAll(): Promise<AIAgent[]> {
-    const response = await apiClient.get<ApiResponse<AIAgent[]>>(
-      API_ENDPOINTS.AI_AGENTS.LIST
-    );
+    const response = await apiClient.get<ApiResponse<AIAgent[]>>('/ai-agents');
     return response.data.data;
   },
 
@@ -58,7 +55,7 @@ export const agentsService = {
    */
   async getById(id: IdParam): Promise<AIAgent> {
     const response = await apiClient.get<ApiResponse<AIAgent>>(
-      API_ENDPOINTS.AI_AGENTS.GET(String(id))
+      `/ai-agents/${String(id)}`
     );
     return response.data.data;
   },
@@ -68,7 +65,7 @@ export const agentsService = {
    */
   async create(data: CreateAgentRequest): Promise<AIAgent> {
     const response = await apiClient.post<ApiResponse<AIAgent>>(
-      API_ENDPOINTS.AI_AGENTS.CREATE,
+      '/ai-agents',
       data
     );
     return response.data.data;
@@ -79,7 +76,7 @@ export const agentsService = {
    */
   async update(id: IdParam, data: Partial<CreateAgentRequest>): Promise<AIAgent> {
     const response = await apiClient.put<ApiResponse<AIAgent>>(
-      API_ENDPOINTS.AI_AGENTS.UPDATE(String(id)),
+      `/ai-agents/${String(id)}`,
       data
     );
     return response.data.data;
@@ -89,7 +86,7 @@ export const agentsService = {
    * Delete agent
    */
   async delete(id: IdParam): Promise<void> {
-    await apiClient.delete(API_ENDPOINTS.AI_AGENTS.DELETE(String(id)));
+    await apiClient.delete(`/ai-agents/${String(id)}`);
   },
 
   /**
@@ -97,7 +94,7 @@ export const agentsService = {
    */
   async deploy(id: IdParam): Promise<AIAgent> {
     const response = await apiClient.post<ApiResponse<AIAgent>>(
-      API_ENDPOINTS.AI_AGENTS.DEPLOY(String(id))
+      `/ai-agents/${String(id)}/deploy`
     );
     return response.data.data;
   },
@@ -107,7 +104,7 @@ export const agentsService = {
    */
   async test(id: IdParam, input: any): Promise<any> {
     const response = await apiClient.post<ApiResponse<any>>(
-      API_ENDPOINTS.AI_AGENTS.TEST(String(id)),
+      `/ai-agents/${String(id)}/test`,
       { input }
     );
     return response.data.data;
@@ -118,7 +115,7 @@ export const agentsService = {
    */
   async getMetrics(id: IdParam): Promise<AgentMetrics> {
     const response = await apiClient.get<ApiResponse<AgentMetrics>>(
-      API_ENDPOINTS.AI_AGENTS.METRICS(String(id))
+      `/ai-agents/${String(id)}/metrics`
     );
     return response.data.data;
   },

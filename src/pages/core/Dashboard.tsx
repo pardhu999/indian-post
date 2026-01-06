@@ -4,15 +4,14 @@ import { DonutChart } from '../../components/shared/DonutChart';
 import { KPICard } from '../../components/ip2/KPICard';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
-import { Card } from '../../components/ui/card';
-import { motion } from 'motion/react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '../../components/ui/dialog';
+// Dialog imports reserved for future use
+// import {
+//   Dialog,
+//   DialogContent,
+//   DialogDescription,
+//   DialogHeader,
+//   DialogTitle,
+// } from '../../components/ui/dialog';
 import {
   Select,
   SelectContent,
@@ -23,16 +22,12 @@ import {
 import { 
   Download,
   Database,
-  MessageSquare,
   BarChart3,
   FileText,
   MessageCircle,
-  AlertTriangle,
   Shield,
   Activity,
   TrendingUp,
-  Users,
-  Clock,
   CheckCircle2,
   Mail,
   Landmark,
@@ -47,26 +42,19 @@ import {
   Eye,
   Bot,
   Code2,
-  Wrench,
   Search,
-  Settings as SettingsIcon,
   ShieldCheck,
   Inbox,
   Navigation,
-  MapPin,
   CreditCard,
   PiggyBank,
   FileBarChart,
   IndianRupee,
-  BadgeCheck,
-  ShieldAlert,
   MessageSquareText,
   UserCircle,
-  Briefcase,
   Award,
   Star,
-  ThumbsUp,
-  Server
+  ThumbsUp
 } from 'lucide-react';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recharts';
 import { toast } from 'sonner';
@@ -109,7 +97,6 @@ interface DashboardProps {
 }
 
 export function Dashboard({ onNavigate }: DashboardProps = {}) {
-  const [selectedModule, setSelectedModule] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [timeRange, setTimeRange] = useState('today');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -134,12 +121,11 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
 
 
   const handleModuleClick = (moduleName: string, page: string) => {
-    setSelectedModule(moduleName);
     toast.success(`Opening ${moduleName}...`);
     setTimeout(() => handleNavigate(page), 500);
   };
 
-  const handleDepartmentClick = (deptName: string, metrics: string) => {
+  const handleDepartmentClick = (deptName: string) => {
     // Convert department name to ID format
     const departmentId = deptName.toLowerCase().replace(/\s+/g, '-').replace('&', '').replace(/\s+/g, '-');
     toast.success(`Opening ${deptName} dashboard...`);
@@ -588,7 +574,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
             
             <div 
               className="flex items-center justify-between py-2 hover:bg-gray-50 px-2 rounded-lg cursor-pointer transition-colors"
-              onClick={() => handleDepartmentClick('Mail Operations', '2.4M parcels, 94% efficiency')}
+              onClick={() => handleDepartmentClick('Mail Operations')}
             >
               <div className="flex items-center gap-2">
                 <div className="w-2 h-2 rounded-full bg-green-500"></div>
@@ -599,7 +585,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
             
             <div 
               className="flex items-center justify-between py-2 hover:bg-gray-50 px-2 rounded-lg cursor-pointer transition-colors"
-              onClick={() => handleDepartmentClick('Banking Services', '₹8.2Cr transactions')}
+              onClick={() => handleDepartmentClick('Banking Services')}
             >
               <div className="flex items-center gap-2">
                 <div className="w-2 h-2 rounded-full bg-green-500"></div>
@@ -610,7 +596,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
 
             <div 
               className="flex items-center justify-between py-2 hover:bg-gray-50 px-2 rounded-lg cursor-pointer transition-colors"
-              onClick={() => handleDepartmentClick('Customer Service', '92% CSAT score')}
+              onClick={() => handleDepartmentClick('Customer Service')}
             >
               <div className="flex items-center gap-2">
                 <div className="w-2 h-2 rounded-full bg-green-500"></div>
@@ -621,7 +607,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
 
             <div 
               className="flex items-center justify-between py-2 hover:bg-gray-50 px-2 rounded-lg cursor-pointer transition-colors"
-              onClick={() => handleDepartmentClick('Logistics', '98% route efficiency')}
+              onClick={() => handleDepartmentClick('Logistics')}
             >
               <div className="flex items-center gap-2">
                 <div className="w-2 h-2 rounded-full bg-green-500"></div>
@@ -794,7 +780,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
           <div className="grid grid-cols-3 gap-3">
             <div 
               className="p-3 bg-red-50 rounded-xl text-center hover:bg-red-100 cursor-pointer transition-colors"
-              onClick={() => handleDepartmentClick('Mail Operations', '2.4M parcels processed')}
+              onClick={() => handleDepartmentClick('Mail Operations')}
             >
               <Mail className="w-5 h-5 text-red-600 mx-auto mb-1" />
               <div className="text-xs text-red-700 font-medium">Mail Ops</div>
@@ -802,7 +788,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
             </div>
             <div 
               className="p-3 bg-blue-50 rounded-xl text-center hover:bg-blue-100 cursor-pointer transition-colors"
-              onClick={() => handleDepartmentClick('Banking', '₹8.2Cr transactions')}
+              onClick={() => handleDepartmentClick('Banking')}
             >
               <Landmark className="w-5 h-5 text-blue-600 mx-auto mb-1" />
               <div className="text-xs text-blue-700 font-medium">Banking</div>
@@ -810,7 +796,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
             </div>
             <div 
               className="p-3 bg-green-50 rounded-xl text-center hover:bg-green-100 cursor-pointer transition-colors"
-              onClick={() => handleDepartmentClick('Logistics', '1,842 vehicles active')}
+              onClick={() => handleDepartmentClick('Logistics')}
             >
               <Truck className="w-5 h-5 text-green-600 mx-auto mb-1" />
               <div className="text-xs text-green-700 font-medium">Logistics</div>
@@ -818,7 +804,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
             </div>
             <div 
               className="p-3 bg-purple-50 rounded-xl text-center hover:bg-purple-100 cursor-pointer transition-colors"
-              onClick={() => handleDepartmentClick('Customer Service', '18.4K queries')}
+              onClick={() => handleDepartmentClick('Customer Service')}
             >
               <HeadphonesIcon className="w-5 h-5 text-purple-600 mx-auto mb-1" />
               <div className="text-xs text-purple-700 font-medium">Customer</div>
@@ -826,7 +812,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
             </div>
             <div 
               className="p-3 bg-yellow-50 rounded-xl text-center hover:bg-yellow-100 cursor-pointer transition-colors"
-              onClick={() => handleDepartmentClick('Finance', '₹124Cr revenue')}
+              onClick={() => handleDepartmentClick('Finance')}
             >
               <DollarSign className="w-5 h-5 text-yellow-600 mx-auto mb-1" />
               <div className="text-xs text-yellow-700 font-medium">Finance</div>
@@ -834,7 +820,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
             </div>
             <div 
               className="p-3 bg-indigo-50 rounded-xl text-center hover:bg-indigo-100 cursor-pointer transition-colors"
-              onClick={() => handleDepartmentClick('HRMS', '45,280 employees')}
+              onClick={() => handleDepartmentClick('HRMS')}
             >
               <UserCheck className="w-5 h-5 text-indigo-600 mx-auto mb-1" />
               <div className="text-xs text-indigo-700 font-medium">HRMS</div>
@@ -842,7 +828,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
             </div>
             <div 
               className="p-3 bg-teal-50 rounded-xl text-center hover:bg-teal-100 cursor-pointer transition-colors"
-              onClick={() => handleDepartmentClick('IT Services', '12 systems monitored')}
+              onClick={() => handleDepartmentClick('IT Services')}
             >
               <Database className="w-5 h-5 text-teal-600 mx-auto mb-1" />
               <div className="text-xs text-teal-700 font-medium">IT Services</div>
@@ -850,7 +836,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
             </div>
             <div 
               className="p-3 bg-orange-50 rounded-xl text-center hover:bg-orange-100 cursor-pointer transition-colors"
-              onClick={() => handleDepartmentClick('Operations', '98% efficiency')}
+              onClick={() => handleDepartmentClick('Operations')}
             >
               <Activity className="w-5 h-5 text-orange-600 mx-auto mb-1" />
               <div className="text-xs text-orange-700 font-medium">Operations</div>
@@ -858,7 +844,7 @@ export function Dashboard({ onNavigate }: DashboardProps = {}) {
             </div>
             <div 
               className="p-3 bg-gray-50 rounded-xl text-center hover:bg-gray-100 cursor-pointer transition-colors"
-              onClick={() => handleDepartmentClick('Compliance', '100% compliant')}
+              onClick={() => handleDepartmentClick('Compliance')}
             >
               <Shield className="w-5 h-5 text-gray-600 mx-auto mb-1" />
               <div className="text-xs text-gray-700 font-medium">Compliance</div>

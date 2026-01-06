@@ -57,37 +57,23 @@ import {
   Monitor,
   Tablet,
   Grid3x3,
-  Layers,
-  Palette,
-  Database,
-  Zap,
   Users,
   Activity,
   BarChart3,
-  CheckCircle2,
-  XCircle,
   AlertCircle,
   MoreVertical,
-  RefreshCw,
-  FileText,
-  History,
   Rocket,
   Target,
-  TrendingUp,
   Clock,
   ChevronDown,
   Sparkles,
-  ArrowRight,
-  ExternalLink,
-  Lock,
-  Unlock,
   Image,
   Layout,
   MousePointer,
   Box,
   Archive
 } from 'lucide-react';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { toast } from 'sonner';
 
 interface Component {
@@ -326,11 +312,6 @@ export function AppBuilder() {
     toast.info(gridEnabled ? 'Grid hidden' : 'Grid visible');
   };
 
-  const handleToggleSnap = () => {
-    setSnapToGrid(!snapToGrid);
-    toast.info(snapToGrid ? 'Snap to grid disabled' : 'Snap to grid enabled');
-  };
-
   const handleExportCode = () => {
     toast.loading('Generating code...', { duration: 1500 });
     setTimeout(() => {
@@ -343,14 +324,6 @@ export function AppBuilder() {
     setTimeout(() => {
       toast.success('App package downloaded!');
     }, 1500);
-  };
-
-  const handleUndo = () => {
-    toast.info('Undo not available (demo mode)');
-  };
-
-  const handleRedo = () => {
-    toast.info('Redo not available (demo mode)');
   };
 
   // View Mode Handlers
@@ -397,7 +370,7 @@ export function AppBuilder() {
     toast.success('App duplicated');
   };
 
-  const handleShareApp = (app: PublishedApp) => {
+  const handleShareApp = () => {
     toast.success('Share link copied to clipboard');
   };
 
@@ -904,7 +877,7 @@ export function AppBuilder() {
                         <Copy className="w-4 h-4 mr-2" />
                         Duplicate
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleShareApp(app); }}>
+                      <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleShareApp(); }}>
                         <Share2 className="w-4 h-4 mr-2" />
                         Share
                       </DropdownMenuItem>

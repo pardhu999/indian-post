@@ -1,157 +1,24 @@
-/**
- * API Configuration Constants
- * Centralized configuration for API endpoints and settings
- */
 
-export const API_CONFIG = {
-  // Base API URL - Update this with your actual API endpoint
-  BASE_URL: 'http://localhost:3001/api',
-  
-  // API Version
-  VERSION: 'v1',
-  
-  // Request timeout in milliseconds
-  TIMEOUT: 30000,
-  
-  // Retry configuration
-  RETRY: {
-    MAX_RETRIES: 3,
-    RETRY_DELAY: 1000,
-  },
-} as const;
+
+/**
+ * Base API URL for all backend services
+ * Updated to match backend: http://192.168.100.202:8000
+ */
+export const BASE_API_URL = 'http://192.168.100.216:8000';
 
 /**
  * API Endpoints
- * Organized by domain/feature
+ * Previously hardcoded here, now provided dynamically from the backend.
+ * We keep a minimal structure so existing imports of `API_ENDPOINTS` do not break.
  */
 export const API_ENDPOINTS = {
-  // Core endpoints
-  AUTH: {
-    LOGIN: '/auth/login',
-    LOGOUT: '/auth/logout',
-    REFRESH: '/auth/refresh',
-    PROFILE: '/auth/profile',
-  },
-  
-  // Dashboard
   DASHBOARD: {
     OVERVIEW: '/dashboard/overview',
     KPIS: '/dashboard/kpis',
     METRICS: '/dashboard/metrics',
     ACTIVITY: '/dashboard/activity',
   },
-  
-  // Analytics
-  ANALYTICS: {
-    QUERY: '/analytics/query',
-    INSIGHTS: '/analytics/insights',
-    REPORTS: '/analytics/reports',
-    EXPORT: '/analytics/export',
-  },
-  
-  // AI/ML endpoints
-  AI_AGENTS: {
-    LIST: '/ai-agents',
-    CREATE: '/ai-agents',
-    GET: (id: string) => `/ai-agents/${id}`,
-    UPDATE: (id: string) => `/ai-agents/${id}`,
-    DELETE: (id: string) => `/ai-agents/${id}`,
-    DEPLOY: (id: string) => `/ai-agents/${id}/deploy`,
-    TEST: (id: string) => `/ai-agents/${id}/test`,
-    METRICS: (id: string) => `/ai-agents/${id}/metrics`,
-  },
-  
-  ML_NOTEBOOK: {
-    NOTEBOOKS: '/ml-notebooks',
-    CREATE: '/ml-notebooks',
-    GET: (id: string) => `/ml-notebooks/${id}`,
-    UPDATE: (id: string) => `/ml-notebooks/${id}`,
-    DELETE: (id: string) => `/ml-notebooks/${id}`,
-    EXECUTE: (id: string) => `/ml-notebooks/${id}/execute`,
-    CELLS: (id: string) => `/ml-notebooks/${id}/cells`,
-  },
-  
-  RAG: {
-    QUERY: '/rag/query',
-    SOURCES: '/rag/sources',
-    HISTORY: '/rag/history',
-  },
-  
-  DOCUMENTS: {
-    GENERATE: '/documents/generate',
-    TEMPLATES: '/documents/templates',
-    SAVE: '/documents',
-    GET: (id: string) => `/documents/${id}`,
-  },
-  
-  FRAUD: {
-    DETECT: '/fraud/detect',
-    ALERTS: '/fraud/alerts',
-    ANALYZE: '/fraud/analyze',
-  },
-  
-  // Database endpoints
-  DATABASE: {
-    CONNECTIONS: '/database/connections',
-    CREATE_CONNECTION: '/database/connections',
-    GET_CONNECTION: (id: string) => `/database/connections/${id}`,
-    UPDATE_CONNECTION: (id: string) => `/database/connections/${id}`,
-    DELETE_CONNECTION: (id: string) => `/database/connections/${id}`,
-    TEST_CONNECTION: (id: string) => `/database/connections/${id}/test`,
-    HIERARCHY: (id: string) => `/database/connections/${id}/hierarchy`,
-    QUERY: (id: string) => `/database/connections/${id}/query`,
-    TABLES: (id: string) => `/database/connections/${id}/tables`,
-    TABLE_DATA: (id: string, table: string) => `/database/connections/${id}/tables/${table}`,
-  },
-  
-  // Mail & Logistics
-  MAIL: {
-    SORTING: '/mail/sorting',
-    TRACKING: '/mail/tracking',
-    ROUTES: '/mail/routes',
-  },
-  
-  FLEET: {
-    VEHICLES: '/fleet/vehicles',
-    ROUTES: '/fleet/routes',
-    TRACKING: '/fleet/tracking',
-  },
-  
-  DELIVERY: {
-    LAST_MILE: '/delivery/last-mile',
-    OPTIMIZE: '/delivery/optimize',
-  },
-  
-  // Banking & Finance
-  ACCOUNTS: {
-    LIST: '/accounts',
-    GET: (id: string) => `/accounts/${id}`,
-    TRANSACTIONS: (id: string) => `/accounts/${id}/transactions`,
-  },
-  
-  TRANSACTIONS: {
-    LIST: '/transactions',
-    PROCESS: '/transactions/process',
-    GET: (id: string) => `/transactions/${id}`,
-  },
-  
-  LOANS: {
-    LIST: '/loans',
-    DISBURSE: '/loans/disburse',
-    GET: (id: string) => `/loans/${id}`,
-  },
-  
-  REVENUE: {
-    COLLECT: '/revenue/collect',
-    REPORTS: '/revenue/reports',
-  },
-  
-  INSURANCE: {
-    POLICIES: '/insurance/policies',
-    CLAIMS: '/insurance/claims',
-  },
-  
-  // Customer & HRMS
+  // Complaints domain endpoints
   COMPLAINTS: {
     LIST: '/complaints',
     CREATE: '/complaints',
@@ -159,36 +26,6 @@ export const API_ENDPOINTS = {
     UPDATE: (id: string) => `/complaints/${id}`,
     RESOLVE: (id: string) => `/complaints/${id}/resolve`,
   },
-  
-  QUERIES: {
-    LIST: '/queries',
-    RESOLVE: '/queries/resolve',
-  },
-  
-  CUSTOMERS: {
-    ENGAGEMENT: '/customers/engagement',
-    FEEDBACK: '/customers/feedback',
-  },
-  
-  EMPLOYEES: {
-    ONBOARDING: '/employees/onboarding',
-    PERFORMANCE: '/employees/performance',
-    REVIEWS: '/employees/reviews',
-  },
-  
-  // Governance
-  GOVERNANCE: {
-    USERS: '/governance/users',
-    ROLES: '/governance/roles',
-    PERMISSIONS: '/governance/permissions',
-    AUDIT: '/governance/audit',
-  },
-  
-  // Settings
-  SETTINGS: {
-    PROFILE: '/settings/profile',
-    PREFERENCES: '/settings/preferences',
-    INTEGRATIONS: '/settings/integrations',
-  },
-} as const;
+  // Add other domain endpoint groups here as needed
+};
 

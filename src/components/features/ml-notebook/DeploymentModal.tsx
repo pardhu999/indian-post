@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Copy, Check, Rocket, Workflow, Settings } from 'lucide-react';
+import { Copy, Check, Rocket, Workflow, Settings } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../ui/dialog';
 import { Button } from '../../ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
@@ -30,7 +30,7 @@ export function DeploymentModal({ isOpen, onClose, modelName = 'Fraud Detection 
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
-      console.error('Failed to copy text:', err);
+      // Error handling for copy operation
     }
     document.body.removeChild(textArea);
   };

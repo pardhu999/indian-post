@@ -39,20 +39,8 @@ import {
   Settings,
   Terminal,
   RefreshCw,
-  FileJson,
-  Database,
-  Zap,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
   Code2,
-  FileText,
-  FolderOpen,
-  GitBranch,
-  Sparkles,
-  Eye,
-  Maximize2,
-  RotateCcw
+  FileText
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -378,7 +366,7 @@ export function MLNotebook() {
       {/* Top Toolbar */}
       <div className="h-14 bg-[#0f1f38] border-b border-[#1a2840] flex items-center justify-between px-3 sm:px-6 gap-2">
         <div className="flex items-center gap-2 sm:gap-3 overflow-hidden">
-          <FileCode className="w-5 h-5 text-[#F5C518] flex-shrink-0" />
+          <FileCode className="w-5 h-5 text-[#F5C518] shrink-0" />
           <button
             onClick={handleRename}
             className="text-gray-300 font-medium hover:text-white transition-colors truncate"
@@ -406,7 +394,7 @@ export function MLNotebook() {
           </span>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* Runtime Selector */}
           <Select value={runtime} onValueChange={handleRuntimeChange}>
             <SelectTrigger className="w-32 h-9 bg-[#1a2840] border-[#2a3441] text-gray-300">

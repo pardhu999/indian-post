@@ -24,13 +24,10 @@ import {
   ChevronRight,
   Download,
   Copy,
-  Play,
   RefreshCw,
   AlertCircle,
-  Folder,
   File,
   Terminal,
-  Settings,
   Zap,
   Database,
   Shield,
@@ -79,7 +76,6 @@ interface CodeFile {
 export function PYXAgentBuilder() {
   const [userRequest, setUserRequest] = useState('');
   const [isBuilding, setIsBuilding] = useState(false);
-  const [currentPhase, setCurrentPhase] = useState(0);
   const [selectedFileIndex, setSelectedFileIndex] = useState(0);
   
   // Phase outputs
@@ -125,7 +121,6 @@ export function PYXAgentBuilder() {
     }
 
     setIsBuilding(true);
-    setCurrentPhase(0);
     
     // Reset all phases
     setPhases(phases.map(p => ({ ...p, status: 'pending' })));
@@ -820,7 +815,6 @@ curl -X POST http://localhost:8000/api/v1/agent/execute \\
     setPhases(prev => prev.map(p => 
       p.id === phaseId ? { ...p, status: 'processing' } : p
     ));
-    setCurrentPhase(phaseId);
 
     try {
       // Execute phase logic
@@ -867,7 +861,6 @@ curl -X POST http://localhost:8000/api/v1/agent/execute \\
   };
 
   const getPhaseIcon = (phase: PhaseStatus) => {
-    const IconComponent = phase.icon;
     if (phase.status === 'completed') {
       return <CheckCircle2 className="w-6 h-6 text-[#2E7D32]" />;
     } else if (phase.status === 'processing') {
@@ -926,10 +919,10 @@ curl -X POST http://localhost:8000/api/v1/agent/execute \\
               disabled={isBuilding}
             />
 
-            <Button
+              <Button
               onClick={handleBuildAgent}
               disabled={isBuilding || !userRequest.trim()}
-              className="w-full bg-gradient-to-r from-[#C21807] to-[#F5C518] hover:opacity-90 gap-2"
+              className="w-full bg-linear-to-r from-[#C21807] to-[#F5C518] hover:opacity-90 gap-2"
             >
               {isBuilding ? (
                 <>
@@ -1358,7 +1351,7 @@ curl -X POST http://localhost:8000/api/v1/agent/execute \\
                       </div>
                       <ScrollArea className="flex-1">
                         <div className="p-4">
-                          <pre className="text-sm font-mono text-[#1A1A1A] bg-[#0B1B34] text-[#2ECC71] p-4 rounded-lg overflow-x-auto">
+                          <pre className="text-sm font-mono text-[#2ECC71] bg-[#0B1B34] p-4 rounded-lg overflow-x-auto">
                             {generatedCode[selectedFileIndex]?.content}
                           </pre>
                         </div>
