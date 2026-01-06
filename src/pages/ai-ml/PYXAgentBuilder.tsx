@@ -914,6 +914,14 @@ curl -X POST http://localhost:8000/api/v1/agent/execute \\
             <Textarea
               value={userRequest}
               onChange={(e) => setUserRequest(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  if (!isBuilding && userRequest.trim()) {
+                    handleBuildAgent();
+                  }
+                }
+              }}
               placeholder="Describe your agent in natural language...&#10;&#10;Example: Create a customer support agent that can answer questions about order tracking, handle complaints, and escalate complex issues to human agents. It should integrate with our CRM system and send notifications via email."
               className="min-h-[200px] mb-4 text-sm"
               disabled={isBuilding}

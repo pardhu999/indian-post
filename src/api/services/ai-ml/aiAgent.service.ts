@@ -3,7 +3,7 @@
  * Directly calls the backend agent requirement extraction API.
  */
 
-import { BASE_API_URL } from '../../config/constants';
+import { getAIAgentsUrl, SERVICE_URLS } from '../../config/serviceUrls';
 
 export interface ExtractRequirementsRequest {
   user_request: string;
@@ -68,6 +68,19 @@ export interface GenerateCodeResponse {
   };
 }
 
+/**
+ * Get AI Agents service base URL
+ * Uses cached URL if available, otherwise fetches from gateway
+ */
+async function getServiceBaseUrl(): Promise<string> {
+  // Try cached URL first for performance
+  if (SERVICE_URLS.AI_AGENTS) {
+    return SERVICE_URLS.AI_AGENTS;
+  }
+  // Fallback to fetching from gateway
+  return await getAIAgentsUrl();
+}
+
 export const aiAgentService = {
   /**
    * Call backend to extract technical requirements for the given user request.
@@ -75,8 +88,9 @@ export const aiAgentService = {
   async extractRequirements(
     payload: ExtractRequirementsRequest
   ): Promise<ExtractRequirementsResponse> {
+    const baseUrl = await getServiceBaseUrl();
     const response = await fetch(
-      `${BASE_API_URL}/agent/extract-requirements`,
+      `${baseUrl}/agent/extract-requirements`,
       {
         method: 'POST',
         headers: {
@@ -111,7 +125,8 @@ export const aiAgentService = {
   async generatePromptTemplate(
     payload: GeneratePromptTemplateRequest
   ): Promise<GeneratePromptTemplateResponse> {
-    const url = `${BASE_API_URL}/agent/generate-prompt-template`;
+    const baseUrl = await getServiceBaseUrl();
+    const url = `${baseUrl}/agent/generate-prompt-template`;
     
     const response = await fetch(url, {
       method: 'POST',
@@ -149,7 +164,8 @@ export const aiAgentService = {
   async generateCode(
     payload: GenerateCodeRequest
   ): Promise<GenerateCodeResponse> {
-    const url = `${BASE_API_URL}/agent/generate-code`;
+    const baseUrl = await getServiceBaseUrl();
+    const url = `${baseUrl}/agent/generate-code`;
 
     const response = await fetch(url, {
       method: 'POST',

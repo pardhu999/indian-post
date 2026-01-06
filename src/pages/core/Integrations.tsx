@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Plus, Key, Shield, Database, Cloud, Zap, Mail, MessageSquare, CreditCard, Users, BarChart3, Code, Lock, Package, Settings, Filter, Edit2, Trash2, RefreshCw, Copy, Download, Upload, CheckCircle } from 'lucide-react';
+import { Search, Plus, Key, Shield, Database, Cloud, Zap, Mail, MessageSquare, CreditCard, Users, BarChart3, Code, Lock, Package, Settings, Filter, Edit2, Trash2, RefreshCw, Download, Upload, CheckCircle } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
@@ -30,7 +30,7 @@ import {
 } from '../../components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { credentialDefinitions, credentialCategories, CredentialDefinition } from '../../utils/credentialDefinitions';
-import { createSMTPCredential, SMTPCredentialRequest, testSMTPCredential, SMTPTestCredentialRequest, createTelegramCredential, TelegramCredentialRequest, testTelegramCredential, TelegramTestCredentialRequest, createAirtableCredential, AirtableCredentialRequest, createJWTCredential, JWTCredentialRequest, testJWTCredential, JWTTestCredentialRequest, createOAuthCredential, OAuthCredentialRequest, createApiTokenCredential, ApiTokenCredentialRequest, getIntegrationUrls, IntegrationUrl, getIntegrationRedirects, IntegrationRedirect, getAllCredentials, getAllGoogleCredentials, BackendCredential, createTwilioCredential, TwilioCredentialRequest, testTwilioCredential, TwilioTestCredentialRequest, createHuggingFaceCredential, HuggingFaceCredentialRequest, testHuggingFaceCredential, HuggingFaceTestCredentialRequest, createGroqCredential, GroqCredentialRequest, createAnthropicCredential, AnthropicCredentialRequest, testAnthropicCredential, AnthropicTestCredentialRequest, createDeepSeekCredential, DeepSeekCredentialRequest, testDeepSeekCredential, DeepSeekTestCredentialRequest, createGoogleServiceOAuthCredential, GoogleServiceOAuthCredentialRequest, testGoogleServiceOAuthCredential, GoogleOAuthTestCredentialRequest, createOpenAICredential, OpenAICredentialRequest, testOpenAICredential, OpenAITestCredentialRequest, createTrelloCredential, TrelloCredentialRequest, testTrelloCredential, TrelloTestCredentialRequest, createGitHubCredential, GitHubCredentialRequest, testGitHubCredential, GitHubTestCredentialRequest, createGitLabCredential, GitLabCredentialRequest, testGitLabCredential, GitLabTestCredentialRequest, createPayPalCredential, PayPalCredentialRequest, testPayPalCredential, PayPalTestCredentialRequest, createFacebookCredential, FacebookCredentialRequest, testFacebookCredential, FacebookTestCredentialRequest, createAsanaCredential, AsanaCredentialRequest, testAsanaCredential, AsanaTestCredentialRequest, createActiveCampaignCredential, ActiveCampaignCredentialRequest, testActiveCampaignCredential, ActiveCampaignTestCredentialRequest, createOllamaCredential, OllamaCredentialRequest, testOllamaCredential, OllamaTestCredentialRequest, createFigmaCredential, FigmaCredentialRequest, testFigmaCredential, FigmaTestCredentialRequest, initiateGoogleOAuthLogin, GoogleOAuthLoginRequest } from '../../api/services/credential/integrationapi';
+import { createSMTPCredential, SMTPCredentialRequest, testSMTPCredential, SMTPTestCredentialRequest, createTelegramCredential, TelegramCredentialRequest, testTelegramCredential, TelegramTestCredentialRequest, createAirtableCredential, AirtableCredentialRequest, createJWTCredential, JWTCredentialRequest, testJWTCredential, JWTTestCredentialRequest, createOAuthCredential, OAuthCredentialRequest, createApiTokenCredential, ApiTokenCredentialRequest, getIntegrationUrls, IntegrationUrl, getIntegrationRedirects, IntegrationRedirect, getAllCredentials, getAllGoogleCredentials, BackendCredential, createTwilioCredential, TwilioCredentialRequest, testTwilioCredential, TwilioTestCredentialRequest, createHuggingFaceCredential, HuggingFaceCredentialRequest, testHuggingFaceCredential, HuggingFaceTestCredentialRequest, createGroqCredential, GroqCredentialRequest, createAnthropicCredential, AnthropicCredentialRequest, testAnthropicCredential, AnthropicTestCredentialRequest, createDeepSeekCredential, DeepSeekCredentialRequest, testDeepSeekCredential, DeepSeekTestCredentialRequest, GoogleServiceOAuthCredentialRequest, testGoogleServiceOAuthCredential, GoogleOAuthTestCredentialRequest, createOpenAICredential, OpenAICredentialRequest, testOpenAICredential, OpenAITestCredentialRequest, createTrelloCredential, TrelloCredentialRequest, testTrelloCredential, TrelloTestCredentialRequest, createGitHubCredential, GitHubCredentialRequest, testGitHubCredential, GitHubTestCredentialRequest, createGitLabCredential, GitLabCredentialRequest, testGitLabCredential, GitLabTestCredentialRequest, createPayPalCredential, PayPalCredentialRequest, testPayPalCredential, PayPalTestCredentialRequest, createFacebookCredential, FacebookCredentialRequest, testFacebookCredential, FacebookTestCredentialRequest, createAsanaCredential, AsanaCredentialRequest, testAsanaCredential, AsanaTestCredentialRequest, createActiveCampaignCredential, ActiveCampaignCredentialRequest, testActiveCampaignCredential, ActiveCampaignTestCredentialRequest, createOllamaCredential, OllamaCredentialRequest, testOllamaCredential, OllamaTestCredentialRequest, createFigmaCredential, FigmaCredentialRequest, testFigmaCredential, FigmaTestCredentialRequest, initiateGoogleOAuthLogin, GoogleOAuthLoginRequest } from '../../api/services/credential/integrationapi';
 
 interface SavedCredential {
   id: string;
@@ -73,49 +73,16 @@ export default function Integrations() {
           try {
             const credentialData = JSON.parse(pendingCredential);
             
-            // Save the credential to backend using createGoogleServiceOAuthCredential
-            const payload: GoogleServiceOAuthCredentialRequest = {
-              credential_name: credentialData.name,
-              client_id: credentialData.data.clientId,
-              client_secret: credentialData.data.clientSecret,
-              oauth_scopes: credentialData.data.scope || '',
-            };
-
-            try {
-              await createGoogleServiceOAuthCredential(credentialData.serviceKey, payload);
-              
-              // Clear the pending credential
-              localStorage.removeItem('pendingGoogleCredential');
-              
-              // Remove callback parameters from URL
-              window.history.replaceState({}, document.title, window.location.pathname);
-              
-              // Show success message
-              toast.success('OAuth authentication successful', {
-                description: `Your ${credentialData.name} credential has been saved to backend.`
-              });
-              
-              // Refresh credentials by fetching from backend
-              try {
-                const [credentials, googleCredentials] = await Promise.all([
-                  getAllCredentials(),
-                  getAllGoogleCredentials().catch(() => [])
-                ]);
-                
-                // Map and merge credentials (same logic as in fetchIntegrationData)
-                // ... credentials mapping logic would go here, but for now just trigger a refresh
-                // The main fetchIntegrationData useEffect will handle the refresh
-                window.location.reload(); // Simple approach: reload page to refresh credentials
-              } catch (refreshError) {
-                // Still show success, credentials will refresh on next page load
-              }
-            } catch (saveError: any) {
-              // Clear pending credential on error
-              localStorage.removeItem('pendingGoogleCredential');
-              toast.error('Failed to save credential to backend', {
-                description: saveError?.message || 'There was an error saving the credential after OAuth authorization.'
-              });
-            }
+            // Connection to createGoogleServiceOAuthCredential removed
+            // Clear the pending credential
+            localStorage.removeItem('pendingGoogleCredential');
+            
+            // Remove callback parameters from URL
+            window.history.replaceState({}, document.title, window.location.pathname);
+            
+            toast.info('OAuth authentication completed', {
+              description: `OAuth flow completed for ${credentialData.name}. Credential saving is not available.`
+            });
           } catch (error) {
             localStorage.removeItem('pendingGoogleCredential');
             toast.error('OAuth callback processing failed', {
@@ -170,6 +137,14 @@ export default function Integrations() {
             'github': 'github-oauth2',
             'gitlab': 'gitlab-oauth2',
             'microsoft': 'microsoft-oauth2',
+            'outlook-mail': 'outlook-mail-oauth2',
+            'outlook-calendar': 'outlook-calendar-oauth2',
+            'onedrive': 'onedrive-oauth2',
+            'microsoft-word': 'microsoft-word-oauth2',
+            'microsoft-excel': 'microsoft-excel-oauth2',
+            'microsoft-teams': 'microsoft-teams-oauth2',
+            'microsoft-tasks': 'microsoft-tasks-oauth2',
+            'sharepoint': 'sharepoint-oauth2',
             'zoho': 'zoho-oauth2',
             'zendesk': 'zendesk-oauth2',
             'helpscout': 'helpscout-oauth2',
@@ -474,6 +449,11 @@ export default function Integrations() {
         'groq': ['groq api'],
         'huggingface': ['hugging face'],
         'circleci': ['circleci user'],
+        'microsoft': ['microsoft azure', 'azure portal', 'microsoft 365'],
+        'outlook': ['outlook', 'microsoft 365', 'office 365'],
+        'onedrive': ['onedrive', 'microsoft 365'],
+        'teams': ['microsoft teams', 'teams'],
+        'sharepoint': ['sharepoint', 'microsoft 365'],
       };
       
       for (const [key, patterns] of Object.entries(specialMappings)) {
@@ -543,6 +523,15 @@ export default function Integrations() {
         'gmail': ['google oauth2'],
         'slack': ['slack oauth2'],
         'microsoft': ['microsoft oauth2'],
+        'outlook': ['microsoft oauth2', 'outlook oauth2'],
+        'outlook-mail': ['microsoft oauth2', 'outlook oauth2'],
+        'outlook-calendar': ['microsoft oauth2', 'outlook oauth2'],
+        'onedrive': ['microsoft oauth2', 'onedrive oauth2'],
+        'microsoft-word': ['microsoft oauth2', 'office oauth2'],
+        'microsoft-excel': ['microsoft oauth2', 'office oauth2'],
+        'microsoft-teams': ['microsoft oauth2', 'teams oauth2'],
+        'microsoft-tasks': ['microsoft oauth2', 'tasks oauth2'],
+        'sharepoint': ['microsoft oauth2', 'sharepoint oauth2'],
         'linkedin': ['linkedin oauth2'],
         'calendly': ['calendly oauth2'],
         'monday': ['monday.com oauth2'],
@@ -1807,6 +1796,14 @@ export default function Integrations() {
           'github': 'github-oauth2',
           'gitlab': 'gitlab-oauth2',
           'microsoft': 'microsoft-oauth2',
+          'outlook-mail': 'outlook-mail-oauth2',
+          'outlook-calendar': 'outlook-calendar-oauth2',
+          'onedrive': 'onedrive-oauth2',
+          'microsoft-word': 'microsoft-word-oauth2',
+          'microsoft-excel': 'microsoft-excel-oauth2',
+          'microsoft-teams': 'microsoft-teams-oauth2',
+          'microsoft-tasks': 'microsoft-tasks-oauth2',
+          'sharepoint': 'sharepoint-oauth2',
           'zoho': 'zoho-oauth2',
           'zendesk': 'zendesk-oauth2',
           'helpscout': 'helpscout-oauth2',
@@ -2308,13 +2305,6 @@ export default function Integrations() {
                         <Button 
                           variant="outline" 
                           size="sm"
-                          onClick={() => handleDuplicateCredential(cred)}
-                          className="hover:border-[#C21807] hover:text-[#C21807]">
-                          <Copy className="w-3 h-3 mr-1" /> Duplicate
-                        </Button>
-                        <Button 
-                          variant="outline" 
-                          size="sm"
                           onClick={() => handleEditCredential(cred)}
                           className="hover:border-[#C21807] hover:text-[#C21807]">
                           <Edit2 className="w-3 h-3 mr-1" /> Edit
@@ -2527,6 +2517,14 @@ function CredentialForm({
       'github-oauth2',
       'gitlab-oauth2',
       'microsoft-oauth2',
+      'outlook-mail-oauth2',
+      'outlook-calendar-oauth2',
+      'onedrive-oauth2',
+      'microsoft-word-oauth2',
+      'microsoft-excel-oauth2',
+      'microsoft-teams-oauth2',
+      'microsoft-tasks-oauth2',
+      'sharepoint-oauth2',
       'zoho-oauth2',
       'zendesk-oauth2',
       'helpscout-oauth2',

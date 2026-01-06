@@ -16,7 +16,8 @@
  * }'
  */
 
-import { BASE_API_URL } from '../config/constants';
+
+import { getMLNotebookUrl, SERVICE_URLS } from '../config/serviceUrls';
 
 export interface MLNotebookCellData {
   /**
@@ -141,9 +142,22 @@ export interface MLNotebookApiConfig {
    * Full base URL of the ML notebook backend,
    * e.g. "http://192.168.100.202:8002"
    *
-   * Defaults to the IP/port from the provided curl command.
+   * Defaults to the service URL from gateway.
    */
   baseUrl?: string;
+}
+
+/**
+ * Get ML Notebook service base URL
+ * Uses cached URL if available, otherwise fetches from gateway
+ */
+async function getMLNotebookServiceUrl(): Promise<string> {
+  // Try cached URL first for performance
+  if (SERVICE_URLS.ML_NOTEBOOK) {
+    return SERVICE_URLS.ML_NOTEBOOK;
+  }
+  // Fallback to fetching from gateway
+  return await getMLNotebookUrl();
 }
 
 
@@ -167,7 +181,7 @@ export const mlNotebookApi = {
     payload: MLNotebookCreateSessionPayload,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookSessionResponse> {
-    const baseUrl = config?.baseUrl ?? BASE_API_URL;
+    const baseUrl = config?.baseUrl ?? await getMLNotebookServiceUrl();
     const url = `${baseUrl}/api/session`;
 
     const response = await fetch(url, {
@@ -209,7 +223,7 @@ export const mlNotebookApi = {
     payload: MLNotebookCreateCellPayload,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookCellCreateResponse> {
-    const baseUrl = config?.baseUrl ?? BASE_API_URL;
+    const baseUrl = config?.baseUrl ?? await getMLNotebookServiceUrl();
     const url = `${baseUrl}/api/notebook/${sessionId}`;
 
     const response = await fetch(url, {
@@ -251,7 +265,7 @@ export const mlNotebookApi = {
     payload: MLNotebookRunCellPayload,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookRunCellResponse> {
-    const baseUrl = config?.baseUrl ?? BASE_API_URL;
+    const baseUrl = config?.baseUrl ?? await getMLNotebookServiceUrl();
     const url = `${baseUrl}/api/notebook/${sessionId}`;
 
     const response = await fetch(url, {
@@ -293,7 +307,7 @@ export const mlNotebookApi = {
     file: File,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookUploadResponse> {
-    const baseUrl = config?.baseUrl ?? BASE_API_URL;
+    const baseUrl = config?.baseUrl ?? await getMLNotebookServiceUrl();
     const url = `${baseUrl}/api/upload/${sessionId}`;
 
     const formData = new FormData();
@@ -335,7 +349,7 @@ export const mlNotebookApi = {
     sessionId: string,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookFilesResponse> {
-    const baseUrl = config?.baseUrl ?? BASE_API_URL;
+    const baseUrl = config?.baseUrl ?? await getMLNotebookServiceUrl();
     const url = `${baseUrl}/api/files/${sessionId}`;
 
     const response = await fetch(url, {
@@ -371,7 +385,7 @@ export const mlNotebookApi = {
   async listNotebooks(
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookListResponse> {
-    const baseUrl = config?.baseUrl ?? BASE_API_URL;
+    const baseUrl = config?.baseUrl ?? await getMLNotebookServiceUrl();
     const url = `${baseUrl}/api/notebooks`;
 
     const response = await fetch(url, {
@@ -414,7 +428,7 @@ export const mlNotebookApi = {
     sessionId: string,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookDetailResponse> {
-    const baseUrl = config?.baseUrl ?? BASE_API_URL;
+    const baseUrl = config?.baseUrl ?? await getMLNotebookServiceUrl();
     const url = `${baseUrl}/api/notebook/${sessionId}`;
 
     const response = await fetch(url, {

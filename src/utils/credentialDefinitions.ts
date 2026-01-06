@@ -558,20 +558,282 @@ export const credentialDefinitions: CredentialDefinition[] = [
  
 
   // === Microsoft Services ===
+  {
+    id: 'outlook-mail-oauth2',
+    name: 'Outlook Mail OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Access Outlook Mail for sending and reading emails',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
+      { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
+      { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
+      { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
+    ],
+   
+  },
+  {
+    id: 'outlook-calendar-oauth2',
+    name: 'Outlook Calendar OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Manage Outlook Calendar events and meetings',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
+      { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
+      { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
+      { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
+    ],
+    
+  },
+  {
+    id: 'onedrive-oauth2',
+    name: 'OneDrive OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Access OneDrive files and folders',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
+      { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
+      { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
+      { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
+    ],
+   
+  },
+  {
+    id: 'microsoft-word-oauth2',
+    name: 'Microsoft Word OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Create and edit Microsoft Word documents',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
+      { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
+      { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
+      { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
+    ],
+    
+  },
+  {
+    id: 'microsoft-excel-oauth2',
+    name: 'Microsoft Excel OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Read and write Microsoft Excel spreadsheets',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
+      { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
+      { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
+      { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
+    ],
+   
+  },
+  {
+    id: 'microsoft-teams-oauth2',
+    name: 'Microsoft Teams OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Access Microsoft Teams for messaging and collaboration',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
+      { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
+      { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
+      { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
+    ],
+ 
+  },
+  {
+    id: 'microsoft-tasks-oauth2',
+    name: 'Microsoft Tasks OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Access Microsoft To Do and Planner tasks',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
+      { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
+      { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
+      { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
+    ],
+   
+  },
+  {
+    id: 'sharepoint-oauth2',
+    name: 'SharePoint OAuth2 API',
+    category: 'Microsoft Services',
+    authType: 'OAuth2',
+    description: 'Access SharePoint sites, lists, and documents',
+    fields: [
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
+      { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
+      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
+      { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
+      { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
+      { label: 'OAuth Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
+      { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
+    ],
+   
+  },
  
 
   // === CRM Services ===
+
+  // === Zoho Services (individual product connectors) ===
   {
-    id: 'zoho-oauth2',
-    name: 'Zoho OAuth2',
-    category: 'CRM',
+    id: 'zoho-mail-oauth2',
+    name: 'Zoho Mail OAuth2',
+    category: 'Zoho Services',
     authType: 'OAuth2',
-    description: 'Zoho CRM OAuth2 authentication',
+    description: 'Zoho Mail OAuth2 authentication',
     fields: [
-      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
-      { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false },
-    ]
+      { label: 'Credentials Name', key: 'credentials_name', type: 'text', required: true },
+      { label: 'Client ID', key: 'client_id', type: 'text', required: true },
+      { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
+      { label: 'Scopes', key: 'scopes', type: 'text', required: true },
+      { label: 'Data Center', key: 'data_center', type: 'select', required: true, default: 'IN', options: [
+        { label: 'India (IN)', value: 'IN' },
+        { label: 'US (US)', value: 'US' },
+        { label: 'EU (EU)', value: 'EU' },
+        { label: 'AU (AU)', value: 'AU' }
+      ]},
+    ],
+    docsUrl: 'https://www.zoho.com/mail/help/'
+  },
+  {
+    id: 'zoho-calendar-oauth2',
+    name: 'Zoho Calendar OAuth2',
+    category: 'Zoho Services',
+    authType: 'OAuth2',
+    description: 'Zoho Calendar OAuth2 authentication',
+    fields: [
+      { label: 'Credentials Name', key: 'credentials_name', type: 'text', required: true },
+      { label: 'Client ID', key: 'client_id', type: 'text', required: true },
+      { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
+      { label: 'Scopes', key: 'scopes', type: 'text', required: true },
+      { label: 'Data Center', key: 'data_center', type: 'select', required: true, default: 'IN', options: [
+        { label: 'India (IN)', value: 'IN' },
+        { label: 'US (US)', value: 'US' },
+        { label: 'EU (EU)', value: 'EU' },
+        { label: 'AU (AU)', value: 'AU' }
+      ]},
+    ],
+    docsUrl: 'https://www.zoho.com/calendar/help/'
+  },
+  {
+    id: 'zoho-sheets-oauth2',
+    name: 'Zoho Sheets OAuth2',
+    category: 'Zoho Services',
+    authType: 'OAuth2',
+    description: 'Zoho Sheets OAuth2 authentication',
+    fields: [
+      { label: 'Credentials Name', key: 'credentials_name', type: 'text', required: true },
+      { label: 'Client ID', key: 'client_id', type: 'text', required: true },
+      { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
+      { label: 'Scopes', key: 'scopes', type: 'text', required: true },
+      { label: 'Data Center', key: 'data_center', type: 'select', required: true, default: 'IN', options: [
+        { label: 'India (IN)', value: 'IN' },
+        { label: 'US (US)', value: 'US' },
+        { label: 'EU (EU)', value: 'EU' },
+        { label: 'AU (AU)', value: 'AU' }
+      ]},
+    ],
+    docsUrl: 'https://www.zoho.com/sheet/help/'
+  },
+  {
+    id: 'zoho-bookmarks-oauth2',
+    name: 'Zoho Bookmarks OAuth2',
+    category: 'Zoho Services',
+    authType: 'OAuth2',
+    description: 'Zoho Bookmarks OAuth2 authentication',
+    fields: [
+      { label: 'Credentials Name', key: 'credentials_name', type: 'text', required: true },
+      { label: 'Client ID', key: 'client_id', type: 'text', required: true },
+      { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
+      { label: 'Scopes', key: 'scopes', type: 'text', required: true },
+      { label: 'Data Center', key: 'data_center', type: 'select', required: true, default: 'IN', options: [
+        { label: 'India (IN)', value: 'IN' },
+        { label: 'US (US)', value: 'US' },
+        { label: 'EU (EU)', value: 'EU' },
+        { label: 'AU (AU)', value: 'AU' }
+      ]},
+    ],
+    docsUrl: 'https://www.zoho.com/bookmarks/help/'
+  },
+  {
+    id: 'zoho-drive-oauth2',
+    name: 'Zoho Drive OAuth2',
+    category: 'Zoho Services',
+    authType: 'OAuth2',
+    description: 'Zoho Drive OAuth2 authentication',
+    fields: [
+      { label: 'Credentials Name', key: 'credentials_name', type: 'text', required: true },
+      { label: 'Client ID', key: 'client_id', type: 'text', required: true },
+      { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
+      { label: 'Scopes', key: 'scopes', type: 'text', required: true },
+      { label: 'Data Center', key: 'data_center', type: 'select', required: true, default: 'IN', options: [
+        { label: 'India (IN)', value: 'IN' },
+        { label: 'US (US)', value: 'US' },
+        { label: 'EU (EU)', value: 'EU' },
+        { label: 'AU (AU)', value: 'AU' }
+      ]},
+    ],
+    docsUrl: 'https://www.zoho.com/drive/help/'
+  },
+  {
+    id: 'zoho-crm-oauth2',
+    name: 'Zoho CRM OAuth2',
+    category: 'Zoho Services',
+    authType: 'OAuth2',
+    description: 'Zoho CRM OAuth2 authentication (product-specific connector)',
+    fields: [
+      { label: 'Credentials Name', key: 'credentials_name', type: 'text', required: true },
+      { label: 'Client ID', key: 'client_id', type: 'text', required: true },
+      { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
+      { label: 'Scopes', key: 'scopes', type: 'text', required: true },
+      { label: 'Data Center', key: 'data_center', type: 'select', required: true, default: 'IN', options: [
+        { label: 'India (IN)', value: 'IN' },
+        { label: 'US (US)', value: 'US' },
+        { label: 'EU (EU)', value: 'EU' },
+        { label: 'AU (AU)', value: 'AU' }
+      ]},
+    ],
+    docsUrl: 'https://www.zoho.com/crm/developer/docs/'
   },
   
  
@@ -635,6 +897,7 @@ export const credentialCategories = [
   'Cloud Storage',
   'Communication',
   'CRM',
+  'Zoho Services',
   'Customer Support',
   'Database',
   'Design',
@@ -644,6 +907,7 @@ export const credentialCategories = [
   'Google Services',
   'Marketing',
   'Messaging',
+  'Microsoft Services',
   'Payment',
   'Productivity',
   'Social Media',

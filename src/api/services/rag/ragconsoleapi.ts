@@ -3,7 +3,7 @@
  * Handles RAG (Retrieval-Augmented Generation) console API calls
  */
 
-import { BASE_API_URL } from '../../config/constants';
+import { getRAGConsoleUrl, SERVICE_URLS } from '../../config/serviceUrls';
 
 /**
  * RAG API Endpoints
@@ -69,13 +69,26 @@ export interface RAGQueryResponse {
 }
 
 /**
- * Build RAG API URL
- * RAG service uses BASE_API_URL directly without version prefix
- * 
- * Final URL: BASE_API_URL + endpoint = http://192.168.100.208:8000/api/query
+ * Get RAG Console service base URL
+ * Uses cached URL if available, otherwise fetches from gateway
  */
-function buildRAGUrl(endpoint: string): string {
-  const baseUrl = BASE_API_URL.replace(/\/$/, '');
+async function getRAGServiceBaseUrl(): Promise<string> {
+  // Try cached URL first for performance
+  if (SERVICE_URLS.RAG_CONSOLE) {
+    return SERVICE_URLS.RAG_CONSOLE;
+  }
+  // Fallback to fetching from gateway
+  return await getRAGConsoleUrl();
+}
+
+/**
+ * Build RAG API URL
+ * RAG service uses service URL from gateway
+ * 
+ * Final URL: RAG_CONSOLE_URL + endpoint
+ */
+async function buildRAGUrl(endpoint: string): Promise<string> {
+  const baseUrl = (await getRAGServiceBaseUrl()).replace(/\/$/, '');
   const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   return `${baseUrl}${path}`;
 }
@@ -88,9 +101,9 @@ export const ragConsoleApi = {
    * Query RAG system
    */
   async query(request: RAGQueryRequest): Promise<RAGQueryResponse> {
-    // RAG API is at BASE_API_URL/api/query
+    // RAG API is at RAG_CONSOLE_URL/api/query
     // Build URL manually with correct backend URL (doesn't use version prefix)
-    const url = buildRAGUrl(RAG_ENDPOINTS.QUERY);
+    const url = await buildRAGUrl(RAG_ENDPOINTS.QUERY);
     
     const authToken = localStorage.getItem('auth_token');
     const headers: HeadersInit = {

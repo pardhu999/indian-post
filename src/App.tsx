@@ -359,6 +359,22 @@ function PerformanceDetailRoute() {
 }
 
 export default function App() {
+  // Initialize service URLs from gateway on app startup
+  useEffect(() => {
+    const initializeServices = async () => {
+      try {
+        const { initializeServiceUrls } = await import('./api/config/serviceUrls');
+        await initializeServiceUrls();
+        console.log('Service URLs initialized from gateway');
+      } catch (error) {
+        console.error('Failed to initialize service URLs:', error);
+        // App will still work, services will fetch URLs on demand
+      }
+    };
+    
+    initializeServices();
+  }, []);
+
   return (
     <Routes>
       {/* Auth Pages */}

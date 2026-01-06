@@ -493,6 +493,14 @@ export function AIAgentStudio() {
             <Textarea
               value={userRequest}
               onChange={(e) => setUserRequest(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  if (!isBuilding && userRequest.trim()) {
+                    handleBuildAgent();
+                  }
+                }
+              }}
               placeholder="Describe your AI agent in natural language...&#10;&#10;Example:&#10;Create a customer support agent for India Post that can:&#10;- Answer tracking queries&#10;- Handle complaints with empathy&#10;- Provide information about postal services&#10;- Escalate complex issues to human agents&#10;- Integrate with our CRM and tracking systems"
               className="min-h-[240px] mb-4 text-sm"
               disabled={isBuilding}
@@ -668,7 +676,7 @@ export function AIAgentStudio() {
             {/* Requirements Tab */}
             <TabsContent value="requirements" className="p-0 "  >
                 {backendRequirements && (
-                  <ScrollArea className="h-[calc(100vh-(-295px))]">
+                  <ScrollArea className="h-[calc(100vh-(-285px))]">
                     <div className="p-6 space-y-6">
                       {/* libraries_required (python_packages) */}
                       <div>
@@ -1193,7 +1201,7 @@ export function AIAgentStudio() {
                         <div className="space-y-2">
                           {promptTemplate.tool_usage_policy.map((policy, idx) => (
                             <div key={idx} className="flex items-start gap-3 p-3 bg-[#F5F7FA] rounded-lg border border-[#E0E3E6]">
-                              <ChevronRight className="w-4 h-4 text-[#C21807] mt-0.5 flex-shrink-0" />
+                              <ChevronRight className="w-4 h-4 text-[#C21807] mt-0.5 shrink-0" />
                               <p className="text-sm text-[#1A1A1A] flex-1">{policy}</p>
                             </div>
                           ))}

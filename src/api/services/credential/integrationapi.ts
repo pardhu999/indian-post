@@ -7,7 +7,21 @@
  */
 
 import { ApiError } from '../../errors/handler';
-import { BASE_API_URL } from '../../config/constants';
+
+import { getIntegrationsUrl, SERVICE_URLS } from '../../config/serviceUrls';
+
+/**
+ * Get Integrations service base URL
+ * Uses cached URL if available, otherwise fetches from gateway
+ */
+async function getIntegrationsServiceUrl(): Promise<string> {
+  // Try cached URL first for performance
+  if (SERVICE_URLS.INTEGRATIONS) {
+    return SERVICE_URLS.INTEGRATIONS;
+  }
+  // Fallback to fetching from gateway
+  return await getIntegrationsUrl();
+}
 
 export interface SMTPCredentialRequest {
   credential_name: string;
@@ -560,7 +574,8 @@ export interface GoogleOAuthLoginResponse {
 export async function createSMTPCredential(
   payload: SMTPCredentialRequest
 ): Promise<SMTPCredentialResponse> {
-  const url = `${BASE_API_URL}/integrations/smtp/config`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/integrations/smtp/config`;
 
   let response: Response;
   try {
@@ -600,7 +615,8 @@ export async function createSMTPCredential(
 export async function createTelegramCredential(
   payload: TelegramCredentialRequest
 ): Promise<TelegramCredentialResponse> {
-  const url = `${BASE_API_URL}/integrations/telegram/config`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/integrations/telegram/config`;
 
   let response: Response;
   try {
@@ -640,7 +656,8 @@ export async function createTelegramCredential(
 export async function createAirtableCredential(
   payload: AirtableCredentialRequest
 ): Promise<AirtableCredentialResponse> {
-  const url = `${BASE_API_URL}/integrations/airtable/config`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/integrations/airtable/config`;
 
   let response: Response;
   try {
@@ -680,7 +697,8 @@ export async function createAirtableCredential(
 export async function createJWTCredential(
   payload: JWTCredentialRequest
 ): Promise<JWTCredentialResponse> {
-  const url = `${BASE_API_URL}/integrations/jwt/configure`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/integrations/jwt/configure`;
 
   let response: Response;
   try {
@@ -721,7 +739,8 @@ export async function createJWTCredential(
 export async function testJWTCredential(
   payload: JWTTestCredentialRequest
 ): Promise<JWTTestCredentialResponse> {
-  const url = `${BASE_API_URL}/integrations/jwt/credentials/test`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/integrations/jwt/credentials/test`;
 
   let response: Response;
   try {
@@ -762,7 +781,8 @@ export async function testJWTCredential(
 export async function testSMTPCredential(
   payload: SMTPTestCredentialRequest
 ): Promise<SMTPTestCredentialResponse> {
-  const url = `${BASE_API_URL}/integrations/smtp/credentials/test`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/integrations/smtp/credentials/test`;
 
   let response: Response;
   try {
@@ -803,7 +823,8 @@ export async function testSMTPCredential(
 export async function testTelegramCredential(
   payload: TelegramTestCredentialRequest
 ): Promise<TelegramTestCredentialResponse> {
-  const url = `${BASE_API_URL}/integrations/telegram/credentials/test`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/integrations/telegram/credentials/test`;
 
   let response: Response;
   try {
@@ -845,7 +866,8 @@ export async function testTelegramCredential(
 export async function testPayPalCredential(
   payload: PayPalTestCredentialRequest
 ): Promise<PayPalTestCredentialResponse> {
-  const url = `${BASE_API_URL}/integrations/paypal/credentials/test`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/integrations/paypal/credentials/test`;
 
   let response: Response;
   try {
@@ -886,7 +908,8 @@ export async function testPayPalCredential(
 export async function createOAuthCredential(
   payload: OAuthCredentialRequest
 ): Promise<OAuthCredentialResponse> {
-  const url = `${BASE_API_URL}/integrations/airtable/oauth-credentials/`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/integrations/airtable/oauth-credentials/`;
   let response: Response;
   try {
     response = await fetch(url, {
@@ -926,7 +949,8 @@ export async function createOAuthCredential(
 export async function createApiTokenCredential(
   payload: ApiTokenCredentialRequest
 ): Promise<ApiTokenCredentialResponse> {
-  const url = `${BASE_API_URL}/integrations/airtable/api-credentials`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/integrations/airtable/api-credentials`;
 
   let response: Response;
   try {
@@ -968,7 +992,8 @@ export async function getIntegrationUrls(
   skip: number = 0,
   limit: number = 100
 ): Promise<IntegrationUrl[]> {
-  const url = `${BASE_API_URL}/integrations/airtable/developers-urls?skip=${skip}&limit=${limit}`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/integrations/airtable/developers-urls?skip=${skip}&limit=${limit}`;
 
   let response: Response;
   try {
@@ -1009,7 +1034,8 @@ export async function getIntegrationRedirects(
   _skip: number = 0,
   _limit: number = 100
 ): Promise<IntegrationRedirect[]> {
-  const url = `${BASE_API_URL}/integrations/airtable/integration-redirects`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/integrations/airtable/integration-redirects`;
 
   let response: Response;
   try {
@@ -1047,7 +1073,8 @@ export async function getIntegrationRedirects(
  * GET /integrations/airtable/all-credentials
  */
 export async function getAllCredentials(): Promise<BackendCredential[]> {
-  const url = `${BASE_API_URL}/integrations/airtable/all-credentials`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/integrations/airtable/all-credentials`;
 
   let response: Response;
   try {
@@ -1110,7 +1137,8 @@ export async function getAllCredentials(): Promise<BackendCredential[]> {
  * GET /google/all-credentials
  */
 export async function getAllGoogleCredentials(): Promise<BackendCredential[]> {
-  const url = `${BASE_API_URL}/google/all-credentials`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/google/all-credentials`;
 
   let response: Response;
   try {
@@ -1219,7 +1247,8 @@ export async function getAllGoogleCredentials(): Promise<BackendCredential[]> {
 export async function createTwilioCredential(
   payload: TwilioCredentialRequest
 ): Promise<TwilioCredentialResponse> {
-  const url = `${BASE_API_URL}/api/twilio/credentials`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/twilio/credentials`;
 
   let response: Response;
   try {
@@ -1260,7 +1289,8 @@ export async function createTwilioCredential(
 export async function testTwilioCredential(
   payload: TwilioTestCredentialRequest
 ): Promise<TwilioTestCredentialResponse> {
-  const url = `${BASE_API_URL}/api/twilio/test`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/twilio/test`;
 
   let response: Response;
   try {
@@ -1301,7 +1331,8 @@ export async function testTwilioCredential(
 export async function createHuggingFaceCredential(
   payload: HuggingFaceCredentialRequest
 ): Promise<HuggingFaceCredentialResponse> {
-  const url = `${BASE_API_URL}/api/huggingface/credentials`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/huggingface/credentials`;
 
   let response: Response;
   try {
@@ -1342,7 +1373,8 @@ export async function createHuggingFaceCredential(
 export async function testHuggingFaceCredential(
   payload: HuggingFaceTestCredentialRequest
 ): Promise<HuggingFaceTestCredentialResponse> {
-  const url = `${BASE_API_URL}/api/huggingface/test`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/huggingface/test`;
 
   let response: Response;
   try {
@@ -1383,7 +1415,8 @@ export async function testHuggingFaceCredential(
 export async function createGroqCredential(
   payload: GroqCredentialRequest
 ): Promise<GroqCredentialResponse> {
-  const url = `${BASE_API_URL}/groq/credentials/save`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/groq/credentials/save`;
 
   let response: Response;
   try {
@@ -1424,7 +1457,8 @@ export async function createGroqCredential(
 export async function createAnthropicCredential(
   payload: AnthropicCredentialRequest
 ): Promise<AnthropicCredentialResponse> {
-  const url = `${BASE_API_URL}/api/anthropic/credentials`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/anthropic/credentials`;
 
   let response: Response;
   try {
@@ -1465,7 +1499,8 @@ export async function createAnthropicCredential(
 export async function testAnthropicCredential(
   payload: AnthropicTestCredentialRequest
 ): Promise<AnthropicTestCredentialResponse> {
-  const url = `${BASE_API_URL}/api/anthropic/test`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/anthropic/test`;
 
   let response: Response;
   try {
@@ -1506,7 +1541,8 @@ export async function testAnthropicCredential(
 export async function createDeepSeekCredential(
   payload: DeepSeekCredentialRequest
 ): Promise<DeepSeekCredentialResponse> {
-  const url = `${BASE_API_URL}/api/deepseek/create`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/deepseek/create`;
 
   let response: Response;
   try {
@@ -1547,7 +1583,8 @@ export async function createDeepSeekCredential(
 export async function testDeepSeekCredential(
   payload: DeepSeekTestCredentialRequest
 ): Promise<DeepSeekTestCredentialResponse> {
-  const url = `${BASE_API_URL}/api/deepseek/test`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/deepseek/test`;
 
   let response: Response;
   try {
@@ -1588,7 +1625,8 @@ export async function testDeepSeekCredential(
 export async function createOpenAICredential(
   payload: OpenAICredentialRequest
 ): Promise<OpenAICredentialResponse> {
-  const url = `${BASE_API_URL}/api/credentials/openai/save`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/credentials/openai/save`;
 
   let response: Response;
   try {
@@ -1629,7 +1667,8 @@ export async function createOpenAICredential(
 export async function testOpenAICredential(
   payload: OpenAITestCredentialRequest
 ): Promise<OpenAITestCredentialResponse> {
-  const url = `${BASE_API_URL}/api/credentials/openai/test`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/credentials/openai/test`;
 
   let response: Response;
   try {
@@ -1670,7 +1709,8 @@ export async function testOpenAICredential(
 export async function createTrelloCredential(
   payload: TrelloCredentialRequest
 ): Promise<TrelloCredentialResponse> {
-  const url = `${BASE_API_URL}/api/trello/save-credential`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/trello/save-credential`;
 
   let response: Response;
   try {
@@ -1711,7 +1751,8 @@ export async function createTrelloCredential(
 export async function testTrelloCredential(
   payload: TrelloTestCredentialRequest
 ): Promise<TrelloTestCredentialResponse> {
-  const url = `${BASE_API_URL}/api/trello/test-connection`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/trello/test-connection`;
 
   let response: Response;
   try {
@@ -1752,7 +1793,8 @@ export async function testTrelloCredential(
 export async function createGitHubCredential(
   payload: GitHubCredentialRequest
 ): Promise<GitHubCredentialResponse> {
-  const url = `${BASE_API_URL}/api/github/save-credential`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/github/save-credential`;
 
   let response: Response;
   try {
@@ -1793,7 +1835,8 @@ export async function createGitHubCredential(
 export async function testGitHubCredential(
   payload: GitHubTestCredentialRequest
 ): Promise<GitHubTestCredentialResponse> {
-  const url = `${BASE_API_URL}/api/github/test-connection`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/github/test-connection`;
 
   let response: Response;
   try {
@@ -1834,7 +1877,8 @@ export async function testGitHubCredential(
 export async function createGitLabCredential(
   payload: GitLabCredentialRequest
 ): Promise<GitLabCredentialResponse> {
-  const url = `${BASE_API_URL}/api/gitlab/save-credential`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/gitlab/save-credential`;
 
   let response: Response;
   try {
@@ -1875,7 +1919,8 @@ export async function createGitLabCredential(
 export async function testGitLabCredential(
   payload: GitLabTestCredentialRequest
 ): Promise<GitLabTestCredentialResponse> {
-  const url = `${BASE_API_URL}/api/gitlab/test-connection`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/gitlab/test-connection`;
 
   let response: Response;
   try {
@@ -1916,7 +1961,8 @@ export async function testGitLabCredential(
 export async function createAsanaCredential(
   payload: AsanaCredentialRequest
 ): Promise<AsanaCredentialResponse> {
-  const url = `${BASE_API_URL}/api/asana/save-credential`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/asana/save-credential`;
 
   let response: Response;
   try {
@@ -1957,7 +2003,8 @@ export async function createAsanaCredential(
 export async function testAsanaCredential(
   payload: AsanaTestCredentialRequest
 ): Promise<AsanaTestCredentialResponse> {
-  const url = `${BASE_API_URL}/api/asana/test-connection`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/asana/test-connection`;
 
   let response: Response;
   try {
@@ -1998,7 +2045,8 @@ export async function testAsanaCredential(
 export async function createActiveCampaignCredential(
   payload: ActiveCampaignCredentialRequest
 ): Promise<ActiveCampaignCredentialResponse> {
-  const url = `${BASE_API_URL}/api/activecampaign/create`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/activecampaign/create`;
 
   let response: Response;
   try {
@@ -2039,7 +2087,8 @@ export async function createActiveCampaignCredential(
 export async function testActiveCampaignCredential(
   payload: ActiveCampaignTestCredentialRequest
 ): Promise<ActiveCampaignTestCredentialResponse> {
-  const url = `${BASE_API_URL}/api/activecampaign/test`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/activecampaign/test`;
 
   let response: Response;
   try {
@@ -2080,7 +2129,8 @@ export async function testActiveCampaignCredential(
 export async function createOllamaCredential(
   payload: OllamaCredentialRequest
 ): Promise<OllamaCredentialResponse> {
-  const url = `${BASE_API_URL}/api/ollama/save-credential`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/ollama/save-credential`;
 
   let response: Response;
   try {
@@ -2121,7 +2171,8 @@ export async function createOllamaCredential(
 export async function testOllamaCredential(
   payload: OllamaTestCredentialRequest
 ): Promise<OllamaTestCredentialResponse> {
-  const url = `${BASE_API_URL}/api/ollama/test-connection`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/ollama/test-connection`;
 
   let response: Response;
   try {
@@ -2162,7 +2213,8 @@ export async function testOllamaCredential(
 export async function createFigmaCredential(
   payload: FigmaCredentialRequest
 ): Promise<FigmaCredentialResponse> {
-  const url = `${BASE_API_URL}/api/figma-credentials/create`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/figma-credentials/create`;
 
   let response: Response;
   try {
@@ -2203,7 +2255,8 @@ export async function createFigmaCredential(
 export async function testFigmaCredential(
   payload: FigmaTestCredentialRequest
 ): Promise<FigmaTestCredentialResponse> {
-  const url = `${BASE_API_URL}/api/figma-credentials/test`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/figma-credentials/test`;
 
   let response: Response;
   try {
@@ -2245,38 +2298,12 @@ export async function createGoogleServiceOAuthCredential(
   serviceKey: string,
   payload: GoogleServiceOAuthCredentialRequest
 ): Promise<GoogleServiceOAuthCredentialResponse> {
-  const url = `${BASE_API_URL}/google/oauth-credentials?service_key=${encodeURIComponent(serviceKey)}`;
-
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-  } catch (error) {
-    throw new ApiError(
-      'Unable to reach Google OAuth credentials service. Please check your network connection.',
-      0,
-      'NETWORK_ERROR'
-    );
-  }
-
-  const isJson = response.headers.get('content-type')?.includes('application/json');
-  const data = isJson ? await response.json() : await response.text();
-
-  if (!response.ok) {
-    const message =
-      (data && (data.message || data.error)) ||
-      `Google OAuth credential creation failed with status ${response.status}`;
-
-    throw new ApiError(message, response.status, 'GOOGLE_OAUTH_ERROR', data?.errors);
-  }
-
-  return data as GoogleServiceOAuthCredentialResponse;
+  // POST method removed
+  throw new ApiError(
+    'Google OAuth credential creation is not available.',
+    0,
+    'GOOGLE_OAUTH_ERROR'
+  );
 }
 
 /**
@@ -2286,7 +2313,8 @@ export async function createGoogleServiceOAuthCredential(
 export async function testGoogleServiceOAuthCredential(
   payload: GoogleOAuthTestCredentialRequest
 ): Promise<GoogleOAuthTestCredentialResponse> {
-  const url = `${BASE_API_URL}/google/oauth-credentials/test`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/google/oauth-credentials/test`;
 
   let response: Response;
   try {
@@ -2327,13 +2355,14 @@ export async function testGoogleServiceOAuthCredential(
 export async function initiateGoogleOAuthLogin(
   payload: GoogleOAuthLoginRequest
 ): Promise<GoogleOAuthLoginResponse> {
+  const baseUrl = await getIntegrationsServiceUrl();
   const params = new URLSearchParams({
     service_key: payload.service_key,
     client_id: payload.client_id,
     client_secret: payload.client_secret,
     scopes: payload.scopes,
   });
-  const url = `${BASE_API_URL}/auth/google/login?${params.toString()}`;
+  const url = `${baseUrl}/auth/google/login?${params.toString()}`;
 
   let response: Response;
   try {
@@ -2373,7 +2402,8 @@ export async function initiateGoogleOAuthLogin(
 export async function createPayPalCredential(
   payload: PayPalCredentialRequest
 ): Promise<PayPalCredentialResponse> {
-  const url = `${BASE_API_URL}/integrations/paypal/configure`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/integrations/paypal/configure`;
 
   let response: Response;
   try {
@@ -2414,7 +2444,8 @@ export async function createPayPalCredential(
 export async function createFacebookCredential(
   payload: FacebookCredentialRequest
 ): Promise<FacebookCredentialResponse> {
-  const url = `${BASE_API_URL}/api/facebook/credentials`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/facebook/credentials`;
 
   let response: Response;
   try {
@@ -2455,7 +2486,8 @@ export async function createFacebookCredential(
 export async function testFacebookCredential(
   payload: FacebookTestCredentialRequest
 ): Promise<FacebookTestCredentialResponse> {
-  const url = `${BASE_API_URL}/api/facebook/test`;
+  const baseUrl = await getIntegrationsServiceUrl();
+  const url = `${baseUrl}/api/facebook/test`;
 
   let response: Response;
   try {
@@ -2519,7 +2551,6 @@ export default {
   testGitHubCredential,
   createGitLabCredential,
   testGitLabCredential,
-  createGoogleServiceOAuthCredential,
   testGoogleServiceOAuthCredential,
   createPayPalCredential,
   testPayPalCredential,
