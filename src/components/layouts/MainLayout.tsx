@@ -74,6 +74,7 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
     { id: 'fraud', icon: AlertTriangle, label: 'Fraud Detection' },
     { id: 'appbuilder', icon: Blocks, label: 'App Builder' },
     { id: 'governance', icon: Shield, label: 'Governance' },
+    { id: 'settings', icon: SettingsIcon, label: 'Settings' },
   ];
 
   return (
@@ -172,8 +173,8 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
       </nav>
 
       <div className={`flex ${activePage === 'mlnotebook' ? 'min-h-[calc(100vh-72px)]' : ''}`}>
-        {/* Left Sidebar - Desktop Only */}
-        <aside className={`hidden sm:flex w-16 bg-white shadow-sm ${activePage === 'mlnotebook' ? 'min-h-[calc(100vh-72px)] shrink-0 sticky top-[72px] self-start' : 'min-h-[calc(100vh-72px)]'} flex-col items-center py-6 gap-3 z-10`}>
+        {/* Left Sidebar - Desktop Only (sticky on all pages) */}
+        <aside className={`hidden sm:flex w-16 bg-white shadow-sm min-h-[calc(100vh-72px)] shrink-0 sticky top-[72px] self-start flex-col items-center py-6 gap-3 z-10`}>
           <TooltipProvider delayDuration={300}>
             {sidebarIcons.map((item) => {
               const Icon = item.icon;
@@ -201,31 +202,7 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
               );
             })}
           </TooltipProvider>
-         
-          <div className="flex-1" />
-         
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  onClick={() => onPageChange('settings')}
-                  className={`
-                    p-3 rounded-full transition-all min-h-[44px] min-w-[44px] flex items-center justify-center
-                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C518]
-                    ${activePage === 'settings'
-                      ? 'bg-black text-white'
-                      : 'bg-black hover:bg-gray-800 text-white active:scale-95'
-                    }
-                  `}
-                >
-                  <SettingsIcon className="w-5 h-5" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="right">
-                <p>Settings</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          
         </aside>
 
         {/* Main Content */}
