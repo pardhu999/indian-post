@@ -16,7 +16,7 @@ import {
   Check,
   X,
 } from 'lucide-react';
-import { mlNotebookApi } from '../../api/services/mlnotebookapi';
+import { mlNotebookApi } from '../../api/services/mlnote/mlnotebookapi';
 
 interface NotebookItem {
   id: number;
@@ -456,24 +456,39 @@ export function MLNotebookIntegrated() {
   };
 
   const handleDeleteCell = async (cellId: string | number) => {
+    const cell = cells.find((c) => String(c.id) === String(cellId));
+    const backendId = cell?.backendCellId ?? cellId;
+
+    // If no session, just remove locally
     if (!currentSessionId) {
       setCells((prev) => prev.filter((c) => String(c.id) !== String(cellId)));
       return;
     }
 
     try {
-      await mlNotebookApi.session({
-        action: 'delete_cell',
-        data: {
-          session_id: currentSessionId,
-          cell_id: cellId,
-        },
-      });
+      setLoading(true);
 
+      // Prefer dedicated DELETE /api/cell/{id} endpoint
+      try {
+        await mlNotebookApi.deleteCell(backendId as string | number);
+      } catch (err) {
+        // Fallback to session API if dedicated endpoint not available
+        await mlNotebookApi.session({
+          action: 'delete_cell',
+          data: {
+            session_id: currentSessionId,
+            cell_id: backendId,
+          },
+        });
+      }
+
+      // Remove locally after successful delete
       setCells((prev) => prev.filter((c) => String(c.id) !== String(cellId)));
     } catch (error) {
-      // Delete locally anyway
+      // On error, still remove locally to keep UI responsive
       setCells((prev) => prev.filter((c) => String(c.id) !== String(cellId)));
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -985,10 +1000,10 @@ export function MLNotebookIntegrated() {
   }, [leftTab, currentSessionId, notebooks]);
 
   return (
-    <div className="flex min-h-[calc(100vh-72px)] w-full bg-[#0B1B34] min-w-0">
+    <div className="flex w-full bg-[#0B1B34] min-w-0">
       {/* Left Sidebar */}
-      <div className="w-72 bg-[#0f1f38] border-r border-[#1a2840] flex flex-col shrink-0 min-h-[calc(100vh-72px)]">
-        <Tabs value={leftTab} onValueChange={setLeftTab} className="flex flex-col min-h-[calc(100vh-72px)] min-h-0">
+      <div className="w-72 bg-[#0f1f38] border-r border-[#1a2840] flex flex-col shrink-0 h-[calc(100vh-72px)] sm:fixed sm:left-16 sm:top-[72px] sm:z-40 sm:overflow-y-auto">
+        <Tabs value={leftTab} onValueChange={setLeftTab} className="flex-1 flex flex-col min-h-0">
           <TabsList className="grid grid-cols-4 bg-[#1a2332] border-b border-[#1a2840] rounded-none h-12 text-xs text-gray-400">
             <TabsTrigger
               value="notebooks"
@@ -1016,7 +1031,7 @@ export function MLNotebookIntegrated() {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="notebooks" className="flex-1 overflow-auto p-4 mt-0 bg-[#0f1f38] min-h-0">
+          <TabsContent value="notebooks" className="flex-1 h-full overflow-y-auto p-4 mt-0 bg-[#0f1f38] min-h-0">
             <div className="flex items-center justify-between mb-3">
               <h4 className="text-xs font-medium text-gray-400">SAVED NOTEBOOKS</h4>
               {notebooks.length > 0 && (
@@ -1362,7 +1377,7 @@ export function MLNotebookIntegrated() {
       </div>
 
       {/* Main Editor Area */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-[calc(100vh-72px)]">
+      <div className="flex-1 flex flex-col min-w-0 ml-0 sm:ml-72">
         {/* Toolbar */}
         <div className="h-14 bg-[#0f1f38] border-b border-[#1a2840] flex items-center justify-between px-6 shrink-0">
           <div className="flex items-center gap-3">
@@ -1487,7 +1502,7 @@ export function MLNotebookIntegrated() {
         </div>
 
         {/* Notebook Content */}
-        <div className="flex-1 bg-[#0B1B34]">
+        <div className="flex-1 bg-[#0B1B34] h-[calc(100vh-72px)] overflow-y-auto">
           <div className="max-w-5xl mx-auto p-6 pb-12">
             {loading && cells.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20">

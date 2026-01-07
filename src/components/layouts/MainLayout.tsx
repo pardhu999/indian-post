@@ -172,9 +172,11 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
         </div>
       </nav>
 
-      <div className={`flex ${activePage === 'mlnotebook' ? 'min-h-[calc(100vh-72px)]' : ''}`}>
-        {/* Left Sidebar - Desktop Only (sticky on all pages) */}
-        <aside className={`hidden sm:flex w-16 bg-white shadow-sm min-h-[calc(100vh-72px)] shrink-0 sticky top-[72px] self-start flex-col items-center py-6 gap-3 z-10`}>
+        <div className={`flex ${activePage === 'mlnotebook' ? 'min-h-[calc(100vh-72px)] overflow-hidden' : ''}`}>
+          {/* Left Sidebar - Desktop Only (fixed only on ML Notebook page so other pages keep normal behavior) */}
+          <aside className={`hidden sm:flex w-16 bg-white shadow-sm h-[calc(100vh-72px)] shrink-0 overflow-y-auto scrollbar-hide ${
+            activePage === 'mlnotebook' ? 'fixed left-0 top-[72px] z-50' : 'sticky top-[72px]'
+          } flex-col items-center py-6 gap-3`}>
           <TooltipProvider delayDuration={300}>
             {sidebarIcons.map((item) => {
               const Icon = item.icon;
@@ -206,7 +208,9 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
         </aside>
 
         {/* Main Content */}
-        <main className={`flex-1 w-full overflow-x-hidden pb-20 lg:pb-0 ${activePage === 'mlnotebook' ? 'bg-[#0B1B34] min-w-0' : ''}`}>
+        <main className={`flex-1 w-full overflow-x-hidden pb-20 lg:pb-0 ${
+          activePage === 'mlnotebook' ? 'sm:pl-16 bg-[#0B1B34] min-w-0' : ''
+        }`}>
           {children}
         </main>
       </div>

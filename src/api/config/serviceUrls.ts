@@ -74,6 +74,18 @@ export async function getRAGConsoleUrl(): Promise<string> {
 }
 
 /**
+ * Get ML Notebook service URL
+ * Service name: 'ml-notebook'
+ */
+export async function getMLNotebookUrl(): Promise<string> {
+  const url = await getServiceUrl('ml-notebook');
+  if (!url) {
+    throw new Error('ML Notebook service URL not found. Please ensure the gateway is running.');
+  }
+  return url;
+}
+
+/**
  * Service URL Constants (for synchronous access)
  * These will be populated after first fetch
  * Use the async getters above for guaranteed fresh URLs
@@ -84,6 +96,7 @@ export const SERVICE_URLS = {
   ETL: null as string | null,
   INTEGRATIONS: null as string | null,
   RAG_CONSOLE: null as string | null,
+  ML_NOTEBOOK: null as string | null,
 };
 
 /**
@@ -106,6 +119,9 @@ export async function initializeServiceUrls(): Promise<void> {
         break;
       case 'integrations':
         SERVICE_URLS.INTEGRATIONS = service.url;
+        break;
+      case 'ml-notebook':
+        SERVICE_URLS.ML_NOTEBOOK = service.url;
         break;
       case 'rag-console':
         SERVICE_URLS.RAG_CONSOLE = service.url;

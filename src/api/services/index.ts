@@ -19,7 +19,7 @@ export { complaintsService } from './customer-hrms/complaints.service';
 export { analyticsApi } from './analyticsapi';
 
 // ML Notebook API
-export { mlNotebookApi } from './mlnotebookapi';
+export { mlNotebookApi } from './mlnote/mlnotebookapi';
 
 // Add more service exports as you create them...
 

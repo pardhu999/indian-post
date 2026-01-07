@@ -58,6 +58,8 @@ export async function fetchServices(forceRefresh: boolean = false): Promise<Serv
       ...service,
       url: service.url.replace(/localhost/g, gatewayHost),
     }));
+
+      
     
     // Update cache
     servicesCache = processedServices;
