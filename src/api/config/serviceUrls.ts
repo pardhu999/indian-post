@@ -26,6 +26,18 @@ export async function getAIAgentsUrl(): Promise<string> {
 }
 
 /**
+ * Get Analytics service URL
+ * Service name: 'analytics'
+ */
+export async function getAnalyticsUrl(): Promise<string> {
+  const url = await getServiceUrl('analytics');
+  if (!url) {
+    throw new Error('Analytics service URL not found. Please ensure the gateway is running.');
+  }
+  return url;
+}
+
+/**
  * Get Database service URL
  * Service name: 'database'
  */
@@ -62,6 +74,18 @@ export async function getIntegrationsUrl(): Promise<string> {
 }
 
 /**
+ * Get ML Notebook service URL
+ * Service name: 'ml-notebook'
+ */
+export async function getMLNotebookUrl(): Promise<string> {
+  const url = await getServiceUrl('ml-notebook');
+  if (!url) {
+    throw new Error('ML Notebook service URL not found. Please ensure the gateway is running.');
+  }
+  return url;
+}
+
+/**
  * Get RAG Console service URL
  * Service name: 'rag-console'
  */
@@ -92,9 +116,11 @@ export async function getMLNotebookUrl(): Promise<string> {
  */
 export const SERVICE_URLS = {
   AI_AGENTS: null as string | null,
+  ANALYTICS: null as string | null,
   DATABASE: null as string | null,
   ETL: null as string | null,
   INTEGRATIONS: null as string | null,
+  ML_NOTEBOOK: null as string | null,
   RAG_CONSOLE: null as string | null,
   ML_NOTEBOOK: null as string | null,
 };
@@ -129,4 +155,5 @@ export async function initializeServiceUrls(): Promise<void> {
     }
   });
 }
+
 

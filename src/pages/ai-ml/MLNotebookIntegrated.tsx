@@ -1040,7 +1040,7 @@ export function MLNotebookIntegrated() {
                 </span>
               )}
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 h-[400px] overflow-y-auto scrollbar-thin scrollbar-track-[#1a2840] scrollbar-thumb-[#C21807] hover:scrollbar-thumb-[#C21807]/80">
               {notebooks && notebooks.length > 0 ? (
                 notebooks.map((notebook: NotebookItem) => (
                   <div

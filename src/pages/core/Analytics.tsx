@@ -55,93 +55,104 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
+  PieChart as RePieChart,
+  Pie,
+  Cell,
+  ScatterChart as ReScatterChart,
+  Scatter,
 } from 'recharts';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { 
-  analyticsApi, 
-  type AnalyticsQueryResponse, 
-  type DatabaseConfig,
-  type ETLRunPayload,
-  type ETLRunResponse,
-  type ETLSource,
-  type DatabaseSource,
-  type FileSource,
-  type ApiSource
-} from '../../api/services/analyticsapi';
+import analyticsApi, { MetadataExtractRequest, MetadataExtractResponse, NlpToSqlRequest } from '../../api/services/analyticsapi';
+
+// Local Analytics/ETL types (API removed)
+type DatabaseConfig = {
+  db_type: 'postgresql' | 'mysql' | 'mongodb' | 'oracle';
+  connection: {
+    host: string;
+    port: number;
+    database: string;
+    username: string;
+    password: string;
+  };
+  table_name: string;
+  ssl: 'true' | 'false';
+};
+
+type ColumnMetadata = {
+  name: string;
+  data_type: string;
+  nullable: boolean;
+};
+
+type ExtractMetadataResponse = {
+  metadata_table_name: string;
+  status: string;
+  created_at?: string;
+  metadata?: ColumnMetadata[];
+};
+
+type AnalyticsQueryResponse = {
+  question: string;
+  answer: string;
+  sql: string;
+  database: string;
+  table: string;
+  chart_data?: Array<Record<string, unknown>>;
+};
+
+type ETLSource = {
+  source_type: 'database';
+  database_type: 'postgresql' | 'mysql' | 'mongodb' | 'oracle';
+  connection: {
+    host: string;
+    port: number;
+    database: string;
+    username: string;
+    password: string;
+  };
+  table_name: string;
+  ssl: 'true' | 'false';
+};
+
+// ETL response uses metadata extract response structure
+type ETLRunResponse = MetadataExtractResponse;
 
 export function Analytics() {
   const [query, setQuery] = useState('');
   const [showResults, setShowResults] = useState(false);
   const [recentQueries, setRecentQueries] = useState<Array<{ id: number; query: string; time: string; results: number }>>([]);
-  const [chartType, setChartType] = useState<'line' | 'bar' | 'area'>('line');
+  const [chartType, setChartType] = useState<'line' | 'bar' | 'area' | 'pie' | 'scatter' | 'histogram' | 'table'>('line');
   const [showFilterDialog, setShowFilterDialog] = useState(false);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [showShareDialog, setShowShareDialog] = useState(false);
   const [showReportsDialog, setShowReportsDialog] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const isRefreshing = false;
   const [reportName, setReportName] = useState('');
   const [dateRange, setDateRange] = useState('6months');
-  const [selectedDepartments, setSelectedDepartments] = useState<string[]>(['mail', 'banking', 'services']);
+  const [selectedDepartments, setSelectedDepartments] = useState<string[]>([]);
   const [showInsightDetails, setShowInsightDetails] = useState(false);
   const [showDbConfigDialog, setShowDbConfigDialog] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [apiResponse, setApiResponse] = useState<AnalyticsQueryResponse | null>(null);
+  const [tableMetadata, setTableMetadata] = useState<ExtractMetadataResponse | null>(null);
   const [chartConfig, setChartConfig] = useState<{
     data: Array<Record<string, unknown>>;
     xKey: string;
     yKey: string;
   } | null>(null);
-
-  const tryParseChartData = (answer?: string, chartDataFromApi?: Array<Record<string, unknown>>) => {
-    // Prefer explicit structured data if backend sends it
-    if (chartDataFromApi && Array.isArray(chartDataFromApi) && chartDataFromApi.length > 0) {
-      const sample = chartDataFromApi[0];
-      const keys = Object.keys(sample);
-      if (keys.length >= 2) {
-        const xKey = keys[0];
-        const yKey = keys[1];
-        return { data: chartDataFromApi, xKey, yKey };
-      }
-    }
-
-    if (!answer) return null;
-
-    // Heuristic: backend sometimes returns array-like strings with single quotes
-    let parsed: unknown;
-    const trimmed = answer.trim();
-
-    try {
-      parsed = JSON.parse(trimmed);
-    } catch {
-      // Try to normalize single quotes to double quotes for JSON parsing
-      try {
-        const normalized = trimmed
-          // replace single quotes around keys and string values with double quotes
-          .replace(/'/g, '"');
-        parsed = JSON.parse(normalized);
-      } catch {
-        return null;
-      }
-    }
-
-    if (!Array.isArray(parsed) || parsed.length === 0 || typeof parsed[0] !== 'object') {
-      return null;
-    }
-
-    const sample = parsed[0] as Record<string, unknown>;
-    const keys = Object.keys(sample);
-    if (keys.length < 2) return null;
-
-    const xKey = keys[0];
-    const yKey = keys.find((k) => typeof sample[k] === 'number') || keys[1];
-
-    return {
-      data: parsed as Array<Record<string, unknown>>,
-      xKey,
-      yKey,
-    };
-  };
+  
+  // Store ETL credentials and metadata for use in queries
+  const [etlCredentials, setEtlCredentials] = useState<{
+    db_type: string;
+    host: string;
+    port: number;
+    database_name: string;
+    username: string;
+    password: string;
+    table_name: string;
+    ssl: 'true' | 'false';
+  } | null>(null);
 
   const renderChart = () => {
     if (!chartConfig || chartConfig.data.length === 0) {
@@ -209,35 +220,100 @@ export function Analytics() {
       </AreaChart>
     );
   };
+
+    // Extended chart renderers for pie, scatter, histogram, table
+    const renderExtendedChart = () => {
+      if (!chartConfig || chartConfig.data.length === 0) return null;
+
+      if (chartType === 'pie') {
+        // Expect data format: [{ name: 'Category', value: 123 }, ...]
+        const COLORS = ['#C21807', '#F59E0B', '#3B82F6', '#10B981', '#8B5CF6'];
+        return (
+          <RePieChart>
+            <Pie data={chartConfig.data} dataKey={chartConfig.yKey} nameKey={chartConfig.xKey} outerRadius={120} fill="#C21807">
+              {chartConfig.data.map((_, index) => (
+                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+              ))}
+            </Pie>
+            <Tooltip />
+            <Legend />
+          </RePieChart>
+        );
+      }
+
+      if (chartType === 'scatter') {
+        return (
+          <ReScatterChart>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey={chartConfig.xKey} />
+            <YAxis />
+            <Tooltip />
+            <Legend />
+            <Scatter data={chartConfig.data} fill="#C21807" />
+          </ReScatterChart>
+        );
+      }
+
+      if (chartType === 'histogram') {
+        // Render histogram as a bar chart (expect binned data)
+        return (
+          <BarChart data={chartConfig.data}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey={chartConfig.xKey} />
+            <YAxis />
+            <Tooltip />
+            <Legend />
+            <Bar dataKey={chartConfig.yKey} fill="#C21807" />
+          </BarChart>
+        );
+      }
+
+      if (chartType === 'table') {
+        return (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse">
+              <thead>
+                <tr className="bg-[#F5F7FA]">
+                  {Object.keys(chartConfig.data[0] || {}).map((k) => (
+                    <th key={k} className="text-left p-3 text-sm font-medium text-[#1A1A1A] border border-[#E0E3E6]">{k}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {chartConfig.data.map((row, idx) => (
+                  <tr key={idx} className="hover:bg-[#F5F7FA]">
+                    {Object.keys(row).map((k) => (
+                      <td key={k} className="p-3 text-sm text-[#5C5F62] border border-[#E0E3E6]">{String((row as any)[k])}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      }
+
+      return null;
+    };
   
   // ETL state
   const [showETLDialog, setShowETLDialog] = useState(false);
   const [isETLRunning, setIsETLRunning] = useState(false);
   const [etlResponse, setEtlResponse] = useState<ETLRunResponse | null>(null);
   const [etlSources, setEtlSources] = useState<ETLSource[]>([]);
-  const [etlTarget, setEtlTarget] = useState({
-    target_type: 'database' as const,
-    database_type: 'postgresql',
-    connection: {
-      host: '127.0.0.1',
-      port: 5432,
-      database: 'ETL_db',
-      username: 'postgres',
-      password: 'Nags10@',
-    },
-  });
   
   // Database configuration state
   const [dbConfig, setDbConfig] = useState<DatabaseConfig>({
     db_type: 'postgresql',
     connection: {
-      host: '127.0.0.1',
+      host: '',
       port: 5432,
-      database: 'ETL_db',
-      username: 'postgres',
-      password: 'Nags10@',
+      database: '',
+      username: '',
+      password: '',
     },
-    table_name: 'etl_analytics_data',
+    table_name: '',
+    ssl: 'false',
   });
 
   const handleSearch = async (searchQuery: string) => {
@@ -246,34 +322,340 @@ export function Analytics() {
       return;
     }
 
-    setIsLoading(true);
-    const loadingToast = toast.loading('Analyzing query with AI...');
-    
-    try {
-      const response = await analyticsApi.query({
-        question: searchQuery,
-        database_config: dbConfig,
-      });
+    // Use ETL credentials if available, otherwise fall back to DB config
+    const credentials = etlCredentials || {
+      db_type: dbConfig.db_type,
+      host: dbConfig.connection.host,
+      port: dbConfig.connection.port,
+      database_name: dbConfig.connection.database,
+      username: dbConfig.connection.username,
+      password: dbConfig.connection.password,
+      table_name: dbConfig.table_name,
+      ssl: dbConfig.ssl,
+    };
 
-      setApiResponse(response);
-      setChartConfig(tryParseChartData(response.answer, response.chart_data));
+    if (
+      !credentials.host ||
+      !credentials.database_name ||
+      !credentials.username ||
+      !credentials.password ||
+      !credentials.table_name
+    ) {
+      toast.error('Please run ETL first to extract metadata, or complete the database configuration.');
+      return;
+    }
+
+    if (!tableMetadata || !tableMetadata.metadata_table_name) {
+      toast.error('Please run ETL first to extract metadata before asking questions.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const payload: NlpToSqlRequest = {
+        db_type: credentials.db_type,
+        host: credentials.host,
+        port: credentials.port,
+        database_name: credentials.database_name,
+        username: credentials.username,
+        password: credentials.password,
+        table_name: credentials.table_name,
+        metadata_table_name: tableMetadata.metadata_table_name,
+        question: searchQuery,
+        ssl: credentials.ssl === 'true',
+      };
+
+      const response = await analyticsApi.nlpToSqlQuery(payload);
+
+      // Helper function to parse results from answer string
+      const parseResultsFromAnswer = (answer: string): any[] => {
+        if (!answer) return [];
+        
+        try {
+          // Look for patterns like "Found X results: {...}" or just "{...}"
+          // Match single or multiple dictionary-like objects
+          const resultsPattern = /\{([^}]+)\}/g;
+          const matches = answer.matchAll(resultsPattern);
+          const results: any[] = [];
+          
+          for (const match of matches) {
+            const dictStr = `{${match[1]}}`;
+            try {
+              // Replace single quotes with double quotes for JSON parsing
+              const jsonStr = dictStr
+                .replace(/'/g, '"')
+                .replace(/Decimal\(['"]?([^'")]+)['"]?\)/g, '$1'); // Convert Decimal('5.19') to 5.19
+              
+              const parsed = JSON.parse(jsonStr);
+              results.push(parsed);
+            } catch (e) {
+              // If JSON parsing fails, try manual parsing
+              const obj: Record<string, any> = {};
+              const pairs = match[1].split(',').map(s => s.trim());
+              
+              for (const pair of pairs) {
+                const colonIndex = pair.indexOf(':');
+                if (colonIndex > 0) {
+                  let key = pair.substring(0, colonIndex).trim().replace(/['"]/g, '');
+                  let value = pair.substring(colonIndex + 1).trim();
+                  
+                  // Remove quotes from key
+                  key = key.replace(/^['"]|['"]$/g, '');
+                  
+                  // Parse value
+                  if (value.startsWith("'") && value.endsWith("'")) {
+                    obj[key] = value.slice(1, -1);
+                  } else if (value.startsWith('"') && value.endsWith('"')) {
+                    obj[key] = value.slice(1, -1);
+                  } else if (value.includes('Decimal(')) {
+                    const decimalMatch = value.match(/Decimal\(['"]?([^'")]+)['"]?\)/);
+                    if (decimalMatch) {
+                      obj[key] = parseFloat(decimalMatch[1]);
+                    } else {
+                      obj[key] = parseFloat(value) || value;
+                    }
+                  } else {
+                    const numValue = parseFloat(value);
+                    obj[key] = isNaN(numValue) ? value : numValue;
+                  }
+                }
+              }
+              
+              if (Object.keys(obj).length > 0) {
+                results.push(obj);
+              }
+            }
+          }
+          
+          return results;
+        } catch (error) {
+          return [];
+        }
+      };
+
+      // Extract results from response.results or parse from answer string
+      const extractedResults = response.results && response.results.length > 0 
+        ? response.results 
+        : parseResultsFromAnswer(response.answer || '');
+
+      // Map response to AnalyticsQueryResponse format
+      // API returns 'query' for SQL, but we also support legacy 'sql_query'
+      const mappedResponse: AnalyticsQueryResponse = {
+        question: searchQuery,
+        answer: response.answer || response.message || 'No answer generated',
+        sql: response.query || response.sql_query || '',
+        database: credentials.database_name,
+        table: credentials.table_name,
+        chart_data: extractedResults,
+      };
+
+      setApiResponse(mappedResponse);
       setShowResults(true);
-      toast.success('Analysis complete!', { id: loadingToast });
-      
+
+      // Update chart config if we have results
+      if (extractedResults && extractedResults.length > 0) {
+        // Helper function to convert Decimal objects to numbers
+        const convertDecimalToNumber = (value: any): number | any => {
+          if (value === null || value === undefined) return value;
+          
+          // If it's already a number, return as-is
+          if (typeof value === 'number') return value;
+          
+          // Handle string values (including Decimal string representations)
+          if (typeof value === 'string') {
+            // Check if it looks like a Decimal string representation: Decimal('0.0518...')
+            if (value.includes('Decimal(')) {
+              const match = value.match(/Decimal\(['"]?([^'")]+)['"]?\)/);
+              if (match && match[1]) {
+                const numValue = parseFloat(match[1]);
+                return isNaN(numValue) ? value : numValue;
+              }
+            }
+            // Try parsing as regular number
+            const numValue = parseFloat(value);
+            return isNaN(numValue) ? value : numValue;
+          }
+          
+          // Handle object values (Decimal objects from Python)
+          if (typeof value === 'object') {
+            const strValue = String(value);
+            // Check if it looks like a Decimal string representation
+            if (strValue.includes('Decimal(')) {
+              const match = strValue.match(/Decimal\(['"]?([^'")]+)['"]?\)/);
+              if (match && match[1]) {
+                const numValue = parseFloat(match[1]);
+                return isNaN(numValue) ? value : numValue;
+              }
+            }
+            // Try to extract numeric value from object
+            if ('valueOf' in value) {
+              try {
+                const numValue = parseFloat(String(value.valueOf()));
+                if (!isNaN(numValue)) return numValue;
+              } catch {
+                // Ignore conversion errors
+              }
+            }
+          }
+          
+          return value;
+        };
+
+        // Process results: convert Decimal values to numbers
+        const processedResults = extractedResults.map((result: any) => {
+          const processed: Record<string, unknown> = {};
+          for (const [key, value] of Object.entries(result)) {
+            processed[key] = convertDecimalToNumber(value);
+          }
+          return processed;
+        });
+
+        // If backend provided an output_type and axis hints, prefer those for chart selection
+        if (response.output_type) {
+          const mapOutputToChart = (ot?: string) => {
+            if (!ot) return 'table';
+            if (ot.includes('line')) return 'line';
+            if (ot.includes('bar')) return 'bar';
+            if (ot.includes('area')) return 'area';
+            if (ot.includes('pie')) return 'pie';
+            if (ot.includes('scatter')) return 'scatter';
+            if (ot.includes('hist')) return 'histogram';
+            if (ot.includes('table')) return 'table';
+            return 'table';
+          };
+
+          const suggestedChart = mapOutputToChart(response.output_type);
+          setChartType(suggestedChart as any);
+
+          // If API provided axis hints, use them
+          if (response.x_axis || response.y_axis) {
+            setChartConfig({
+              data: processedResults,
+              xKey: String(response.x_axis || Object.keys(processedResults[0] || {})[0] || ''),
+              yKey: String(response.y_axis || Object.keys(processedResults[0] || {})[1] || Object.keys(processedResults[0] || {})[0] || ''),
+            });
+          }
+        }
+
+        if (!response.output_type) {
+          const firstResult = processedResults[0];
+          const keys = Object.keys(firstResult);
+          
+          if (keys.length >= 2) {
+          // For single-row results, create a chartable format
+          if (processedResults.length === 1) {
+            // Find numeric keys (excluding the category/identifier key)
+            const numericKeys = keys.filter(key => {
+              const value = firstResult[key];
+              return typeof value === 'number';
+            });
+            
+            // Find category/identifier keys (usually strings or the first key)
+            const categoryKeys = keys.filter(key => {
+              const value = firstResult[key];
+              return typeof value === 'string' && typeof firstResult[key] !== 'number';
+            });
+
+            if (numericKeys.length > 0) {
+              // Always create a chart if we have numeric keys
+              if (numericKeys.length > 1) {
+                // Multiple numeric keys - create a multi-metric chart
+                const chartData = numericKeys.map(key => ({
+                  name: key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+                  value: firstResult[key] as number,
+                  category: categoryKeys[0] ? String(firstResult[categoryKeys[0]]) : 'Metric',
+                }));
+                
+                setChartConfig({
+                  data: chartData,
+                  xKey: 'name',
+                  yKey: 'value',
+                });
+              } else {
+                // Single numeric value - create a simple bar chart
+                const categoryName = categoryKeys[0] 
+                  ? String(firstResult[categoryKeys[0]]) 
+                  : keys[0].replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                
+                setChartConfig({
+                  data: [{
+                    name: categoryName,
+                    value: firstResult[numericKeys[0]] as number,
+                  }],
+                  xKey: 'name',
+                  yKey: 'value',
+                });
+              }
+            } else {
+              // No numeric keys - try to use first two keys as fallback
+              setChartConfig({
+                data: processedResults,
+                xKey: keys[0],
+                yKey: keys[1],
+              });
+            }
+          } else {
+            // Multiple rows - intelligently select keys for charting
+            // Find the best category key (usually string) for X-axis
+            const categoryKey = keys.find(key => {
+              const value = firstResult[key];
+              return typeof value === 'string' && typeof firstResult[key] !== 'number';
+            }) || keys[0]; // Fallback to first key if no string found
+            
+            // Find numeric keys for Y-axis (prefer percentage, then count, then first numeric)
+            // Values should already be converted to numbers by convertDecimalToNumber
+            const numericKeys = keys.filter(key => {
+              const value = firstResult[key];
+              return typeof value === 'number' && !isNaN(value);
+            });
+            
+            // Prefer percentage, then transaction_count, then first numeric key
+            const yKey = numericKeys.find(key => 
+              key.toLowerCase().includes('percentage') || 
+              key.toLowerCase().includes('percent') ||
+              key.toLowerCase().includes('rate')
+            ) || numericKeys.find(key => 
+              key.toLowerCase().includes('count') || 
+              key.toLowerCase().includes('total')
+            ) || numericKeys[0] || keys[1]; // Fallback to second key if no numeric found
+            
+            setChartConfig({
+              data: processedResults,
+              xKey: categoryKey,
+              yKey: yKey,
+            });
+          }
+          } else {
+            // Even with single key, try to create a simple chart
+            if (keys.length === 1) {
+              setChartConfig({
+                data: processedResults,
+                xKey: keys[0],
+                yKey: keys[0],
+              });
+            } else {
+              // No keys - set chartConfig to null
+              setChartConfig(null);
+            }
+          }
+        }
+      } else {
+        // No results - clear chartConfig
+        setChartConfig(null);
+      }
+
       // Add to recent queries
       const newQuery = {
         id: Date.now(),
         query: searchQuery,
-        time: 'Just now',
-        results: 1,
+        time: new Date().toLocaleTimeString(),
+        results: extractedResults?.length || 0,
       };
-      setRecentQueries([newQuery, ...recentQueries.slice(0, 4)]);
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to analyze query';
-      toast.error(errorMessage, { id: loadingToast });
-      setShowResults(false);
-      setApiResponse(null);
-      setChartConfig(null);
+      setRecentQueries([newQuery, ...recentQueries.filter(q => q.query !== searchQuery)].slice(0, 10));
+
+      toast.success('Query processed successfully!');
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to process query. Check console for details.');
     } finally {
       setIsLoading(false);
     }
@@ -329,24 +711,7 @@ export function Analytics() {
       return;
     }
 
-    setIsRefreshing(true);
-    const loadingToast = toast.loading('Refreshing data...');
-    
-    try {
-      const response = await analyticsApi.query({
-        question: query,
-        database_config: dbConfig,
-      });
-
-      setApiResponse(response);
-      setChartConfig(tryParseChartData(response.answer, response.chart_data));
-      toast.success('Data refreshed successfully!', { id: loadingToast });
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to refresh data';
-      toast.error(errorMessage, { id: loadingToast });
-    } finally {
-      setIsRefreshing(false);
-    }
+    toast.error('Analytics refresh is disabled because the backend Analytics API has been removed.');
   };
 
   const handleFilter = () => {
@@ -447,47 +812,27 @@ export function Analytics() {
     toast.success('Query removed from history');
   };
 
-  const handleChangeChartType = (type: 'line' | 'bar' | 'area') => {
-    setChartType(type);
-    toast.info(`Chart type changed to ${type}`);
-  };
+
 
   // ETL handlers
   const handleAddDatabaseSource = () => {
-    const newSource: DatabaseSource = {
+    const newSource: ETLSource = {
       source_type: 'database',
-      database_type: 'postgresql',
+      database_type: dbConfig.db_type || 'postgresql',
       connection: {
-        host: '127.0.0.1',
-        port: 5432,
-        database: '',
-        username: '',
-        password: '',
+        host: dbConfig.connection.host || '',
+        port: dbConfig.connection.port || 5432,
+        database: dbConfig.connection.database || '',
+        username: dbConfig.connection.username || '',
+        password: dbConfig.connection.password || '',
       },
       table_name: '',
+      ssl: (dbConfig.ssl === 'true' || dbConfig.ssl === 'false' ? dbConfig.ssl : 'false') as 'true' | 'false',
     };
     setEtlSources([...etlSources, newSource]);
   };
 
-  const handleAddFileSource = () => {
-    const newSource: FileSource = {
-      source_type: 'file',
-      file_type: 'xlsx',
-      file_path: '',
-    };
-    setEtlSources([...etlSources, newSource]);
-  };
 
-  const handleAddApiSource = () => {
-    const newSource: ApiSource = {
-      source_type: 'api',
-      api_type: 'rest',
-      url: '',
-      method: 'GET',
-      auth_token: '',
-    };
-    setEtlSources([...etlSources, newSource]);
-  };
 
   const handleRemoveSource = (index: number) => {
     setEtlSources(etlSources.filter((_, i) => i !== index));
@@ -505,22 +850,59 @@ export function Analytics() {
       return;
     }
 
+    const source = etlSources[0];
+
+    // Validate source fields
+    if (
+      !source.connection.host ||
+      !source.connection.database ||
+      !source.connection.username ||
+      !source.connection.password ||
+      !source.table_name
+    ) {
+      toast.error('Please fill host, database, username, password and table name for the first data source.');
+      return;
+    }
+
+    const payload: MetadataExtractRequest = {
+      db_type: source.database_type,
+      host: source.connection.host,
+      port: source.connection.port,
+      database_name: source.connection.database,
+      username: source.connection.username,
+      password: source.connection.password,
+      table_name: source.table_name,
+      ssl: source.ssl === 'true',
+    };
+
     setIsETLRunning(true);
-    const loadingToast = toast.loading('Running ETL process...');
-
     try {
-      const payload: ETLRunPayload = {
-        read_from: etlSources,
-        store_into: etlTarget,
-      };
-
-      const response = await analyticsApi.runETL(payload);
+      const response = await analyticsApi.extractMetadata(payload);
       setEtlResponse(response);
-      toast.success(response.message || 'ETL completed successfully!', { id: loadingToast });
+      
+      // Store metadata and credentials for use in queries
+      setTableMetadata({
+        metadata_table_name: response.metadata_table_name,
+        status: response.status,
+        created_at: response.created_at || undefined,
+        metadata: response.metadata || [],
+      });
+      
+      setEtlCredentials({
+        db_type: source.database_type,
+        host: source.connection.host,
+        port: source.connection.port,
+        database_name: source.connection.database,
+        username: source.connection.username,
+        password: source.connection.password,
+        table_name: source.table_name,
+        ssl: source.ssl,
+      });
+      
+      toast.success(response.status === 'success' ? 'Metadata extracted successfully! You can now ask questions.' : 'ETL process completed.');
       setShowETLDialog(false);
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to run ETL';
-      toast.error(errorMessage, { id: loadingToast });
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to run ETL. Check console for details.');
     } finally {
       setIsETLRunning(false);
     }
@@ -651,119 +1033,6 @@ export function Analytics() {
 
       {showResults ? (
         <>
-          {/* AI Insight Card */}
-          <Card className="p-6 bg-gradient-to-br from-[#C21807] to-[#F5C518] text-white rounded-xl shadow-lg mb-8 cursor-pointer hover:shadow-xl transition-shadow">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
-                <Sparkles className="w-6 h-6 text-white" />
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-xl font-semibold">AI-Powered Insight</h3>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-white hover:bg-white/20 h-8"
-                      onClick={handleCopyInsight}
-                    >
-                      <Copy className="w-4 h-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-white hover:bg-white/20 h-8"
-                      onClick={handleViewInsightDetails}
-                    >
-                      <Eye className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-                <p className="text-white/90 mb-4">
-                  {apiResponse?.answer || 'No answer available'}
-                </p>
-                <div className="flex items-center gap-4 text-sm text-white/80 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <Database className="w-4 h-4" />
-                    <span>{apiResponse?.database || 'N/A'}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Database className="w-4 h-4" />
-                    <span>Table: {apiResponse?.table || 'N/A'}</span>
-                  </div>
-                  {apiResponse?.sql && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-white hover:bg-white/20 h-8"
-                      onClick={handleCopySQL}
-                    >
-                      <Copy className="w-4 h-4 mr-1" />
-                      Copy SQL
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </Card>
-
-          {/* Chart Type Selector */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm text-[#5C5F62]">Chart Type:</span>
-              <Button
-                variant={chartType === 'line' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => handleChangeChartType('line')}
-                className={chartType === 'line' ? 'bg-[#C21807] hover:bg-[#A11505]' : ''}
-              >
-                <LineChartIcon className="w-4 h-4 mr-1" />
-                Line
-              </Button>
-              <Button
-                variant={chartType === 'bar' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => handleChangeChartType('bar')}
-                className={chartType === 'bar' ? 'bg-[#C21807] hover:bg-[#A11505]' : ''}
-              >
-                <BarChartIcon className="w-4 h-4 mr-1" />
-                Bar
-              </Button>
-              <Button
-                variant={chartType === 'area' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => handleChangeChartType('area')}
-                className={chartType === 'area' ? 'bg-[#C21807] hover:bg-[#A11505]' : ''}
-              >
-                <PieChart className="w-4 h-4 mr-1" />
-                Area
-              </Button>
-            </div>
-          </div>
-
-          {/* SQL Query Display */}
-          {apiResponse?.sql && (
-            <Card className="p-6 bg-white rounded-xl shadow-sm border-none mb-8">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-[20px] font-medium text-[#1A1A1A]">Generated SQL Query</h3>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-2"
-                  onClick={handleCopySQL}
-                >
-                  <Copy className="w-4 h-4" />
-                  Copy SQL
-                </Button>
-              </div>
-              <div className="p-4 bg-[#F5F7FA] rounded-lg border border-[#E0E3E6]">
-                <code className="text-sm text-[#1A1A1A] whitespace-pre-wrap break-all">
-                  {apiResponse.sql}
-                </code>
-              </div>
-            </Card>
-          )}
-
           {/* Visualization */}
           <Card className="p-6 bg-white rounded-xl shadow-sm border-none mb-8">
             <div className="flex items-center justify-between mb-6">
@@ -823,18 +1092,35 @@ export function Analytics() {
             {chartConfig && chartConfig.data.length > 0 ? (
               <div className="h-[360px]">
                 <ResponsiveContainer width="100%" height="100%">
-                  {renderChart()}
+                  {['pie','scatter','histogram','table'].includes(chartType) ? (renderExtendedChart() || <div />) : renderChart()}
                 </ResponsiveContainer>
+              </div>
+            ) : apiResponse?.chart_data && apiResponse.chart_data.length > 0 ? (
+              // If we have chart_data but no chartConfig, try to display it
+              <div className="p-8 text-center">
+                <div className="max-w-2xl mx-auto">
+                  <div className="text-lg font-semibold text-[#1A1A1A] mb-4 break-words">
+                    {apiResponse.answer || 'Query Result'}
+                  </div>
+                  <div className="mt-4 p-4 bg-[#F5F7FA] rounded-lg text-left">
+                    <pre className="text-sm text-[#5C5F62] whitespace-pre-wrap break-all">
+                      {JSON.stringify(apiResponse.chart_data, null, 2)}
+                    </pre>
+                  </div>
+                  <p className="text-[#5C5F62] mt-4 text-sm">
+                    This result could not be converted into a chart. For charts, try a query that returns
+                    multiple rows or a list of values.
+                  </p>
+                </div>
               </div>
             ) : apiResponse?.answer ? (
               <div className="p-8 text-center">
                 <div className="max-w-2xl mx-auto">
-                  <div className="text-4xl font-bold text-[#C21807] mb-4 break-words">
+                  <div className="text-lg font-semibold text-[#1A1A1A] mb-4 break-words">
                     {apiResponse.answer}
                   </div>
-                  <p className="text-[#5C5F62] mt-4">
-                    This result could not be converted into a chart. For charts, try a query that returns
-                    multiple rows or a list of values.
+                  <p className="text-[#5C5F62] mt-4 text-sm">
+                    No chart data available for visualization.
                   </p>
                 </div>
               </div>
@@ -845,12 +1131,12 @@ export function Analytics() {
             )}
           </Card>
 
-          {/* Data Sources */}
+          {/* Database Information & Metadata */}
           <Card className="p-6 bg-white rounded-xl shadow-sm border-none">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-[20px] font-medium text-[#1A1A1A]">Database Information</h3>
               <Badge className="bg-[#C21807]/10 text-[#C21807]">
-                Connected
+                {tableMetadata?.status || 'Connected'}
               </Badge>
             </div>
             <div className="space-y-3">
@@ -858,24 +1144,77 @@ export function Analytics() {
                 <Database className="w-4 h-4 text-[#C21807]" />
                 <div className="flex-1">
                   <p className="text-sm font-medium text-[#1A1A1A]">Database</p>
-                  <p className="text-xs text-[#5C5F62]">{apiResponse?.database || dbConfig.connection.database}</p>
+                  <p className="text-xs text-[#5C5F62]">{apiResponse?.database || dbConfig.connection.database || 'N/A'}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2 p-3 bg-[#F5F7FA] rounded-lg">
                 <Database className="w-4 h-4 text-[#C21807]" />
                 <div className="flex-1">
                   <p className="text-sm font-medium text-[#1A1A1A]">Table</p>
-                  <p className="text-xs text-[#5C5F62]">{apiResponse?.table || dbConfig.table_name}</p>
+                  <p className="text-xs text-[#5C5F62]">{apiResponse?.table || dbConfig.table_name || 'N/A'}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2 p-3 bg-[#F5F7FA] rounded-lg">
                 <Database className="w-4 h-4 text-[#C21807]" />
                 <div className="flex-1">
                   <p className="text-sm font-medium text-[#1A1A1A]">Connection</p>
-                  <p className="text-xs text-[#5C5F62]">{dbConfig.connection.host}:{dbConfig.connection.port}</p>
+                  <p className="text-xs text-[#5C5F62]">
+                    {dbConfig.connection.host ? `${dbConfig.connection.host}:${dbConfig.connection.port}` : 'N/A'}
+                  </p>
                 </div>
               </div>
+              {tableMetadata?.metadata_table_name && (
+                <div className="flex items-center gap-2 p-3 bg-[#F5F7FA] rounded-lg">
+                  <Database className="w-4 h-4 text-[#C21807]" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-[#1A1A1A]">Metadata Table</p>
+                    <p className="text-xs text-[#5C5F62]">{tableMetadata.metadata_table_name}</p>
+                  </div>
+                </div>
+              )}
+              {tableMetadata?.created_at && (
+                <div className="flex items-center gap-2 p-3 bg-[#F5F7FA] rounded-lg">
+                  <Database className="w-4 h-4 text-[#C21807]" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-[#1A1A1A]">Metadata Created</p>
+                    <p className="text-xs text-[#5C5F62]">{tableMetadata.created_at}</p>
+                  </div>
+                </div>
+              )}
             </div>
+
+            {/* Table Schema / Column Metadata */}
+            {tableMetadata?.metadata && tableMetadata.metadata.length > 0 && (
+              <div className="mt-6">
+                <h4 className="text-lg font-medium text-[#1A1A1A] mb-4">Table Schema</h4>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="bg-[#F5F7FA]">
+                        <th className="text-left p-3 text-sm font-medium text-[#1A1A1A] border border-[#E0E3E6]">Column Name</th>
+                        <th className="text-left p-3 text-sm font-medium text-[#1A1A1A] border border-[#E0E3E6]">Data Type</th>
+                        <th className="text-left p-3 text-sm font-medium text-[#1A1A1A] border border-[#E0E3E6]">Nullable</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {tableMetadata.metadata.map((column, index) => (
+                        <tr key={index} className="hover:bg-[#F5F7FA]">
+                          <td className="p-3 text-sm text-[#5C5F62] border border-[#E0E3E6]">{column.name}</td>
+                          <td className="p-3 text-sm text-[#5C5F62] border border-[#E0E3E6]">
+                            <Badge variant="outline">{column.data_type}</Badge>
+                          </td>
+                          <td className="p-3 text-sm text-[#5C5F62] border border-[#E0E3E6]">
+                            <Badge variant={column.nullable ? "outline" : "default"}>
+                              {column.nullable ? 'Yes' : 'No'}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </Card>
         </>
       ) : (
@@ -886,15 +1225,91 @@ export function Analytics() {
             </div>
             <h3 className="text-xl font-semibold text-[#1A1A1A] mb-2">Start Your Analysis</h3>
             <p className="text-[#5C5F62] mb-6">
-              Type a natural language query above to generate insights and visualizations from your data
+              {tableMetadata ? 'Connected to database. Ready to answer questions!' : 'Run ETL first to extract metadata, then start asking questions.'}
             </p>
-            <div className="space-y-2 text-left">
-              <p className="text-sm text-[#5C5F62]">Example queries:</p>
-              <ul className="space-y-1 text-sm text-[#1A1A1A]">
-                <li>• "Show delivery efficiency trend for 2024"</li>
-                <li>• "Compare banking transactions by region"</li>
-                <li>• "Analyze complaint resolution rates over time"</li>
-              </ul>
+            <div className="space-y-2 text-left mb-6">
+              <div className="p-3 bg-[#F5F7FA] rounded-lg text-sm text-[#5C5F62]">
+                "Show me delivery trends for the last 6 months"
+              </div>
+              <div className="p-3 bg-[#F5F7FA] rounded-lg text-sm text-[#5C5F62]">
+                "Compare regional performance by revenue"
+              </div>
+              <div className="p-3 bg-[#F5F7FA] rounded-lg text-sm text-[#5C5F62]">
+                "What are the top 10 postal codes by volume?"
+              </div>
+            </div>
+            {tableMetadata?.metadata && tableMetadata.metadata.length > 0 && (
+              <div className="mt-4 p-4 bg-[#F5F7FA] rounded-lg text-left">
+                <p className="text-sm font-medium text-[#1A1A1A] mb-2">Available Columns ({tableMetadata.metadata.length}):</p>
+                <div className="flex flex-wrap gap-2">
+                  {tableMetadata.metadata.slice(0, 10).map((col, idx) => (
+                    <Badge key={idx} variant="outline" className="text-xs">
+                      {col.name}
+                    </Badge>
+                  ))}
+                  {tableMetadata.metadata.length > 10 && (
+                    <Badge variant="outline" className="text-xs">
+                      +{tableMetadata.metadata.length - 10} more
+                    </Badge>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {/* Chart Type Selector */}
+      {showResults && chartConfig && chartConfig.data.length > 0 && (
+        <Card className="p-4 bg-white rounded-xl shadow-sm border-none mb-8">
+          <div className="flex items-center justify-between">
+            <h4 className="text-sm font-medium text-[#1A1A1A]">Chart Type</h4>
+            <div className="flex items-center gap-2">
+              <Button
+                variant={chartType === 'line' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setChartType('line')}
+                className="gap-2"
+              >
+                <LineChartIcon className="w-4 h-4" />
+                Line
+              </Button>
+              <Button
+                variant={chartType === 'bar' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setChartType('bar')}
+                className="gap-2"
+              >
+                <BarChartIcon className="w-4 h-4" />
+                Bar
+              </Button>
+              <Button
+                variant={chartType === 'area' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setChartType('area')}
+                className="gap-2"
+              >
+                <BarChart3 className="w-4 h-4" />
+                Area
+              </Button>
+              <Button
+                variant={chartType === 'pie' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setChartType('pie')}
+                className="gap-2"
+              >
+                <PieChart className="w-4 h-4" />
+                Pie
+              </Button>
+              <Button
+                variant={chartType === 'table' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setChartType('table')}
+                className="gap-2"
+              >
+                <FileText className="w-4 h-4" />
+                Table
+              </Button>
             </div>
           </div>
         </Card>
@@ -924,32 +1339,33 @@ export function Analytics() {
                 </SelectContent>
               </Select>
             </div>
-            <div>
-              <Label className="mb-2 block">Departments</Label>
-              <div className="space-y-2">
-                {[
-                  { id: 'mail', label: 'Mail Operations' },
-                  { id: 'banking', label: 'Banking Services' },
-                  { id: 'services', label: 'Citizen Services' },
-                ].map((dept) => (
-                  <label key={dept.id} className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={selectedDepartments.includes(dept.id)}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          setSelectedDepartments([...selectedDepartments, dept.id]);
-                        } else {
-                          setSelectedDepartments(selectedDepartments.filter(d => d !== dept.id));
-                        }
-                      }}
-                      className="rounded"
-                    />
-                    <span className="text-sm">{dept.label}</span>
-                  </label>
-                ))}
+            {tableMetadata?.metadata && tableMetadata.metadata.length > 0 && (
+              <div>
+                <Label className="mb-2 block">Filter by Column</Label>
+                <div className="space-y-2 max-h-48 overflow-y-auto">
+                  {tableMetadata.metadata
+                    .filter(col => col.data_type === 'TEXT' || col.data_type === 'INTEGER')
+                    .map((column, index) => (
+                      <label key={index} className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={selectedDepartments.includes(column.name)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedDepartments([...selectedDepartments, column.name]);
+                            } else {
+                              setSelectedDepartments(selectedDepartments.filter(d => d !== column.name));
+                            }
+                          }}
+                          className="rounded"
+                        />
+                        <span className="text-sm">{column.name}</span>
+                        <Badge variant="outline" className="text-xs">{column.data_type}</Badge>
+                      </label>
+                    ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setShowFilterDialog(false)} className="flex-1">
@@ -1068,18 +1484,19 @@ export function Analytics() {
           <DialogHeader>
             <DialogTitle>AI Insight Details</DialogTitle>
             <DialogDescription>
-              Detailed analysis and methodology
+              Detailed insight generated from your analytics query
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
+            {/* Full AI answer */}
             <div className="p-4 bg-gradient-to-br from-[#C21807]/10 to-[#F5C518]/10 rounded-lg">
-              <h4 className="font-semibold text-[#1A1A1A] mb-2">Key Findings</h4>
-              <ul className="space-y-2 text-sm text-[#5C5F62]">
-                <li>• Mail operations: +25% growth (24K → 30K)</li>
-                <li>• Banking services: +42% growth (18K → 25.5K)</li>
-                <li>• Citizen services: +46% growth (12K → 17.5K)</li>
-              </ul>
+              <h4 className="font-semibold text-[#1A1A1A] mb-2">Insight</h4>
+              <p className="text-sm text-[#5C5F62] whitespace-pre-wrap">
+                {apiResponse?.answer || 'No insight available for this query.'}
+              </p>
             </div>
+
+            {/* Generated SQL */}
             <div>
               <h4 className="font-semibold text-[#1A1A1A] mb-2">Generated SQL Query</h4>
               <div className="p-3 bg-[#F5F7FA] rounded-lg">
@@ -1088,19 +1505,57 @@ export function Analytics() {
                 </code>
               </div>
             </div>
+
+            {/* Database metadata */}
             <div>
               <h4 className="font-semibold text-[#1A1A1A] mb-2">Database Information</h4>
-              <p className="text-sm text-[#5C5F62]">
-                Database: {apiResponse?.database || 'N/A'}<br />
-                Table: {apiResponse?.table || 'N/A'}
-              </p>
+              <div className="space-y-2 text-sm text-[#5C5F62]">
+                <p>
+                  Database: {apiResponse?.database || dbConfig.connection.database || 'N/A'}
+                </p>
+                <p>
+                  Table: {apiResponse?.table || dbConfig.table_name || 'N/A'}
+                </p>
+                {tableMetadata?.metadata_table_name && (
+                  <p>
+                    Metadata Table: {tableMetadata.metadata_table_name}
+                  </p>
+                )}
+                {tableMetadata?.status && (
+                  <p>
+                    Status: <Badge variant="outline">{tableMetadata.status}</Badge>
+                  </p>
+                )}
+              </div>
             </div>
+            
+            {/* Column Metadata in Details */}
+            {tableMetadata?.metadata && tableMetadata.metadata.length > 0 && (
+              <div>
+                <h4 className="font-semibold text-[#1A1A1A] mb-2">Table Columns</h4>
+                <div className="max-h-48 overflow-y-auto">
+                  <div className="space-y-1">
+                    {tableMetadata.metadata.map((column, index) => (
+                      <div key={index} className="flex items-center justify-between p-2 bg-[#F5F7FA] rounded">
+                        <span className="text-sm text-[#1A1A1A]">{column.name}</span>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className="text-xs">{column.data_type}</Badge>
+                          <Badge variant={column.nullable ? "outline" : "default"} className="text-xs">
+                            {column.nullable ? 'Nullable' : 'Required'}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
           <Button onClick={() => setShowInsightDetails(false)} className="w-full bg-[#C21807] hover:bg-[#A11505]">
             Close
           </Button>
         </DialogContent>
-          </Dialog>
+      </Dialog>
 
       {/* ETL Run Dialog */}
       <Dialog open={showETLDialog} onOpenChange={setShowETLDialog}>
@@ -1127,24 +1582,6 @@ export function Analytics() {
                     <Plus className="w-4 h-4" />
                     Database
                   </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleAddFileSource}
-                    className="gap-2"
-                  >
-                    <Plus className="w-4 h-4" />
-                    File
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleAddApiSource}
-                    className="gap-2"
-                  >
-                    <Plus className="w-4 h-4" />
-                    API
-                  </Button>
                 </div>
               </div>
               
@@ -1153,8 +1590,7 @@ export function Analytics() {
                   <Card key={index} className="p-4 border-2">
                     <div className="flex items-center justify-between mb-4">
                       <Badge className="bg-[#C21807]">
-                        {source.source_type === 'database' ? 'Database' : 
-                         source.source_type === 'file' ? 'File' : 'API'}
+Database
                       </Badge>
                       <Button
                         variant="ghost"
@@ -1172,7 +1608,7 @@ export function Analytics() {
                           <Label>Database Type</Label>
                           <Select
                             value={source.database_type}
-                            onValueChange={(value) => handleUpdateSource(index, { ...source, database_type: value })}
+                            onValueChange={(value) => handleUpdateSource(index, { ...source, database_type: value as 'postgresql' | 'mysql' | 'mongodb' | 'oracle' })}
                           >
                             <SelectTrigger className="mt-2">
                               <SelectValue />
@@ -1253,86 +1689,25 @@ export function Analytics() {
                             className="mt-2"
                           />
                         </div>
-                      </div>
-                    )}
-
-                    {source.source_type === 'file' && (
-                      <div className="space-y-3">
                         <div>
-                          <Label>File Type</Label>
+                          <Label>SSL</Label>
                           <Select
-                            value={source.file_type}
-                            onValueChange={(value) => handleUpdateSource(index, { ...source, file_type: value })}
+                            value={source.ssl || 'false'}
+                            onValueChange={(value) => handleUpdateSource(index, { ...source, ssl: value as 'true' | 'false' })}
                           >
                             <SelectTrigger className="mt-2">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="xlsx">Excel (XLSX)</SelectItem>
-                              <SelectItem value="csv">CSV</SelectItem>
-                              <SelectItem value="json">JSON</SelectItem>
+                              <SelectItem value="false">False</SelectItem>
+                              <SelectItem value="true">True</SelectItem>
                             </SelectContent>
                           </Select>
-                        </div>
-                        <div>
-                          <Label>File Path</Label>
-                          <Input
-                            value={source.file_path}
-                            onChange={(e) => handleUpdateSource(index, { ...source, file_path: e.target.value })}
-                            placeholder="C:/path/to/file.xlsx"
-                            className="mt-2"
-                          />
                         </div>
                       </div>
                     )}
 
-                    {source.source_type === 'api' && (
-                      <div className="space-y-3">
-                        <div>
-                          <Label>API Type</Label>
-                          <Input
-                            value={source.api_type}
-                            onChange={(e) => handleUpdateSource(index, { ...source, api_type: e.target.value })}
-                            className="mt-2"
-                          />
-                        </div>
-                        <div>
-                          <Label>URL</Label>
-                          <Input
-                            value={source.url}
-                            onChange={(e) => handleUpdateSource(index, { ...source, url: e.target.value })}
-                            className="mt-2"
-                          />
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <Label>Method</Label>
-                            <Select
-                              value={source.method}
-                              onValueChange={(value) => handleUpdateSource(index, { ...source, method: value })}
-                            >
-                              <SelectTrigger className="mt-2">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="GET">GET</SelectItem>
-                                <SelectItem value="POST">POST</SelectItem>
-                                <SelectItem value="PUT">PUT</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <Label>Auth Token</Label>
-                            <Input
-                              type="password"
-                              value={source.auth_token}
-                              onChange={(e) => handleUpdateSource(index, { ...source, auth_token: e.target.value })}
-                              className="mt-2"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
+
                   </Card>
                 ))}
                 {etlSources.length === 0 && (
@@ -1341,91 +1716,7 @@ export function Analytics() {
               </div>
             </div>
 
-            {/* Target Configuration */}
-            <div>
-              <Label className="text-base font-semibold mb-4 block">Target (Store Into)</Label>
-              <Card className="p-4 border-2">
-                <div className="space-y-3">
-                  <div>
-                    <Label>Database Type</Label>
-                    <Select
-                      value={etlTarget.database_type}
-                      onValueChange={(value) => setEtlTarget({ ...etlTarget, database_type: value })}
-                    >
-                      <SelectTrigger className="mt-2">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="postgresql">PostgreSQL</SelectItem>
-                        <SelectItem value="mysql">MySQL</SelectItem>
-                        <SelectItem value="mongodb">MongoDB</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <Label>Host</Label>
-                      <Input
-                        value={etlTarget.connection.host}
-                        onChange={(e) => setEtlTarget({
-                          ...etlTarget,
-                          connection: { ...etlTarget.connection, host: e.target.value }
-                        })}
-                        className="mt-2"
-                      />
-                    </div>
-                    <div>
-                      <Label>Port</Label>
-                      <Input
-                        type="number"
-                        value={etlTarget.connection.port}
-                        onChange={(e) => setEtlTarget({
-                          ...etlTarget,
-                          connection: { ...etlTarget.connection, port: parseInt(e.target.value) || 5432 }
-                        })}
-                        className="mt-2"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <Label>Database</Label>
-                    <Input
-                      value={etlTarget.connection.database}
-                      onChange={(e) => setEtlTarget({
-                        ...etlTarget,
-                        connection: { ...etlTarget.connection, database: e.target.value }
-                      })}
-                      className="mt-2"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <Label>Username</Label>
-                      <Input
-                        value={etlTarget.connection.username}
-                        onChange={(e) => setEtlTarget({
-                          ...etlTarget,
-                          connection: { ...etlTarget.connection, username: e.target.value }
-                        })}
-                        className="mt-2"
-                      />
-                    </div>
-                    <div>
-                      <Label>Password</Label>
-                      <Input
-                        type="password"
-                        value={etlTarget.connection.password}
-                        onChange={(e) => setEtlTarget({
-                          ...etlTarget,
-                          connection: { ...etlTarget.connection, password: e.target.value }
-                        })}
-                        className="mt-2"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            </div>
+            {/* Target Configuration removed from UI */}
           </div>
 
           <div className="flex gap-2">
@@ -1456,77 +1747,69 @@ export function Analytics() {
       {/* ETL Results Dialog */}
       {etlResponse && (
         <Dialog open={!!etlResponse} onOpenChange={() => setEtlResponse(null)}>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>ETL Process Results</DialogTitle>
+              <DialogTitle>ETL Metadata Extraction Result</DialogTitle>
               <DialogDescription>
-                {etlResponse.message}
+                {etlResponse.status === 'success'
+                  ? 'Metadata extracted successfully from the selected table.'
+                  : etlResponse.status || 'Metadata extraction completed.'}
               </DialogDescription>
             </DialogHeader>
+
             <div className="space-y-4 py-4">
-              <div className="p-4 bg-green-50 rounded-lg border border-green-200">
-                <div className="flex items-center gap-2 mb-2">
-                  <CheckCircle2 className="w-5 h-5 text-green-600" />
-                  <span className="font-semibold text-green-700">Status: {etlResponse.target.status}</span>
+              {etlResponse.metadata_table_name && (
+                <div className="p-4 bg-green-50 rounded-lg border border-green-200">
+                  <div className="flex items-center gap-2 mb-2">
+                    <CheckCircle2 className="w-5 h-5 text-green-600" />
+                    <span className="font-semibold text-green-700">
+                      Metadata Table: {etlResponse.metadata_table_name}
+                    </span>
+                  </div>
+                  {etlResponse.created_at && (
+                    <p className="text-xs text-green-700">
+                      Created at: {etlResponse.created_at}
+                    </p>
+                  )}
                 </div>
-                <p className="text-sm text-green-600">Target: {etlResponse.target.database} / {etlResponse.target.table}</p>
-              </div>
+              )}
 
-              <div>
-                <h4 className="font-semibold text-[#1A1A1A] mb-3">Statistics</h4>
-                <div className="grid grid-cols-2 gap-3">
-                  <Card className="p-3">
-                    <p className="text-xs text-[#5C5F62]">Rows Extracted</p>
-                    <p className="text-lg font-bold text-[#1A1A1A]">{etlResponse.stats.rows_extracted}</p>
-                  </Card>
-                  <Card className="p-3">
-                    <p className="text-xs text-[#5C5F62]">Rows Loaded</p>
-                    <p className="text-lg font-bold text-[#2E7D32]">{etlResponse.stats.rows_loaded}</p>
-                  </Card>
-                  <Card className="p-3">
-                    <p className="text-xs text-[#5C5F62]">Rows Removed</p>
-                    <p className="text-lg font-bold text-[#C21807]">{etlResponse.stats.rows_removed}</p>
-                  </Card>
-                  <Card className="p-3">
-                    <p className="text-xs text-[#5C5F62]">Duplicates Removed</p>
-                    <p className="text-lg font-bold text-[#1A1A1A]">{etlResponse.stats.duplicates_removed}</p>
-                  </Card>
-                  <Card className="p-3 col-span-2">
-                    <p className="text-xs text-[#5C5F62]">Rows with Nulls Removed</p>
-                    <p className="text-lg font-bold text-[#1A1A1A]">{etlResponse.stats.rows_with_nulls_removed}</p>
-                  </Card>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="font-semibold text-[#1A1A1A] mb-3">Conversion Details</h4>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between p-2 bg-[#F5F7FA] rounded">
-                    <span className="text-sm text-[#5C5F62]">Date Fields Normalized</span>
-                    <Badge>{etlResponse.conversion.date_fields_normalized.length} fields</Badge>
-                  </div>
-                  <div className="flex items-center justify-between p-2 bg-[#F5F7FA] rounded">
-                    <span className="text-sm text-[#5C5F62]">Numeric Fields Converted</span>
-                    <Badge variant={etlResponse.conversion.numeric_fields_converted ? "default" : "outline"}>
-                      {etlResponse.conversion.numeric_fields_converted ? "Yes" : "No"}
-                    </Badge>
-                  </div>
-                  <div className="flex items-center justify-between p-2 bg-[#F5F7FA] rounded">
-                    <span className="text-sm text-[#5C5F62]">Text Standardized</span>
-                    <Badge variant={etlResponse.conversion.text_standardized ? "default" : "outline"}>
-                      {etlResponse.conversion.text_standardized ? "Yes" : "No"}
-                    </Badge>
-                  </div>
-                  <div className="flex items-center justify-between p-2 bg-[#F5F7FA] rounded">
-                    <span className="text-sm text-[#5C5F62]">Conversion Failures</span>
-                    <Badge variant={etlResponse.conversion.conversion_failures === 0 ? "default" : "destructive"}>
-                      {etlResponse.conversion.conversion_failures}
-                    </Badge>
+              {etlResponse.metadata && etlResponse.metadata.length > 0 && (
+                <div>
+                  <h4 className="font-semibold text-[#1A1A1A] mb-2">Columns</h4>
+                  <div className="max-h-72 overflow-y-auto border rounded-lg">
+                    <div className="grid grid-cols-3 px-4 py-2 text-xs font-semibold text-[#5C5F62] bg-[#F5F7FA]">
+                      <span>Name</span>
+                      <span>Data Type</span>
+                      <span>Nullable</span>
+                    </div>
+                    <div className="divide-y">
+                      {etlResponse.metadata.map((column, index) => (
+                        <div
+                          key={index}
+                          className="grid grid-cols-3 px-4 py-2 text-sm items-center"
+                        >
+                          <span className="text-[#1A1A1A]">{column.name}</span>
+                          <span className="text-xs">
+                            <Badge variant="outline">{column.data_type}</Badge>
+                          </span>
+                          <span className="text-xs">
+                            <Badge variant={column.nullable ? 'outline' : 'default'}>
+                              {column.nullable ? 'Nullable' : 'Required'}
+                            </Badge>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
             </div>
-            <Button onClick={() => setEtlResponse(null)} className="w-full bg-[#C21807] hover:bg-[#A11505]">
+
+            <Button
+              onClick={() => setEtlResponse(null)}
+              className="w-full bg-[#C21807] hover:bg-[#A11505]"
+            >
               Close
             </Button>
           </DialogContent>
@@ -1547,7 +1830,7 @@ export function Analytics() {
               <Label htmlFor="dbType">Database Type</Label>
               <Select 
                 value={dbConfig.db_type} 
-                onValueChange={(value) => setDbConfig({ ...dbConfig, db_type: value })}
+                onValueChange={(value) => setDbConfig({ ...dbConfig, db_type: value as 'postgresql' | 'mysql' | 'mongodb' | 'oracle' })}
               >
                 <SelectTrigger className="mt-2">
                   <SelectValue />
@@ -1639,6 +1922,21 @@ export function Analytics() {
                 placeholder="etl_analytics_data"
                 className="mt-2"
               />
+            </div>
+            <div>
+              <Label htmlFor="ssl">SSL</Label>
+              <Select 
+                value={dbConfig.ssl || 'false'} 
+                onValueChange={(value) => setDbConfig({ ...dbConfig, ssl: value as 'true' | 'false' })}
+              >
+                <SelectTrigger className="mt-2">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="false">False</SelectItem>
+                  <SelectItem value="true">True</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <div className="flex gap-2">

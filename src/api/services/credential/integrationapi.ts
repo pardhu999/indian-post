@@ -2294,10 +2294,7 @@ export async function testFigmaCredential(
  * Create Google service-specific OAuth credential in backend
  * POST /google/oauth-credentials?service_key=...
  */
-export async function createGoogleServiceOAuthCredential(
-  serviceKey: string,
-  payload: GoogleServiceOAuthCredentialRequest
-): Promise<GoogleServiceOAuthCredentialResponse> {
+export async function createGoogleServiceOAuthCredential(): Promise<GoogleServiceOAuthCredentialResponse> {
   // POST method removed
   throw new ApiError(
     'Google OAuth credential creation is not available.',

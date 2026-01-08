@@ -83,24 +83,6 @@ export interface MLNotebooksListResponse {
   [key: string]: any;
 }
 
-export interface MLNotebookFileItem {
-  id?: string;
-  file_id?: string;
-  filename?: string;
-  file_path?: string;
-  file_size?: number;
-  file_type?: string;
-  uploaded_at?: string;
-  [key: string]: any;
-}
-
-export interface MLNotebookFilesResponse {
-  files?: MLNotebookFileItem[];
-  data?: MLNotebookFileItem[];
-  count?: number;
-  [key: string]: any;
-}
-
 export interface MLNotebookApiConfig {
   baseUrl?: string;
 }
