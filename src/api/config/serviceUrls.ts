@@ -97,17 +97,7 @@ export async function getRAGConsoleUrl(): Promise<string> {
   return url;
 }
 
-/**
- * Get ML Notebook service URL
- * Service name: 'ml-notebook'
- */
-export async function getMLNotebookUrl(): Promise<string> {
-  const url = await getServiceUrl('ml-notebook');
-  if (!url) {
-    throw new Error('ML Notebook service URL not found. Please ensure the gateway is running.');
-  }
-  return url;
-}
+
 
 /**
  * Service URL Constants (for synchronous access)
@@ -122,7 +112,6 @@ export const SERVICE_URLS = {
   INTEGRATIONS: null as string | null,
   ML_NOTEBOOK: null as string | null,
   RAG_CONSOLE: null as string | null,
-  ML_NOTEBOOK: null as string | null,
 };
 
 /**
