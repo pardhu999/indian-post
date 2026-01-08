@@ -1,239 +1,226 @@
 /**
- * Analytics API
- * Integration with NLP query backend for database analytics
- *
- * Backend example (from curl):
- *   POST http://192.168.100.136:8000/nlp/query
- *   Body: {
- *     "question": "What is the average transaction value?",
- *     "database_config": {
- *       "db_type": "postgresql",
- *       "connection": {
- *         "host": "127.0.0.1",
- *         "port": 5432,
- *         "database": "ETL_db",
- *         "username": "postgres",
- *         "password": "Nags10@"
- *       },
- *       "table_name": "etl_analytics_data"
- *     }
- *   }
+ * Analytics + ETL API
+ * Integration with Analytics backend for metadata extraction
  */
 
-import { BASE_API_URL } from '../config/constants';
+import { getETLUrl, SERVICE_URLS } from '../config/serviceUrls';
 
-export interface DatabaseConnection {
+/* =========================
+   Base URL Handling
+   ========================= */
+
+async function getBaseUrl(): Promise<string> {
+  if (SERVICE_URLS.ETL) {
+    return SERVICE_URLS.ETL;
+  }
+
+  const etlUrl = await getETLUrl();
+  if (!etlUrl) {
+    throw new Error('ETL service URL not found from gateway');
+  }
+
+  return etlUrl;
+}
+
+/* =========================
+   Common Helper
+   ========================= */
+
+async function parseJsonSafe<T>(response: Response): Promise<T> {
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    return (await response.json()) as T;
+  }
+  return {} as T;
+}
+
+/* =========================
+   Metadata Types
+   ========================= */
+
+export interface MetadataExtractRequest {
+  db_type: string;
   host: string;
-  port: number;
-  database: string;
+  port: number | string;
+  database_name: string;
   username: string;
   password: string;
-}
-
-export interface DatabaseConfig {
-  db_type: string;
-  connection: DatabaseConnection;
   table_name: string;
+  ssl?: boolean | string;
 }
 
-export interface AnalyticsQueryPayload {
-  question: string;
-  database_config: DatabaseConfig;
-}
-
-export interface AnalyticsQueryResponse {
-  question: string;
-  /**
-   * Free-form answer from the analytics backend. This can be:
-   * - A natural language sentence, OR
-   * - A JSON/array-like string representing tabular data
-   *   e.g. "[{'Product_Category': 'serum', 'transactions_count': 206}, ...]"
-   */
-  answer: string;
-  sql: string;
-  database: string;
-  table: string;
-  /**
-   * Optional structured data field if the backend returns chart-ready data
-   * separately from the textual answer.
-   */
-  chart_data?: Array<Record<string, unknown>>;
-}
-
-// ETL API Interfaces
-export interface DatabaseSource {
-  source_type: 'database';
-  database_type: string;
-  connection: DatabaseConnection;
-  table_name: string;
-}
-
-export interface FileSource {
-  source_type: 'file';
-  file_type: string;
-  file_path: string;
-}
-
-export interface ApiSource {
-  source_type: 'api';
-  api_type: string;
-  url: string;
-  method: string;
-  auth_token: string;
-}
-
-export type ETLSource = DatabaseSource | FileSource | ApiSource;
-
-export interface ETLTarget {
-  target_type: 'database';
-  database_type: string;
-  connection: DatabaseConnection;
-}
-
-export interface ETLRunPayload {
-  read_from: ETLSource[];
-  store_into: ETLTarget;
-}
-
-export interface ETLStats {
-  rows_extracted: number;
-  rows_loaded: number;
-  rows_removed: number;
-  duplicates_removed: number;
-  rows_with_nulls_removed: number;
-}
-
-export interface ETLConversion {
-  date_fields_normalized: string[];
-  numeric_fields_converted: boolean;
-  text_standardized: boolean;
-  conversion_failures: number;
-}
-
-export interface ETLTargetInfo {
-  database: string;
-  table: string;
+export interface MetadataExtractResponse {
+  metadata_table_name: string;
   status: string;
+  created_at?: string | null;
+  metadata?: Array<{
+    name: string;
+    data_type: string;
+    nullable: boolean;
+  }>;
 }
 
-export interface ETLRunResponse {
-  success: boolean;
-  message: string;
-  stats: ETLStats;
-  conversion: ETLConversion;
-  target: ETLTargetInfo;
+/* =========================
+   NLP to SQL Types
+   ========================= */
+
+export interface NlpToSqlRequest {
+  db_type: string;
+  host: string;
+  port: number | string;
+  database_name: string;
+  username: string;
+  password: string;
+  table_name: string;
+  metadata_table_name: string;
+  question: string;
+  ssl?: boolean | string;
 }
 
-export interface AnalyticsApiConfig {
-  /**
-   * Full base URL of the analytics backend, e.g. "http://192.168.100.136:8000"
-   * Defaults to the IP/port from the provided curl command.
-   */
-  baseUrl?: string;
+export interface NlpToSqlResponse {
+  success?: boolean;
+  message?: string;
+  query?: string;  // SQL query from API
+  sql?: string;    // Some responses use `sql`
+  sql_query?: string;  // Legacy field name
+  results?: any[];
+  answer?: string;
+  error?: string;
+  output_type?: string;
+  x_axis?: string;
+  y_axis?: string;
 }
 
-/**
- * Simple wrapper over fetch specifically for the analytics backend.
- * This intentionally does NOT use the shared apiClient because it targets
- * a different host/base path.
- */
+/* =========================
+   API Wrapper
+   ========================= */
+
 export const analyticsApi = {
-  /**
-   * Query analytics using natural language question
-   *
-   * Mirrors:
-   * curl -X 'POST' \
-   *   'http://192.168.100.136:8000/nlp/query' \
-   *   -H 'accept: application/json' \
-   *   -H 'Content-Type: application/json' \
-   *   -d '{
-   *     "question": "What is the average transaction value?",
-   *     "database_config": {
-   *       "db_type": "postgresql",
-   *       "connection": {
-   *         "host": "127.0.0.1",
-   *         "port": 5432,
-   *         "database": "ETL_db",
-   *         "username": "postgres",
-   *         "password": "Nags10@"
-   *       },
-   *       "table_name": "etl_analytics_data"
-   *     }
-   *   }'
-   */
-  async query(
-    payload: AnalyticsQueryPayload,
-    config?: AnalyticsApiConfig
-  ): Promise<AnalyticsQueryResponse> {
-    const baseUrl = config?.baseUrl ?? BASE_API_URL;
-    const url = `${baseUrl}/nlp/query`;
+  /* ---------- Metadata Extract ---------- */
 
-    const response = await fetch(url, {
+  async extractMetadata(
+    payload: MetadataExtractRequest
+  ): Promise<MetadataExtractResponse> {
+    // Normalize payload to match backend expectations:
+    // - port: must be string (e.g., "5432")
+    // - ssl: must be string (e.g., "false")
+    const normalizedPayload = {
+      ...payload,
+      port: typeof payload.port === 'number' ? String(payload.port) : payload.port,
+      ssl: typeof payload.ssl === 'boolean' ? (payload.ssl ? 'true' : 'false') : (payload.ssl ?? 'false'),
+    };
+
+    const baseUrl = await getBaseUrl();
+    const response = await fetch(`${baseUrl}/metadata/extract`, {
       method: 'POST',
       headers: {
-        'accept': 'application/json',
+        Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(normalizedPayload),
     });
 
     if (!response.ok) {
       const errorText = await response.text();
-      throw new Error(
-        `Analytics query failed: ${response.status} ${response.statusText} - ${errorText}`
-      );
+      throw new Error(errorText || `HTTP ${response.status}: ${response.statusText}`);
     }
 
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      return (await response.json()) as AnalyticsQueryResponse;
-    }
-
-    throw new Error('Analytics API returned non-JSON response');
+    return parseJsonSafe<MetadataExtractResponse>(response);
   },
 
-  /**
-   * Run ETL process
-   *
-   * Mirrors:
-   * curl -X 'POST' \
-   *   'http://192.168.100.136:8000/etl/run' \
-   *   -H 'accept: application/json' \
-   *   -H 'Content-Type: application/json' \
-   *   -d '{
-   *     "read_from": [...],
-   *     "store_into": {...}
-   *   }'
-   */
-  async runETL(
-    payload: ETLRunPayload,
-    config?: AnalyticsApiConfig
-  ): Promise<ETLRunResponse> {
-    const baseUrl = config?.baseUrl ?? BASE_API_URL;
-    const url = `${baseUrl}/etl/run`;
+  /* ---------- NLP to SQL ---------- */
 
-    const response = await fetch(url, {
+  async nlpToSqlQuery(
+    payload: NlpToSqlRequest
+  ): Promise<NlpToSqlResponse> {
+    // Normalize payload to match backend expectations:
+    // - port: must be string (e.g., "5432")
+    // - ssl: must be string (e.g., "false")
+    const normalizedPayload = {
+      ...payload,
+      port: typeof payload.port === 'number' ? String(payload.port) : payload.port,
+      ssl: typeof payload.ssl === 'boolean' ? (payload.ssl ? 'true' : 'false') : (payload.ssl ?? 'false'),
+    };
+
+    const baseUrl = await getBaseUrl();
+    const response = await fetch(`${baseUrl}/api/v1/query/nlp-to-sql`, {
       method: 'POST',
       headers: {
-        'accept': 'application/json',
+        Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(normalizedPayload),
     });
 
     if (!response.ok) {
       const errorText = await response.text();
-      throw new Error(
-        `ETL run failed: ${response.status} ${response.statusText} - ${errorText}`
-      );
+      throw new Error(errorText || `HTTP ${response.status}: ${response.statusText}`);
     }
+    // Parse raw JSON then normalize fields for UI
+    const raw = await parseJsonSafe<any>(response);
 
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      return (await response.json()) as ETLRunResponse;
-    }
+    // Helper to parse results embedded in an answer string (e.g. "Found 3 results: {...}, {...}")
+    const parseResultsFromAnswer = (answer?: string): any[] => {
+      if (!answer) return [];
+      try {
+        const resultsPattern = /\{([^}]+)\}/g;
+        const matches = answer.matchAll(resultsPattern);
+        const results: any[] = [];
+        for (const match of matches) {
+          const dictStr = `{${match[1]}}`;
+          try {
+            const jsonStr = dictStr
+              .replace(/'/g, '"')
+              .replace(/Decimal\(['"]?([^'\")]+)['\"]?\)/g, '$1');
+            const parsed = JSON.parse(jsonStr);
+            results.push(parsed);
+          } catch (e) {
+            const obj: Record<string, any> = {};
+            const pairs = match[1].split(',').map((s: string) => s.trim());
+            for (const pair of pairs) {
+              const colonIndex = pair.indexOf(':');
+              if (colonIndex > 0) {
+                let key = pair.substring(0, colonIndex).trim().replace(/['"]/g, '');
+                let value = pair.substring(colonIndex + 1).trim();
+                key = key.replace(/^['"]|['"]$/g, '');
+                if (value.startsWith("'") && value.endsWith("'")) {
+                  obj[key] = value.slice(1, -1);
+                } else if (value.startsWith('"') && value.endsWith('"')) {
+                  obj[key] = value.slice(1, -1);
+                } else if (value.includes('Decimal(')) {
+                  const decimalMatch = value.match(/Decimal\(['"]?([^'\")]+)['\"]?\)/);
+                  if (decimalMatch) obj[key] = parseFloat(decimalMatch[1]);
+                  else obj[key] = parseFloat(value) || value;
+                } else {
+                  const numValue = parseFloat(value);
+                  obj[key] = isNaN(numValue) ? value : numValue;
+                }
+              }
+            }
+            if (Object.keys(obj).length > 0) results.push(obj);
+          }
+        }
+        return results;
+      } catch (err) {
+        return [];
+      }
+    };
 
-    throw new Error('ETL API returned non-JSON response');
+    const normalized: NlpToSqlResponse = {
+      success: raw.success ?? (raw.status === 'success'),
+      message: raw.message || raw.error || undefined,
+      query: raw.query || raw.sql || raw.sql_query || undefined,
+      sql: raw.sql || raw.query || raw.sql_query || undefined,
+      sql_query: raw.sql_query || raw.sql || raw.query || undefined,
+      results: raw.results || raw.chart_data || parseResultsFromAnswer(raw.answer || raw.message),
+      answer: raw.answer || raw.message || undefined,
+      error: raw.error || undefined,
+      output_type: raw.output_type || raw.outputType || undefined,
+      x_axis: raw.x_axis || raw.xAxis || undefined,
+      y_axis: raw.y_axis || raw.yAxis || undefined,
+    };
+
+    return normalized;
   },
 };
 

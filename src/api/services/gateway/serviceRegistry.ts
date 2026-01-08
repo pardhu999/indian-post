@@ -102,4 +102,3 @@ export default {
   getServiceUrl,
   clearServiceCache,
 };
-
