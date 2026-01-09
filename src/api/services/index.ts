@@ -16,7 +16,7 @@ export { connectionsService } from './database/connections.service';
 export { complaintsService } from './customer-hrms/complaints.service';
 
 // ML Notebook API
-export { mlNotebookApi } from './mlnotebookapi';
+export { mlNotebookApi } from './mlnote/mlnotebookapi';
 
 // Analytics API
 export { analyticsApi } from './analyticsapi';

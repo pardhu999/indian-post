@@ -1,3 +1,4 @@
+
 /**
  * ML Notebook API
  * Integration with ML Notebook backend for session management and code execution
@@ -5,30 +6,28 @@
  * Uses dynamic service discovery via gateway
  */
 
-import { getMLNotebookUrl, SERVICE_URLS } from '../config/serviceUrls';
-
-// Default fallback URL for ML Notebook service
-const DEFAULT_BASE_URL = 'http://192.168.100.120:8000/api';
 
 
+import { getMLNotebookUrl, SERVICE_URLS } from '../../config/serviceUrls';
 
-/**
- * Get ML Notebook service base URL
- * Uses cached URL if available, otherwise fetches from gateway
- */
-async function getBaseUrl(): Promise<string> {
-  // Try cached URL first for performance
-  if (SERVICE_URLS.ML_NOTEBOOK) {
-    return SERVICE_URLS.ML_NOTEBOOK;
-  }
-  // Fallback to fetching from gateway
+async function resolveBaseUrl(config?: MLNotebookApiConfig): Promise<string> {
+  if (config?.baseUrl) return config.baseUrl;
   try {
-    const url = await getMLNotebookUrl();
-    return url || DEFAULT_BASE_URL;
-  } catch (error) {
-    console.warn('Failed to get ML Notebook URL from gateway, using default:', error);
-    return DEFAULT_BASE_URL;
+    // Prefer cached URL when available for performance
+    async function getMLNotebookServiceUrl(): Promise<string> {
+      if (SERVICE_URLS.ML_NOTEBOOK) {
+        return SERVICE_URLS.ML_NOTEBOOK;
+      }
+      return await getMLNotebookUrl();
+    }
+
+    const url = await getMLNotebookServiceUrl();
+    if (url) return url.replace(/\/$/, '');
+  } catch (e) {
+    // bubble up error
+    throw e;
   }
+  throw new Error('ML Notebook service URL not found. Provide `config.baseUrl` or ensure gateway exposes `ml-notebook`.');
 }
 
 /* =========================
@@ -120,8 +119,8 @@ export const mlNotebookApi = {
     payload: MLNotebookSessionRequest,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookSessionResponse> {
-    const baseUrl = config?.baseUrl ?? await getBaseUrl();
-    const url = `${baseUrl}/api/session`;
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/session`;
 
     const response = await fetch(url, {
       method: 'POST',
@@ -145,8 +144,8 @@ export const mlNotebookApi = {
     sessionId: string,
     config?: MLNotebookApiConfig
   ): Promise<{ success?: boolean; message?: string }> {
-    const baseUrl = config?.baseUrl ?? await getBaseUrl();
-    const url = `${baseUrl}/api/session/${sessionId}`;
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/session/${sessionId}`;
 
     const response = await fetch(url, {
       method: 'DELETE',
@@ -171,8 +170,8 @@ export const mlNotebookApi = {
   async getNotebooks(
     config?: MLNotebookApiConfig
   ): Promise<MLNotebooksListResponse> {
-    const baseUrl = config?.baseUrl ?? await getBaseUrl();
-    const url = `${baseUrl}/api/notebooks`;
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/notebooks`;
 
     const response = await fetch(url, {
       method: 'GET',
@@ -192,8 +191,8 @@ export const mlNotebookApi = {
     sessionId: string,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookDataResponse> {
-    const baseUrl = config?.baseUrl ?? await getBaseUrl();
-    const url = `${baseUrl}/api/notebook/${sessionId}`;
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/notebook/${sessionId}`;
 
     const response = await fetch(url, {
       method: 'GET',
@@ -214,8 +213,8 @@ export const mlNotebookApi = {
     payload: MLNotebookSessionRequest,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookSessionResponse> {
-    const baseUrl = config?.baseUrl ?? await getBaseUrl();
-    const url = `${baseUrl}/api/notebook/${sessionId}`;
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/notebook/${sessionId}`;
 
     const response = await fetch(url, {
       method: 'POST',
@@ -242,8 +241,8 @@ export const mlNotebookApi = {
     stdin?: string,
     config?: MLNotebookApiConfig
   ): Promise<MLNotebookSessionResponse> {
-    const baseUrl = config?.baseUrl ?? await getBaseUrl();
-    const url = `${baseUrl}/api/notebook/${sessionId}`;
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/notebook/${sessionId}`;
 
     const payload: MLNotebookSessionRequest = {
       action: 'run_cell',
@@ -275,6 +274,64 @@ export const mlNotebookApi = {
     }
 
     return parseJsonSafe<MLNotebookSessionResponse>(response);
+  },
+
+  /* -------- Cells -------- */
+
+  async deleteCell(
+    cellId: string | number,
+    config?: MLNotebookApiConfig
+  ): Promise<{ success?: boolean; message?: string }> {
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/cell/${cellId}`;
+
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: { Accept: 'application/json' },
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Delete cell failed (${response.status}): ${await response.text()}`
+      );
+    }
+
+    if (response.status === 204) {
+      return { success: true, message: 'Cell deleted successfully' };
+    }
+
+    return parseJsonSafe<{ success?: boolean; message?: string }>(response);
+  },
+
+  /* -------- Files -------- */
+
+  async uploadFile(
+    sessionId: string,
+    file: File,
+    config?: MLNotebookApiConfig
+  ): Promise<MLNotebookUploadResponse> {
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/upload/${sessionId}`;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        // DO NOT set Content-Type manually for FormData
+      },
+      body: formData,
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `File upload failed (${response.status}): ${await response.text()}`
+      );
+    }
+
+    return parseJsonSafe<MLNotebookUploadResponse>(response);
   },
 };
 

@@ -272,3 +272,12 @@ a:focus-visible,
 .gradient-accent {
   background: linear-gradient(135deg, #F5C518 0%, #FFD84D 100%);
 }
+
+/* Utility to hide scrollbars but keep scrolling enabled */
+.scrollbar-hide {
+  -ms-overflow-style: none; /* IE and Edge */
+  scrollbar-width: none; /* Firefox */
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none; /* Chrome, Safari and Opera */
+}

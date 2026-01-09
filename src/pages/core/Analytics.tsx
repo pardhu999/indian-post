@@ -27,11 +27,7 @@ import {
   Filter,
   RefreshCw,
   Eye,
-  Sparkles,
   FileText,
-  PieChart,
-  LineChart as LineChartIcon,
-  BarChart as BarChartIcon,
   Maximize2,
   Copy,
   Trash2,
@@ -65,18 +61,217 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import analyticsApi, { MetadataExtractRequest, MetadataExtractResponse, NlpToSqlRequest } from '../../api/services/analyticsapi';
 
+// Database configuration constants
+const DATABASE_CONFIGS = {
+  firestore: {
+    icon: '🔥',
+    name: 'Firebase Firestore',
+    mandatory: ['project_id', 'table_name'],
+    optional: ['host', 'credential', 'credentials_json', 'ssl']
+  },
+  redis: {
+    icon: '🚀',
+    name: 'Redis',
+    mandatory: ['table_name', 'host', 'port'],
+    optional: ['username', 'password', 'ssl']
+  },
+  memcached: {
+    icon: '🧠',
+    name: 'Memcached',
+    mandatory: ['table_name', 'host', 'port'],
+    optional: ['ssl']
+  },
+  elasticsearch: {
+    icon: '🔎',
+    name: 'Elasticsearch',
+    mandatory: ['table_name', 'host', 'port'],
+    optional: ['index', 'username', 'password', 'cloud_id', 'api_key', 'ssl']
+  },
+  solr: {
+    icon: '🔍',
+    name: 'Apache Solr',
+    mandatory: ['table_name', 'host', 'port', 'collection'],
+    optional: ['username', 'password', 'ssl']
+  },
+  neo4j: {
+    icon: '🟢',
+    name: 'Neo4j',
+    mandatory: ['table_name', 'host', 'port', 'username', 'password'],
+    optional: ['db_name', 'ssl']
+  },
+  influxdb: {
+    icon: '📈',
+    name: 'InfluxDB',
+    mandatory: ['table_name', 'url', 'port', 'organization', 'bucket', 'token'],
+    optional: ['ssl']
+  },
+  postgresql: {
+    icon: '🐘',
+    name: 'PostgreSQL',
+    mandatory: ['table_name', 'host', 'port', 'database', 'username', 'password'],
+    optional: ['ssl', 'connection_string', 'schema']
+  },
+  mysql: {
+    icon: '🐘',
+    name: 'MySQL',
+    mandatory: ['table_name', 'host', 'port', 'database', 'username', 'password'],
+    optional: ['ssl', 'connection_string', 'schema']
+  },
+  mariadb: {
+    icon: '🐘',
+    name: 'MariaDB',
+    mandatory: ['table_name', 'host', 'port', 'database', 'username', 'password'],
+    optional: ['ssl', 'connection_string', 'schema']
+  },
+  sqlserver: {
+    icon: '🐘',
+    name: 'SQL Server',
+    mandatory: ['table_name', 'host', 'port', 'database', 'username', 'password'],
+    optional: ['ssl', 'encrypt', 'connection_string', 'schema']
+  },
+  sqlite: {
+    icon: '📁',
+    name: 'SQLite',
+    mandatory: ['table_name', 'file_path'],
+    optional: ['ssl']
+  },
+  oracle: {
+    icon: '🟠',
+    name: 'Oracle DB',
+    mandatory: ['table_name', 'host', 'port', 'service_name', 'username', 'password'],
+    optional: ['ssl', 'schema']
+  },
+  mongodb: {
+    icon: '🍃',
+    name: 'MongoDB',
+    mandatory: ['table_name', 'host', 'port', 'database'],
+    optional: ['username', 'password', 'ssl', 'auth_source', 'replica_set', 'connection_string', 'srv']
+  },
+  cassandra: {
+    icon: '🟣',
+    name: 'Apache Cassandra',
+    mandatory: ['table_name', 'host', 'port', 'keyspace'],
+    optional: ['username', 'password', 'ssl', 'datacenter']
+  },
+  couchdb: {
+    icon: '🟤',
+    name: 'CouchDB',
+    mandatory: ['table_name', 'host', 'port', 'database'],
+    optional: ['username', 'password', 'ssl', 'connection_string']
+  },
+  dynamodb: {
+    icon: '☁️',
+    name: 'Amazon DynamoDB',
+    mandatory: ['table_name', 'region'],
+    optional: ['endpoint_url', 'access_key_id', 'secret_access_key', 'ssl']
+  },
+  arangodb: {
+    icon: '🔶',
+    name: 'ArangoDB',
+    mandatory: ['table_name', 'host', 'port', 'database', 'username', 'password'],
+    optional: ['ssl', 'connection_string']
+  },
+  snowflake: {
+    icon: '❄️',
+    name: 'Snowflake',
+    mandatory: ['table_name', 'account', 'username', 'password'],
+    optional: ['warehouse', 'role', 'schema', 'ssl']
+  },
+  bigquery: {
+    icon: '📊',
+    name: 'BigQuery',
+    mandatory: ['table_name', 'project_id', 'credentials_json'],
+    optional: ['dataset', 'location', 'ssl']
+  },
+  timescaledb: {
+    icon: '⏰',
+    name: 'TimescaleDB',
+    mandatory: ['table_name', 'host', 'port', 'database', 'username', 'password'],
+    optional: ['ssl', 'schema', 'connection_string']
+  }
+} as const;
+
 // Local Analytics/ETL types (API removed)
 type DatabaseConfig = {
-  db_type: 'postgresql' | 'mysql' | 'mongodb' | 'oracle';
+  db_type: 'postgresql' | 'mysql' | 'mariadb' | 'sqlserver' | 'sqlite' | 'oracle' | 'mongodb' | 'cassandra' | 'couchdb' | 'dynamodb' | 'firestore' | 'redis' | 'memcached' | 'elasticsearch' | 'solr' | 'neo4j' | 'influxdb' | 'arangodb' | 'snowflake' | 'bigquery' | 'timescaledb';
   connection: {
-    host: string;
-    port: number;
-    database: string;
-    username: string;
-    password: string;
+    // Common fields
+    host?: string;
+    port?: number;
+    database?: string;
+    username?: string;
+    password?: string;
+    ssl?: 'true' | 'false';
+    
+    // Connection strings and URLs
+    connection_string?: string;
+    connection_url?: string;
+    uri?: string;
+    base_url?: string;
+    url?: string;
+    
+    // SQLite specific
+    file_path?: string;
+    
+    // Oracle specific
+    service_name?: string;
+    
+    // MongoDB/Cassandra specific
+    keyspace?: string;
+    datacenter?: string;
+    auth_source?: string;
+    replica_set?: string;
+    
+    // DynamoDB specific
+    region?: string;
+    endpoint_url?: string;
+    access_key_id?: string;
+    secret_access_key?: string;
+    
+    // Firestore specific
+    project_id?: string;
+    credential?: string;
+    credentials_json?: string;
+    
+    // Elasticsearch/Solr specific
+    index?: string;
+    collection?: string;
+    cloud_id?: string;
+    
+    // Neo4j specific
+    db_name?: string;
+    
+    // InfluxDB specific
+    organization?: string;
+    bucket?: string;
+    token?: string;
+    org?: string;
+    
+    // BigQuery specific
+    dataset?: string;
+    location?: string;
+    
+    // Snowflake specific
+    account?: string;
+    warehouse?: string;
+    role?: string;
+    schema?: string;
+    
+    // ArangoDB specific
+    core?: string;
+    
+    // Elasticsearch/API specific
+    protocol?: string;
+    scheme?: string;
+    api_key?: string;
+    
+    // General optional flags
+    encrypt?: boolean | string;
+    encrypted?: boolean | string;
+    srv?: boolean | string;
   };
-  table_name: string;
-  ssl: 'true' | 'false';
+  table_name?: string;
+  ssl?: 'true' | 'false';
 };
 
 type ColumnMetadata = {
@@ -89,6 +284,7 @@ type ExtractMetadataResponse = {
   metadata_table_name: string;
   status: string;
   created_at?: string;
+  db_type?: string;
   metadata?: ColumnMetadata[];
 };
 
@@ -103,13 +299,55 @@ type AnalyticsQueryResponse = {
 
 type ETLSource = {
   source_type: 'database';
-  database_type: 'postgresql' | 'mysql' | 'mongodb' | 'oracle';
+  database_type: 'postgresql' | 'mysql' | 'mariadb' | 'sqlserver' | 'sqlite' | 'oracle' | 'mongodb' | 'cassandra' | 'couchdb' | 'dynamodb' | 'firestore' | 'redis' | 'memcached' | 'elasticsearch' | 'solr' | 'neo4j' | 'influxdb' | 'arangodb' | 'snowflake' | 'bigquery' | 'timescaledb';
   connection: {
-    host: string;
+    // Core connection fields
+    host?: string;
     port: number;
-    database: string;
-    username: string;
-    password: string;
+    database?: string;
+    username?: string;
+    password?: string;
+    
+    // Optional connection fields for advanced configs
+    connection_string?: string;
+    connection_url?: string;
+    uri?: string;
+    base_url?: string;
+    url?: string;
+    file_path?: string;
+    service_name?: string;
+    keyspace?: string;
+    datacenter?: string;
+    auth_source?: string;
+    replica_set?: string;
+    region?: string;
+    endpoint_url?: string;
+    access_key_id?: string;
+    secret_access_key?: string;
+    project_id?: string;
+    credential?: string;
+    credentials_json?: string;
+    index?: string;
+    collection?: string;
+    cloud_id?: string;
+    db_name?: string;
+    organization?: string;
+    bucket?: string;
+    token?: string;
+    org?: string;
+    dataset?: string;
+    location?: string;
+    account?: string;
+    warehouse?: string;
+    role?: string;
+    schema?: string;
+    core?: string;
+    protocol?: string;
+    scheme?: string;
+    api_key?: string;
+    encrypt?: boolean | string;
+    encrypted?: boolean | string;
+    srv?: boolean | string;
   };
   table_name: string;
   ssl: 'true' | 'false';
@@ -152,6 +390,40 @@ export function Analytics() {
     password: string;
     table_name: string;
     ssl: 'true' | 'false';
+    // Optional fields
+    connection_string?: string;
+    encrypt?: boolean | string;
+    encrypted?: boolean | string;
+    auth_source?: string;
+    replica_set?: string;
+    region?: string;
+    access_key_id?: string;
+    secret_access_key?: string;
+    endpoint_url?: string;
+    uri?: string;
+    index?: string;
+    project_id?: string;
+    dataset?: string;
+    location?: string;
+    org?: string;
+    bucket?: string;
+    token?: string;
+    keyspace?: string;
+    datacenter?: string;
+    account?: string;
+    warehouse?: string;
+    role?: string;
+    schema?: string;
+    credentials_json?: string;
+    core?: string;
+    collection?: string;
+    base_url?: string;
+    protocol?: string;
+    cloud_id?: string;
+    api_key?: string;
+    scheme?: string;
+    connection_url?: string;
+    srv?: boolean | string;
   } | null>(null);
 
   const renderChart = () => {
@@ -283,7 +555,7 @@ export function Analytics() {
                 {chartConfig.data.map((row, idx) => (
                   <tr key={idx} className="hover:bg-[#F5F7FA]">
                     {Object.keys(row).map((k) => (
-                      <td key={k} className="p-3 text-sm text-[#5C5F62] border border-[#E0E3E6]">{String((row as any)[k])}</td>
+                      <td key={k} className="p-3 text-sm text-[#5C5F62] border border-[#E0E3E6]">{String(row[k])}</td>
                     ))}
                   </tr>
                 ))}
@@ -311,10 +583,28 @@ export function Analytics() {
       database: '',
       username: '',
       password: '',
+      ssl: 'false',
     },
     table_name: '',
     ssl: 'false',
   });
+
+  // Get database type configuration
+  const getDatabaseTypeConfig = (dbType: string) => {
+    return DATABASE_CONFIGS[dbType as keyof typeof DATABASE_CONFIGS] || DATABASE_CONFIGS.postgresql;
+  };
+
+  // Validate mandatory fields for current database type
+  const validateMandatoryFields = () => {
+    const config = getDatabaseTypeConfig(dbConfig.db_type);
+    const missing = config.mandatory.filter(field => {
+      const value = field === 'table_name'
+        ? dbConfig.table_name
+        : (dbConfig.connection as Record<string, unknown>)[field];
+      return !value || (typeof value === 'string' && value.trim() === '');
+    });
+    return missing;
+  };
 
   const handleSearch = async (searchQuery: string) => {
     if (!searchQuery.trim()) {
@@ -353,16 +643,25 @@ export function Analytics() {
     setIsLoading(true);
     try {
       const payload: NlpToSqlRequest = {
+        // Core fields
         db_type: credentials.db_type,
-        host: credentials.host,
-        port: credentials.port,
-        database_name: credentials.database_name,
-        username: credentials.username,
-        password: credentials.password,
-        table_name: credentials.table_name,
+        table_name: credentials.table_name || '',
         metadata_table_name: tableMetadata.metadata_table_name,
         question: searchQuery,
+        // Connection fields
+        host: credentials.host || '',
+        port: credentials.port || 5432,
+        database_name: credentials.database_name || '',
+        username: credentials.username || '',
+        password: credentials.password || '',
         ssl: credentials.ssl === 'true',
+        // Optional fields from ETL credentials if available
+        ...Object.entries(etlCredentials || {}).reduce((acc, [key, value]) => {
+          if (value !== undefined && value !== null && !['db_type', 'host', 'port', 'database_name', 'username', 'password', 'table_name', 'ssl'].includes(key)) {
+            acc[key] = value;
+          }
+          return acc;
+        }, {} as Record<string, any>),
       };
 
       const response = await analyticsApi.nlpToSqlQuery(payload);
@@ -372,13 +671,12 @@ export function Analytics() {
         if (!answer) return [];
         
         try {
-          // Look for patterns like "Found X results: {...}" or just "{...}"
-          // Match single or multiple dictionary-like objects
+          // Optimized regex pattern for better performance
           const resultsPattern = /\{([^}]+)\}/g;
-          const matches = answer.matchAll(resultsPattern);
           const results: any[] = [];
+          let match;
           
-          for (const match of matches) {
+          while ((match = resultsPattern.exec(answer)) !== null) {
             const dictStr = `{${match[1]}}`;
             try {
               // Replace single quotes with double quotes for JSON parsing
@@ -492,8 +790,8 @@ export function Analytics() {
               try {
                 const numValue = parseFloat(String(value.valueOf()));
                 if (!isNaN(numValue)) return numValue;
-              } catch {
-                // Ignore conversion errors
+              } catch (error) {
+                // Silently handle conversion error
               }
             }
           }
@@ -654,8 +952,10 @@ export function Analytics() {
       setRecentQueries([newQuery, ...recentQueries.filter(q => q.query !== searchQuery)].slice(0, 10));
 
       toast.success('Query processed successfully!');
-    } catch (error: any) {
-      toast.error(error?.message || 'Failed to process query. Check console for details.');
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      // Error logged via toast notification
+      toast.error(`Failed to process query: ${errorMessage}`);
     } finally {
       setIsLoading(false);
     }
@@ -727,6 +1027,23 @@ export function Analytics() {
     toast.info('Opening chart in full screen...');
   };
 
+  // Utility function for clipboard operations
+  const copyToClipboard = (text: string, successMessage: string) => {
+    const textArea = document.createElement('textarea');
+    textArea.value = text;
+    textArea.style.position = 'fixed';
+    textArea.style.left = '-999999px';
+    document.body.appendChild(textArea);
+    textArea.select();
+    try {
+      document.execCommand('copy');
+      toast.success(successMessage);
+    } catch (err) {
+      toast.error('Failed to copy to clipboard');
+    }
+    document.body.removeChild(textArea);
+  };
+
   const handleCopyData = () => {
     if (!apiResponse) {
       toast.error('No data to copy');
@@ -741,66 +1058,7 @@ export function Analytics() {
       table: apiResponse.table,
     }, null, 2);
     
-    const textArea = document.createElement('textarea');
-    textArea.value = dataToCopy;
-    textArea.style.position = 'fixed';
-    textArea.style.left = '-999999px';
-    document.body.appendChild(textArea);
-    textArea.select();
-    try {
-      document.execCommand('copy');
-      toast.success('Data copied to clipboard!');
-    } catch (err) {
-      toast.error('Failed to copy data');
-    }
-    document.body.removeChild(textArea);
-  };
-
-  const handleCopySQL = () => {
-    if (!apiResponse?.sql) {
-      toast.error('No SQL query to copy');
-      return;
-    }
-    
-    const textArea = document.createElement('textarea');
-    textArea.value = apiResponse.sql;
-    textArea.style.position = 'fixed';
-    textArea.style.left = '-999999px';
-    document.body.appendChild(textArea);
-    textArea.select();
-    try {
-      document.execCommand('copy');
-      toast.success('SQL query copied to clipboard!');
-    } catch (err) {
-      toast.error('Failed to copy SQL');
-    }
-    document.body.removeChild(textArea);
-  };
-
-  const handleViewInsightDetails = () => {
-    setShowInsightDetails(true);
-  };
-
-  const handleCopyInsight = () => {
-    if (!apiResponse?.answer) {
-      toast.error('No insight to copy');
-      return;
-    }
-    
-    const insight = apiResponse.answer;
-    const textArea = document.createElement('textarea');
-    textArea.value = insight;
-    textArea.style.position = 'fixed';
-    textArea.style.left = '-999999px';
-    document.body.appendChild(textArea);
-    textArea.select();
-    try {
-      document.execCommand('copy');
-      toast.success('AI insight copied to clipboard!');
-    } catch (err) {
-      toast.error('Failed to copy insight');
-    }
-    document.body.removeChild(textArea);
+    copyToClipboard(dataToCopy, 'Data copied to clipboard!');
   };
 
   const handleViewReports = () => {
@@ -818,7 +1076,7 @@ export function Analytics() {
   const handleAddDatabaseSource = () => {
     const newSource: ETLSource = {
       source_type: 'database',
-      database_type: dbConfig.db_type || 'postgresql',
+      database_type: dbConfig.db_type as ETLSource['database_type'],
       connection: {
         host: dbConfig.connection.host || '',
         port: dbConfig.connection.port || 5432,
@@ -827,7 +1085,7 @@ export function Analytics() {
         password: dbConfig.connection.password || '',
       },
       table_name: '',
-      ssl: (dbConfig.ssl === 'true' || dbConfig.ssl === 'false' ? dbConfig.ssl : 'false') as 'true' | 'false',
+      ssl: (dbConfig.ssl || dbConfig.connection.ssl || 'false') as 'true' | 'false',
     };
     setEtlSources([...etlSources, newSource]);
   };
@@ -864,14 +1122,23 @@ export function Analytics() {
       return;
     }
 
+    // Build comprehensive payload with all connection fields
     const payload: MetadataExtractRequest = {
       db_type: source.database_type,
+      table_name: source.table_name,
+      // Core connection fields
       host: source.connection.host,
-      port: source.connection.port,
+      port: source.connection.port || 5432,
       database_name: source.connection.database,
       username: source.connection.username,
       password: source.connection.password,
-      table_name: source.table_name,
+      // Optional connection fields
+      ...Object.entries(source.connection).reduce((acc, [key, value]) => {
+        if (value !== undefined && value !== null && !['host', 'port', 'database', 'username', 'password'].includes(key)) {
+          acc[key] = value;
+        }
+        return acc;
+      }, {} as Record<string, any>),
       ssl: source.ssl === 'true',
     };
 
@@ -885,6 +1152,7 @@ export function Analytics() {
         metadata_table_name: response.metadata_table_name,
         status: response.status,
         created_at: response.created_at || undefined,
+        db_type: response.db_type || source.database_type,
         metadata: response.metadata || [],
       });
       
@@ -901,8 +1169,10 @@ export function Analytics() {
       
       toast.success(response.status === 'success' ? 'Metadata extracted successfully! You can now ask questions.' : 'ETL process completed.');
       setShowETLDialog(false);
-    } catch (error: any) {
-      toast.error(error?.message || 'Failed to run ETL. Check console for details.');
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      // Error logged via toast notification
+      toast.error(`Failed to run ETL: ${errorMessage}`);
     } finally {
       setIsETLRunning(false);
     }
@@ -1096,7 +1366,6 @@ export function Analytics() {
                 </ResponsiveContainer>
               </div>
             ) : apiResponse?.chart_data && apiResponse.chart_data.length > 0 ? (
-              // If we have chart_data but no chartConfig, try to display it
               <div className="p-8 text-center">
                 <div className="max-w-2xl mx-auto">
                   <div className="text-lg font-semibold text-[#1A1A1A] mb-4 break-words">
@@ -1218,101 +1487,115 @@ export function Analytics() {
           </Card>
         </>
       ) : (
-        <Card className="p-16 bg-white rounded-xl shadow-sm border-none text-center">
-          <div className="max-w-md mx-auto">
-            <div className="w-20 h-20 mx-auto mb-6 rounded-xl bg-gradient-to-br from-[#C21807] to-[#F5C518] flex items-center justify-center">
-              <BarChart3 className="w-10 h-10 text-white" />
+        <>
+          <Card className="p-16 bg-white rounded-xl shadow-sm border-none text-center">
+            <div className="max-w-md mx-auto">
+              <div className="w-20 h-20 mx-auto mb-6 rounded-xl bg-gradient-to-br from-[#C21807] to-[#F5C518] flex items-center justify-center">
+                <BarChart3 className="w-10 h-10 text-white" />
+              </div>
+              <h3 className="text-xl font-semibold text-[#1A1A1A] mb-2">Start Your Analysis</h3>
+              <p className="text-[#5C5F62] mb-6">
+                {tableMetadata ? 'Connected to database. Ready to answer questions!' : 'Run ETL first to extract metadata, then start asking questions.'}
+              </p>
+              <div className="space-y-2 text-left mb-6">
+                <div className="p-3 bg-[#F5F7FA] rounded-lg text-sm text-[#5C5F62]">
+                  "Show me delivery trends for the last 6 months"
+                </div>
+                <div className="p-3 bg-[#F5F7FA] rounded-lg text-sm text-[#5C5F62]">
+                  "Compare regional performance by revenue"
+                </div>
+                <div className="p-3 bg-[#F5F7FA] rounded-lg text-sm text-[#5C5F62]">
+                  "What are the top 10 postal codes by volume?"
+                </div>
+              </div>
+              {tableMetadata?.metadata && tableMetadata.metadata.length > 0 && (
+                <div className="mt-4 p-4 bg-[#F5F7FA] rounded-lg text-left">
+                  <p className="text-sm font-medium text-[#1A1A1A] mb-2">Available Columns ({tableMetadata.metadata.length}):</p>
+                  <div className="flex flex-wrap gap-2">
+                    {tableMetadata.metadata.slice(0, 10).map((col, idx) => (
+                      <Badge key={idx} variant="outline" className="text-xs">
+                        {col.name}
+                      </Badge>
+                    ))}
+                    {tableMetadata.metadata.length > 10 && (
+                      <Badge variant="outline" className="text-xs">
+                        +{tableMetadata.metadata.length - 10} more
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
-            <h3 className="text-xl font-semibold text-[#1A1A1A] mb-2">Start Your Analysis</h3>
-            <p className="text-[#5C5F62] mb-6">
-              {tableMetadata ? 'Connected to database. Ready to answer questions!' : 'Run ETL first to extract metadata, then start asking questions.'}
-            </p>
-            <div className="space-y-2 text-left mb-6">
-              <div className="p-3 bg-[#F5F7FA] rounded-lg text-sm text-[#5C5F62]">
-                "Show me delivery trends for the last 6 months"
+          </Card>
+
+          {/* Metadata Table - Full Schema Display after ETL */}
+          {tableMetadata?.metadata && tableMetadata.metadata.length > 0 && (
+            <Card className="p-6 bg-white rounded-xl shadow-sm border-none mt-8">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-[20px] font-medium text-[#1A1A1A]">Database Schema</h3>
+                <Badge className="bg-[#10B981]/10 text-[#10B981]">
+                  {tableMetadata.metadata.length} columns
+                </Badge>
               </div>
-              <div className="p-3 bg-[#F5F7FA] rounded-lg text-sm text-[#5C5F62]">
-                "Compare regional performance by revenue"
-              </div>
-              <div className="p-3 bg-[#F5F7FA] rounded-lg text-sm text-[#5C5F62]">
-                "What are the top 10 postal codes by volume?"
-              </div>
-            </div>
-            {tableMetadata?.metadata && tableMetadata.metadata.length > 0 && (
-              <div className="mt-4 p-4 bg-[#F5F7FA] rounded-lg text-left">
-                <p className="text-sm font-medium text-[#1A1A1A] mb-2">Available Columns ({tableMetadata.metadata.length}):</p>
-                <div className="flex flex-wrap gap-2">
-                  {tableMetadata.metadata.slice(0, 10).map((col, idx) => (
-                    <Badge key={idx} variant="outline" className="text-xs">
-                      {col.name}
-                    </Badge>
-                  ))}
-                  {tableMetadata.metadata.length > 10 && (
-                    <Badge variant="outline" className="text-xs">
-                      +{tableMetadata.metadata.length - 10} more
-                    </Badge>
+              
+              <div className="mb-4 p-4 bg-[#F5F7FA] rounded-lg">
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  {tableMetadata.metadata_table_name && (
+                    <div>
+                      <p className="font-medium text-[#1A1A1A]">Metadata Table</p>
+                      <p className="text-[#5C5F62]">{tableMetadata.metadata_table_name}</p>
+                    </div>
+                  )}
+                  {tableMetadata.status && (
+                    <div>
+                      <p className="font-medium text-[#1A1A1A]">Status</p>
+                      <p className="text-[#10B981]">{tableMetadata.status}</p>
+                    </div>
+                  )}
+                  {tableMetadata.created_at && (
+                    <div>
+                      <p className="font-medium text-[#1A1A1A]">Created At</p>
+                      <p className="text-[#5C5F62]">{tableMetadata.created_at}</p>
+                    </div>
+                  )}
+                  {tableMetadata.db_type && (
+                    <div>
+                      <p className="font-medium text-[#1A1A1A]">Database Type</p>
+                      <p className="text-[#5C5F62]">{tableMetadata.db_type}</p>
+                    </div>
                   )}
                 </div>
               </div>
-            )}
-          </div>
-        </Card>
-      )}
 
-      {/* Chart Type Selector */}
-      {showResults && chartConfig && chartConfig.data.length > 0 && (
-        <Card className="p-4 bg-white rounded-xl shadow-sm border-none mb-8">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-medium text-[#1A1A1A]">Chart Type</h4>
-            <div className="flex items-center gap-2">
-              <Button
-                variant={chartType === 'line' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setChartType('line')}
-                className="gap-2"
-              >
-                <LineChartIcon className="w-4 h-4" />
-                Line
-              </Button>
-              <Button
-                variant={chartType === 'bar' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setChartType('bar')}
-                className="gap-2"
-              >
-                <BarChartIcon className="w-4 h-4" />
-                Bar
-              </Button>
-              <Button
-                variant={chartType === 'area' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setChartType('area')}
-                className="gap-2"
-              >
-                <BarChart3 className="w-4 h-4" />
-                Area
-              </Button>
-              <Button
-                variant={chartType === 'pie' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setChartType('pie')}
-                className="gap-2"
-              >
-                <PieChart className="w-4 h-4" />
-                Pie
-              </Button>
-              <Button
-                variant={chartType === 'table' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setChartType('table')}
-                className="gap-2"
-              >
-                <FileText className="w-4 h-4" />
-                Table
-              </Button>
-            </div>
-          </div>
-        </Card>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr className="bg-[#F5F7FA]">
+                      <th className="text-left p-3 text-sm font-medium text-[#1A1A1A] border border-[#E0E3E6]">Column Name</th>
+                      <th className="text-left p-3 text-sm font-medium text-[#1A1A1A] border border-[#E0E3E6]">Data Type</th>
+                      <th className="text-left p-3 text-sm font-medium text-[#1A1A1A] border border-[#E0E3E6]">Nullable</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tableMetadata.metadata.map((column, index) => (
+                      <tr key={index} className="hover:bg-[#F5F7FA]">
+                        <td className="p-3 text-sm text-[#5C5F62] border border-[#E0E3E6]">{column.name}</td>
+                        <td className="p-3 text-sm text-[#5C5F62] border border-[#E0E3E6]">
+                          <Badge variant="outline">{column.data_type}</Badge>
+                        </td>
+                        <td className="p-3 text-sm text-[#5C5F62] border border-[#E0E3E6]">
+                          <Badge variant={column.nullable ? "outline" : "default"}>
+                            {column.nullable ? 'Yes' : 'No'}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+        </>
       )}
 
       {/* Filter Dialog */}
@@ -1590,7 +1873,7 @@ export function Analytics() {
                   <Card key={index} className="p-4 border-2">
                     <div className="flex items-center justify-between mb-4">
                       <Badge className="bg-[#C21807]">
-Database
+                        Database
                       </Badge>
                       <Button
                         variant="ghost"
@@ -1608,102 +1891,192 @@ Database
                           <Label>Database Type</Label>
                           <Select
                             value={source.database_type}
-                            onValueChange={(value) => handleUpdateSource(index, { ...source, database_type: value as 'postgresql' | 'mysql' | 'mongodb' | 'oracle' })}
+                            onValueChange={(value) => {
+                              const updatedSource = {
+                                ...source,
+                                database_type: value as any,
+                                connection: {
+                                  ...source.connection,
+                                  ...(value === 'postgresql' && { port: 5432 }),
+                                  ...(value === 'mysql' && { port: 3306 }),
+                                  ...(value === 'mariadb' && { port: 3306 }),
+                                  ...(value === 'sqlserver' && { port: 1433 }),
+                                  ...(value === 'oracle' && { port: 1521 }),
+                                  ...(value === 'mongodb' && { port: 27017 }),
+                                  ...(value === 'cassandra' && { port: 9042 }),
+                                  ...(value === 'couchdb' && { port: 5984 }),
+                                  ...(value === 'redis' && { port: 6379 }),
+                                  ...(value === 'memcached' && { port: 11211 }),
+                                  ...(value === 'elasticsearch' && { port: 9200 }),
+                                  ...(value === 'solr' && { port: 8983 }),
+                                  ...(value === 'neo4j' && { port: 7687 }),
+                                  ...(value === 'influxdb' && { port: 8086 }),
+                                  ...(value === 'arangodb' && { port: 8529 }),
+                                  ...(value === 'snowflake' && { port: 443 }),
+                                  ...(value === 'bigquery' && { port: 443 }),
+                                  ...(value === 'timescaledb' && { port: 5432 }),
+                                }
+                              };
+                              handleUpdateSource(index, updatedSource);
+                            }}
                           >
                             <SelectTrigger className="mt-2">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
+                              <SelectItem value="firestore">Firebase Firestore</SelectItem>
+                              <SelectItem value="redis">Redis</SelectItem>
+                              <SelectItem value="memcached">Memcached</SelectItem>
+                              <SelectItem value="elasticsearch">Elasticsearch</SelectItem>
+                              <SelectItem value="solr">Apache Solr</SelectItem>
+                              <SelectItem value="neo4j">Neo4j</SelectItem>
+                              <SelectItem value="influxdb">InfluxDB</SelectItem>
+                              <SelectItem value="mariadb">MariaDB</SelectItem>
+                              <SelectItem value="sqlserver">SQL Server</SelectItem>
+                              <SelectItem value="sqlite">SQLite</SelectItem>
+                              <SelectItem value="oracle">Oracle DB</SelectItem>
+                              <SelectItem value="cassandra">Apache Cassandra</SelectItem>
+                              <SelectItem value="couchdb">CouchDB</SelectItem>
+                              <SelectItem value="dynamodb">Amazon DynamoDB</SelectItem>
                               <SelectItem value="postgresql">PostgreSQL</SelectItem>
                               <SelectItem value="mysql">MySQL</SelectItem>
                               <SelectItem value="mongodb">MongoDB</SelectItem>
+                              <SelectItem value="arangodb">ArangoDB</SelectItem>
+                              <SelectItem value="snowflake">Snowflake</SelectItem>
+                              <SelectItem value="bigquery">BigQuery</SelectItem>
+                              <SelectItem value="timescaledb">TimescaleDB</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <Label>Host</Label>
-                            <Input
-                              value={source.connection.host}
-                              onChange={(e) => handleUpdateSource(index, {
-                                ...source,
-                                connection: { ...source.connection, host: e.target.value }
-                              })}
-                              className="mt-2"
-                            />
-                          </div>
-                          <div>
-                            <Label>Port</Label>
-                            <Input
-                              type="number"
-                              value={source.connection.port}
-                              onChange={(e) => handleUpdateSource(index, {
-                                ...source,
-                                connection: { ...source.connection, port: parseInt(e.target.value) || 5432 }
-                              })}
-                              className="mt-2"
-                            />
-                          </div>
-                        </div>
-                        <div>
-                          <Label>Database</Label>
-                          <Input
-                            value={source.connection.database}
-                            onChange={(e) => handleUpdateSource(index, {
-                              ...source,
-                              connection: { ...source.connection, database: e.target.value }
-                            })}
-                            className="mt-2"
-                          />
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <Label>Username</Label>
-                            <Input
-                              value={source.connection.username}
-                              onChange={(e) => handleUpdateSource(index, {
-                                ...source,
-                                connection: { ...source.connection, username: e.target.value }
-                              })}
-                              className="mt-2"
-                            />
-                          </div>
-                          <div>
-                            <Label>Password</Label>
-                            <Input
-                              type="password"
-                              value={source.connection.password}
-                              onChange={(e) => handleUpdateSource(index, {
-                                ...source,
-                                connection: { ...source.connection, password: e.target.value }
-                              })}
-                              className="mt-2"
-                            />
-                          </div>
-                        </div>
-                        <div>
-                          <Label>Table Name</Label>
-                          <Input
-                            value={source.table_name}
-                            onChange={(e) => handleUpdateSource(index, { ...source, table_name: e.target.value })}
-                            className="mt-2"
-                          />
-                        </div>
-                        <div>
-                          <Label>SSL</Label>
-                          <Select
-                            value={source.ssl || 'false'}
-                            onValueChange={(value) => handleUpdateSource(index, { ...source, ssl: value as 'true' | 'false' })}
-                          >
-                            <SelectTrigger className="mt-2">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="false">False</SelectItem>
-                              <SelectItem value="true">True</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
+                        
+                        {/* Dynamic Fields Based on Database Type */}
+                        {(() => {
+                          const config = getDatabaseTypeConfig(source.database_type);
+                          
+                          return (
+                            <>
+                              {/* Mandatory Fields */}
+                              {config.mandatory.length > 0 && (
+                                <div>
+                                  <div className="grid grid-cols-2 gap-3">
+                                    {config.mandatory.map((field) => {
+                                      const fieldValue = field === 'table_name' 
+                                        ? source.table_name 
+                                        : (source.connection as any)[field] || '';
+                                      
+                                      return (
+                                        <div key={field}>
+                                          <Label className="text-sm font-medium text-[#1A1A1A]">
+                                            {field.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                                            <span className="text-red-500 ml-1">*</span>
+                                          </Label>
+                                          {(field as string) === 'ssl' ? (
+                                            <Select
+                                              value={String(source.ssl || 'false')}
+                                              onValueChange={(value) => {
+                                                handleUpdateSource(index, {
+                                                  ...source,
+                                                  ssl: value as 'true' | 'false'
+                                                });
+                                              }}
+                                            >
+                                              <SelectTrigger className="mt-2">
+                                                <SelectValue />
+                                              </SelectTrigger>
+                                              <SelectContent>
+                                                <SelectItem value="false">False</SelectItem>
+                                                <SelectItem value="true">True</SelectItem>
+                                              </SelectContent>
+                                            </Select>
+                                          ) : (
+                                            <Input
+                                              type={field.includes('password') || field.includes('token') || field.includes('key') ? 'password' : field.includes('port') ? 'number' : 'text'}
+                                              value={fieldValue}
+                                              onChange={(e) => {
+                                                const value = field.includes('port') ? parseInt(e.target.value) || '' : e.target.value;
+                                                if (field === 'table_name') {
+                                                  handleUpdateSource(index, {
+                                                    ...source,
+                                                    table_name: value as string
+                                                  });
+                                                } else {
+                                                  handleUpdateSource(index, {
+                                                    ...source,
+                                                    connection: {
+                                                      ...source.connection,
+                                                      [field]: value
+                                                    }
+                                                  });
+                                                }
+                                              }}
+                                              placeholder={`Enter ${field.replace(/_/g, ' ')}`}
+                                              className={`mt-2 ${!fieldValue ? 'border-red-300' : ''}`}
+                                            />
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+                              
+                              {/* Optional Fields */}
+                              {config.optional.length > 0 && (
+                                <div>
+                                  <div className="grid grid-cols-2 gap-3">
+                                    {config.optional.map((field) => {
+                                      const fieldValue = (source.connection as any)[field] || '';
+                                      
+                                      return (
+                                        <div key={field}>
+                                          <Label className="text-sm font-medium text-[#1A1A1A]">
+                                            {field.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                                          </Label>
+                                          {(field as string) === 'ssl' ? (
+                                            <Select
+                                              value={String(source.ssl || 'false')}
+                                              onValueChange={(value) => {
+                                                handleUpdateSource(index, {
+                                                  ...source,
+                                                  ssl: value as 'true' | 'false'
+                                                });
+                                              }}
+                                            >
+                                              <SelectTrigger className="mt-2">
+                                                <SelectValue />
+                                              </SelectTrigger>
+                                              <SelectContent>
+                                                <SelectItem value="false">False</SelectItem>
+                                                <SelectItem value="true">True</SelectItem>
+                                              </SelectContent>
+                                            </Select>
+                                          ) : (
+                                            <Input
+                                              type={field.includes('password') || field.includes('token') || field.includes('key') ? 'password' : field.includes('port') ? 'number' : 'text'}
+                                              value={fieldValue}
+                                              onChange={(e) => {
+                                                const value = field.includes('port') ? parseInt(e.target.value) || '' : e.target.value;
+                                                handleUpdateSource(index, {
+                                                  ...source,
+                                                  connection: {
+                                                    ...source.connection,
+                                                    [field]: value
+                                                  }
+                                                });
+                                              }}
+                                              placeholder={`Enter ${field.replace(/_/g, ' ')}`}
+                                              className="mt-2"
+                                            />
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
                     )}
 
@@ -1943,11 +2316,16 @@ Database
             <Button variant="outline" onClick={() => setShowDbConfigDialog(false)} className="flex-1">
               Cancel
             </Button>
-            <Button 
+            <Button
               onClick={() => {
+                const missing = validateMandatoryFields();
+                if (missing.length > 0) {
+                  toast.error(`Please fill required fields: ${missing.join(', ')}`);
+                  return;
+                }
                 toast.success('Database configuration saved!');
                 setShowDbConfigDialog(false);
-              }} 
+              }}
               className="flex-1 bg-[#C21807] hover:bg-[#A11505]"
             >
               Save Configuration
