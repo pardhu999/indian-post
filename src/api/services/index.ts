@@ -15,11 +15,11 @@ export { connectionsService } from './database/connections.service';
 // Customer & HRMS services
 export { complaintsService } from './customer-hrms/complaints.service';
 
+// ML Notebook API
+export { mlNotebookApi } from './mlnote/mlnotebookapi';
+
 // Analytics API
 export { analyticsApi } from './analyticsapi';
-
-// ML Notebook API
-export { mlNotebookApi } from './mlnotebookapi';
 
 // Add more service exports as you create them...
 

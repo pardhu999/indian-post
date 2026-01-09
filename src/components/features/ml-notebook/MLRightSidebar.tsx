@@ -27,8 +27,8 @@ export function MLRightSidebar() {
   const [activeTab, setActiveTab] = useState('monitor');
 
   return (
-    <div className="w-80 bg-[#0B1B34] border-l border-[#1a2840] flex flex-col h-full">
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
+    <div className="w-80 bg-[#0B1B34] border-l border-[#1a2840] flex flex-col h-[calc(100vh-72px)]">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col h-full">
         <TabsList className="grid grid-cols-2 bg-[#0f1f38] border-b border-[#1a2840] rounded-none h-12">
           <TabsTrigger 
             value="monitor" 
@@ -46,7 +46,7 @@ export function MLRightSidebar() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="monitor" className="flex-1 overflow-auto p-4 mt-0 space-y-4">
+        <TabsContent value="monitor" className="flex-1 h-full overflow-y-auto p-4 mt-0 space-y-4">
           {/* Training Progress */}
           <div className="bg-[#1a2840]/50 border border-[#2a3441] rounded-lg p-4">
             <div className="flex items-center gap-2 mb-3">
@@ -161,7 +161,7 @@ export function MLRightSidebar() {
           </div>
         </TabsContent>
 
-        <TabsContent value="logs" className="flex-1 overflow-auto p-4 mt-0">
+        <TabsContent value="logs" className="flex-1 h-full overflow-y-auto p-4 mt-0">
           <div className="space-y-2">
             {logs.map((log, index) => (
               <div

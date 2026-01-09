@@ -52,7 +52,7 @@ export function MLLeftSidebar() {
   };
 
   return (
-    <div className="w-72 bg-[#0B1B34] border-r border-[#1a2840] flex flex-col h-full">
+    <div className="w-72 bg-[#0B1B34] border-r border-[#1a2840] flex flex-col h-[calc(100vh-128px)] sticky top-[128px] overflow-y-auto">
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
         <TabsList className="grid grid-cols-5 bg-[#0f1f38] border-b border-[#1a2840] rounded-none h-12">
           <TabsTrigger value="files" className="data-[state=active]:bg-[#C21807] data-[state=active]:text-white">

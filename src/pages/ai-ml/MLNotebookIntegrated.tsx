@@ -2,18 +2,8 @@ import { useEffect, useState, useRef, ChangeEvent } from 'react';
 import { NotebookCell } from '../../components/features/ml-notebook/NotebookCell';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
-import { Label } from '../../components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '../../components/ui/dialog';
-import {
-  Play,
   Save,
   Plus,
   FileCode,
@@ -21,34 +11,44 @@ import {
   Brain,
   Settings as SettingsIcon,
   BookOpen,
+  Trash2,
+  Edit2,
+  Check,
+  X,
 } from 'lucide-react';
-import { mlNotebookApi } from '../../api/services';
+import { mlNotebookApi } from '../../api/services/mlnote/mlnotebookapi';
+
 interface NotebookItem {
   id: number;
   session_id?: string;
   title: string;
   created_at?: string;
   updated_at?: string;
+  cells_count?: number;
+  files_count?: number;
+  apiData?: any;
 }
 
 export function MLNotebookIntegrated() {
-  const [runtime, setRuntime] = useState('gpu');
+  const [runtime] = useState('gpu');
   const [cells, setCells] = useState<any[]>([]);
-  const [_trainingData] = useState<any[]>([]);
-  const [datasets] = useState<any[]>([]);
-  const [models] = useState<any[]>([]);
+  const [datasets, setDatasets] = useState<any[]>([]);
+  const [models, setModels] = useState<any[]>([]);
   const [files, setFiles] = useState<any[]>([]);
   const [notebooks, setNotebooks] = useState<NotebookItem[]>([]);
-  const [_logs] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [runningCellId, setRunningCellId] = useState<string | null>(null);
   const [leftTab, setLeftTab] = useState('notebooks');
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+  const [notebookMetadata, setNotebookMetadata] = useState<any>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [showSaveDialog, setShowSaveDialog] = useState(false);
-  const [notebookName, setNotebookName] = useState('');
+  const [notebookName] = useState('');
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editingTitle, setEditingTitle] = useState('');
   const titleInputRef = useRef<HTMLInputElement | null>(null);
+  const [editingNotebookId, setEditingNotebookId] = useState<number | string | null>(null);
+  const [editingNotebookTitle, setEditingNotebookTitle] = useState('');
+  const notebookTitleInputRefs = useRef<Map<number | string, HTMLInputElement>>(new Map());
 
   // Set body background color to match dark theme
   useEffect(() => {
@@ -62,15 +62,53 @@ export function MLNotebookIntegrated() {
     };
   }, []);
 
-  // Load notebooks list from backend on mount
+  // Load notebooks list on mount from API
   useEffect(() => {
     const fetchNotebooks = async () => {
       try {
         setLoading(true);
-        const response = await mlNotebookApi.listNotebooks();
-        setNotebooks(response.notebooks || []);
+        // Use GET /api/notebooks endpoint to fetch all notebooks
+        const response = await mlNotebookApi.getNotebooks();
+        
+        // Parse notebooks from API response
+        let notebooksData: any[] = [];
+        if (response.notebooks && Array.isArray(response.notebooks)) {
+          notebooksData = response.notebooks;
+        } else if (response.data && Array.isArray(response.data)) {
+          notebooksData = response.data;
+        }
+
+        // Map API response to notebook format
+        const mappedNotebooks = notebooksData.map((notebook: any) => ({
+          id: notebook.id || Date.now() + Math.random(),
+          session_id: notebook.session_id,
+          title: notebook.title || 'Untitled Notebook',
+          created_at: notebook.created_at,
+          updated_at: notebook.updated_at,
+          cells_count: notebook.cells_count,
+          files_count: notebook.files_count,
+          apiData: notebook, // Store full API response
+        }));
+
+        setNotebooks(mappedNotebooks);
       } catch (error) {
-        console.error('Failed to fetch notebooks from ML Notebook API', error);
+        // Fallback: try session API
+        try {
+          const fallbackResponse = await mlNotebookApi.session({
+            action: 'list_notebooks',
+            data: {},
+          });
+          
+          if (fallbackResponse.notebooks && Array.isArray(fallbackResponse.notebooks)) {
+            setNotebooks(fallbackResponse.notebooks);
+          } else if (fallbackResponse.data && Array.isArray(fallbackResponse.data)) {
+            setNotebooks(fallbackResponse.data);
+          } else {
+            setNotebooks([]);
+          }
+        } catch (fallbackError) {
+          setNotebooks([]);
+        }
       } finally {
         setLoading(false);
       }
@@ -79,51 +117,74 @@ export function MLNotebookIntegrated() {
     void fetchNotebooks();
   }, []);
 
-  const handleRunAll = async () => {
-    // TODO: wire to ML backend run-all endpoint when available
-  };
 
   /**
-   * Ensure we have an active backend notebook session.
-   * If none exists, create one via the /api/session endpoint (create_session).
+   * Ensure we have an active notebook session.
+   * If none exists, create one via API.
    */
   const getOrCreateSession = async () => {
-    const existing = notebooks[0];
-    if (existing?.session_id) {
-      return existing;
+    if (currentSessionId) {
+      const existing = notebooks.find((n) => n.session_id === currentSessionId);
+      if (existing) {
+        return existing;
+      }
     }
 
-    const sessionResponse = await mlNotebookApi.session({
-      action: 'create_session',
-    });
+    // Create new session via API
+    try {
+      const response = await mlNotebookApi.session({
+        action: 'create_session',
+        data: {},
+      });
 
-    const nowIso = new Date().toISOString();
-    const newNotebook: NotebookItem = {
-      id: sessionResponse.notebook_id,
-      session_id: sessionResponse.session_id,
-      title: notebookName || 'Notebook',
-      created_at: nowIso,
-      updated_at: nowIso,
-    };
+      if (response.session_id) {
+        const newNotebook: NotebookItem = {
+          id: Date.now(),
+          session_id: response.session_id,
+          title: response.title || notebookName || 'Notebook',
+          created_at: response.created_at || new Date().toISOString(),
+          updated_at: response.updated_at || new Date().toISOString(),
+        };
 
-    setNotebooks([newNotebook]);
-    return newNotebook;
+        setCurrentSessionId(response.session_id);
+        setNotebooks((prev) => [newNotebook, ...prev]);
+        return newNotebook;
+      }
+
+      throw new Error('Failed to create session: no session_id in response');
+    } catch (error) {
+      throw error;
+    }
   };
 
   const handleUpdateCellContent = async (
     cellId: string | number,
     content: string,
   ) => {
-    // Local-only update (no backend)
-    setCells((prev) =>
-      prev.map((c) => (c.id === cellId ? { ...c, source: content } : c)),
-    );
+    // Update cell content locally
+    setCells((prev) => {
+      return prev.map((c) => (c.id === cellId ? { ...c, source: content } : c));
+    });
+
+    // Save to backend using notebook API if session exists
+    if (currentSessionId) {
+      try {
+        await mlNotebookApi.notebook(currentSessionId, {
+          action: 'update_cell',
+          data: {
+            cell_id: cellId,
+            source: content,
+          },
+        });
+      } catch (error) {
+        // Continue with local update even if backend fails
+      }
+    }
   };
 
   const handleRunCell = async (cellId: string) => {
     const cell = cells.find((c) => String(c.id) === String(cellId));
     if (!cell) {
-      console.warn('Cell not found for run:', cellId);
       return;
     }
 
@@ -132,49 +193,96 @@ export function MLNotebookIntegrated() {
 
     try {
       const notebookSession = await getOrCreateSession();
-      const backendCellId = Number(cell.backendCellId ?? cell.id);
+      const sessionId = notebookSession.session_id || currentSessionId;
 
-      const response = await mlNotebookApi.runCell(notebookSession.session_id!, {
-        action: 'run_cell',
-        data: {
-          cell_id: backendCellId,
-          code: cell.source,
-        },
-      });
+      if (!sessionId) {
+        throw new Error('No active session');
+      }
 
+      // Execute code via runCell API method
+      const response = await mlNotebookApi.runCell(
+        sessionId,
+        Number(cellId) || cellId,
+        cell.source || '',
+        cell.inputValue
+      );
+
+      // Update cell with output from API response
+      // The API returns: { execution_id, output, error, status }
+      // Extract output and error from response - check response.output first (most common)
+      const outputText = response.output !== undefined && response.output !== null 
+        ? String(response.output) 
+        : (response as any).result !== undefined && (response as any).result !== null
+        ? String((response as any).result)
+        : (response as any).stdout !== undefined && (response as any).stdout !== null
+        ? String((response as any).stdout)
+        : '';
+      
+      const errorText = response.error !== undefined && response.error !== null
+        ? String(response.error)
+        : (response as any).stderr !== undefined && (response as any).stderr !== null
+        ? String((response as any).stderr)
+        : '';
+      
+      // Determine final output to display
+      // The API response has output and error fields directly
+      // Priority: error (if exists and not empty) > output (if exists) > "No output"
+      let finalOutput = '';
+      
+      if (errorText && errorText.trim().length > 0) {
+        // Error is present and not just whitespace
+        finalOutput = `Error: ${errorText}`;
+        if (outputText && outputText.length > 0) {
+          finalOutput += `\n\nOutput:\n${outputText}`;
+        }
+      } else if (outputText !== undefined && outputText !== null && outputText !== '') {
+        // Output exists - use it directly (even if it's just whitespace or newlines)
+        // This is the key fix: check for undefined/null/empty string, not just length
+        finalOutput = outputText;
+      } else {
+        // No output or error at all
+        finalOutput = 'No output';
+      }
+
+      // Extract execution time if available
+      const executionTime = response.execution_time || response.executionTime || response.data?.execution_time || 0;
+
+      // Update cell with output - ensure we preserve the full output
       setCells((prev) =>
         prev.map((c) =>
           String(c.id) === String(cellId)
             ? {
                 ...c,
-                // Show only the actual execution output (or error), no extra status text
-                output:
-                  response.error && response.error.trim().length > 0
-                    ? `Error: ${response.error}`
-                    : response.output || '',
+                output: finalOutput, // This will be displayed in NotebookCell
+                executionTime: executionTime,
+                // Store full API response for debugging/display
+                apiResponse: response,
               }
             : c,
         ),
       );
 
-      const nowIso = new Date().toISOString();
-      setNotebooks((prev) => {
-        const current = prev[0] || notebookSession;
-        return [
-          {
-            ...current,
-            updated_at: nowIso,
-          },
-        ];
-      });
-    } catch (error) {
-      console.error('Failed to run cell via ML Notebook API', error);
+      // Update notebook timestamp
+      if (response.updated_at) {
+        setNotebooks((prev) =>
+          prev.map((n) =>
+            n.session_id === sessionId
+              ? { ...n, updated_at: response.updated_at }
+              : n,
+          ),
+        );
+      }
+    } catch (error: any) {
+      const errorMessage = error?.message || 'Error running cell. See console for details.';
+      
+      // Store error in cell for display
       setCells((prev) =>
         prev.map((c) =>
           String(c.id) === String(cellId)
             ? {
                 ...c,
-                output: 'Error while calling ML Notebook API. See console for details.',
+                output: `Error: ${errorMessage}`,
+                apiResponse: { success: false, error: errorMessage },
               }
             : c,
         ),
@@ -186,32 +294,59 @@ export function MLNotebookIntegrated() {
   };
 
   const handleResetSession = async () => {
-    // Clear local UI state only for now
-    setCells([]);
-    setFiles([]);
+    if (!currentSessionId) {
+      setCells([]);
+      setFiles([]);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      await mlNotebookApi.session({
+        action: 'reset_session',
+        data: {
+          session_id: currentSessionId,
+        },
+      });
+
+      setCells([]);
+      setFiles([]);
+    } catch (error) {
+      // Clear local state anyway
+      setCells([]);
+      setFiles([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleCreateSession = async () => {
     try {
       setLoading(true);
-      const sessionResponse = await mlNotebookApi.session({
+
+      const response = await mlNotebookApi.session({
         action: 'create_session',
+        data: {},
       });
 
-      const nowIso = new Date().toISOString();
-      const newNotebook: NotebookItem = {
-        id: sessionResponse.notebook_id,
-        session_id: sessionResponse.session_id,
-        title: notebookName || 'Notebook',
-        created_at: nowIso,
-        updated_at: nowIso,
-      };
+      if (response.session_id) {
+        const newNotebook: NotebookItem = {
+          id: Date.now(),
+          session_id: response.session_id,
+          title: response.title || notebookName || 'Notebook',
+          created_at: response.created_at || new Date().toISOString(),
+          updated_at: response.updated_at || new Date().toISOString(),
+        };
 
-      setNotebooks((prev) => [newNotebook, ...prev]);
-      setCells([]);
-      setFiles([]);
+        setCurrentSessionId(response.session_id);
+        setNotebooks((prev) => [newNotebook, ...prev]);
+        setCells([]);
+        setFiles([]);
+      } else {
+        throw new Error('Failed to create session: no session_id in response');
+      }
     } catch (error) {
-      console.error('Failed to create session via ML Notebook API', error);
+      // Handle error silently
     } finally {
       setLoading(false);
     }
@@ -228,24 +363,41 @@ export function MLNotebookIntegrated() {
     try {
       setLoading(true);
       const notebookSession = await getOrCreateSession();
+      const sessionId = notebookSession.session_id || currentSessionId;
 
-      const uploadResult = await mlNotebookApi.upload(
-        notebookSession.session_id!,
-        file,
-      );
+      if (!sessionId) {
+        throw new Error('No active session');
+      }
 
-      // Track uploaded file info from API in state
-      setFiles((prev) => [
-        ...prev,
-        {
-          name: uploadResult.filename,
-          size: file.size,
-          status: uploadResult.status,
-          path: uploadResult.path,
-        },
-      ]);
-    } catch (error) {
-      console.error('Failed to upload file via ML Notebook API', error);
+      // Upload file using the upload API endpoint
+      const response = await mlNotebookApi.uploadFile(sessionId, file);
+
+      // Create file object from API response
+      const uploadedFile = {
+        id: response.file_id || Date.now(),
+        name: response.filename || file.name,
+        size: response.file_size || file.size,
+        type: response.file_type || file.type,
+        path: response.file_path || response.path || `uploaded://${file.name}`,
+        status: response.success !== false ? 'uploaded' : 'error',
+        uploaded_at: response.uploaded_at || new Date().toISOString(),
+        apiResponse: response, // Store full API response for display
+      };
+
+      setFiles((prev) => [...prev, uploadedFile]);
+    } catch (error: any) {
+      
+      // Add error file entry to show in UI
+      const errorFile = {
+        id: Date.now(),
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        status: 'error',
+        error: error?.message || 'Upload failed',
+        apiResponse: { success: false, error: error?.message },
+      };
+      setFiles((prev) => [...prev, errorFile]);
     } finally {
       // Reset input so the same file can be chosen again if needed
       e.target.value = '';
@@ -256,154 +408,155 @@ export function MLNotebookIntegrated() {
   const handleAddCell = async () => {
     setLoading(true);
     try {
-      const defaultSource = '';
       const notebookSession = await getOrCreateSession();
-      const response = await mlNotebookApi.notebook(notebookSession.session_id!, {
+      const sessionId = notebookSession.session_id || currentSessionId;
+
+      if (!sessionId) {
+        throw new Error('No active session');
+      }
+
+      // Use the new notebook API endpoint for creating cells
+      const response = await mlNotebookApi.notebook(sessionId, {
         action: 'create_cell',
         data: {
+          session_id: sessionId,
           cell_type: 'code',
-          source: defaultSource,
+          source: '',
         },
       });
 
-      const newId =
-        cells.length > 0 ? Math.max(...cells.map((c) => Number(c.id) || 0)) + 1 : 1;
-
+      // Extract cell data from API response
       const newCell = {
-        id: newId,
-        backendCellId: response.cell_id ?? newId,
-        cell_type: 'code',
-        language: 'python',
-        source: defaultSource,
-        // Start with empty output; user will see real output after running the cell
-        output: '',
-        executionTime: 0,
+        id: response.cell_id || response.id || Date.now(),
+        backendCellId: response.cell_id || response.id,
+        cell_type: response.cell_type || response.data?.cell_type || 'code',
+        language: response.language || response.data?.language || 'python',
+        source: response.source || response.data?.source || '',
+        output: response.output || '',
+        executionTime: response.execution_time || 0,
       };
 
       setCells((prev) => [...prev, newCell]);
-
-      const nowIso = new Date().toISOString();
-      setNotebooks((prev) => {
-        const current = prev[0] || notebookSession;
-        return [
-          {
-            ...current,
-            updated_at: nowIso,
-          },
-        ];
-      });
     } catch (error) {
-      console.error('Failed to add cell via ML Notebook API', error);
+      // Fallback: add cell locally if API fails
+      const newId = cells.length > 0 ? Math.max(...cells.map((c) => Number(c.id) || 0)) + 1 : 1;
+      const newCell = {
+        id: newId,
+        backendCellId: newId,
+        cell_type: 'code',
+        language: 'python',
+        source: '',
+        output: '',
+        executionTime: 0,
+      };
+      setCells((prev) => [...prev, newCell]);
     } finally {
       setLoading(false);
     }
   };
 
   const handleDeleteCell = async (cellId: string | number) => {
-    // Local-only delete
-    setCells((prev) => prev.filter((c) => String(c.id) !== String(cellId)));
-  };
+    const cell = cells.find((c) => String(c.id) === String(cellId));
+    const backendId = cell?.backendCellId ?? cellId;
 
-  const handleSaveNotebook = async () => {
-    // Directly save the current notebook with its current title
-    const currentTitle = notebooks[0]?.title || 'Notebook';
-    const currentNotebook = notebooks[0];
-    const nowIso = new Date().toISOString();
-   
-    try {
-      setLoading(true);
-     
-      // If a notebook already exists, update it or create a new one
-      if (currentNotebook && currentNotebook.id) {
-        // Update the current notebook
-        setNotebooks((prev) => {
-          const copy = [...prev];
-          if (copy[0] && copy[0].id === currentNotebook.id) {
-            copy[0] = { ...copy[0], title: currentTitle, updated_at: nowIso };
-          }
-          // Also update if the notebook exists elsewhere in the list
-          const existingIndex = copy.findIndex(n => n.id === currentNotebook.id);
-          if (existingIndex >= 0 && existingIndex !== 0) {
-            copy[existingIndex] = { ...copy[existingIndex], title: currentTitle, updated_at: nowIso };
-          }
-          return copy;
-        });
-       
-        // Try to update the notebook on the backend if session_id exists
-        if (currentNotebook.session_id && currentNotebook.session_id !== 'local') {
-          mlNotebookApi.notebook(currentNotebook.session_id, {
-            action: 'update_notebook',
-            data: {
-              title: currentTitle,
-            },
-          } as any).catch((apiError) => {
-            console.warn('Backend update API not available', apiError);
-          });
-        }
-      } else {
-        // No existing notebook, create a new one
-        const newNotebook: NotebookItem = {
-          id: Date.now(),
-          session_id: 'local',
-          title: currentTitle,
-          created_at: nowIso,
-          updated_at: nowIso,
-        };
-       
-        setNotebooks((prev) => {
-          return [newNotebook, ...prev];
-        });
-      }
-    } catch (err: any) {
-      console.error('Failed to save notebook', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSaveNotebookConfirm = async () => {
-    if (!notebookName.trim()) {
+    // If no session, just remove locally
+    if (!currentSessionId) {
+      setCells((prev) => prev.filter((c) => String(c.id) !== String(cellId)));
       return;
     }
 
     try {
       setLoading(true);
-      setShowSaveDialog(false);
 
-      const title = notebookName.trim();
-      const currentNotebook = notebooks[0];
-      const nowIso = new Date().toISOString();
-     
-      // If a notebook already exists, create a new one instead of updating
-      if (currentNotebook && currentNotebook.id) {
-        const newNotebook: NotebookItem = {
-          id: Date.now(), // New ID for new notebook
-          session_id: currentNotebook.session_id || 'local',
-          title,
-          created_at: nowIso,
-          updated_at: nowIso,
-        };
-       
-        // Add new notebook to the list, keep the previous one
-        setNotebooks((prev) => {
-          return [newNotebook, ...prev];
-        });
-      } else {
-        // No existing notebook, create a new one
-        const newNotebook: NotebookItem = {
-          id: Date.now(),
-          session_id: 'local',
-          title,
-          created_at: nowIso,
-          updated_at: nowIso,
-        };
-       
-        setNotebooks((prev) => {
-          return [newNotebook, ...prev];
+      // Prefer dedicated DELETE /api/cell/{id} endpoint
+      try {
+        await mlNotebookApi.deleteCell(backendId as string | number);
+      } catch (err) {
+        // Fallback to session API if dedicated endpoint not available
+        await mlNotebookApi.session({
+          action: 'delete_cell',
+          data: {
+            session_id: currentSessionId,
+            cell_id: backendId,
+          },
         });
       }
+
+      // Remove locally after successful delete
+      setCells((prev) => prev.filter((c) => String(c.id) !== String(cellId)));
+    } catch (error) {
+      // On error, still remove locally to keep UI responsive
+      setCells((prev) => prev.filter((c) => String(c.id) !== String(cellId)));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSaveNotebook = async () => {
+    // Find the current active notebook by session_id
+    const currentNotebook = notebooks.find((n) => n.session_id === currentSessionId) || notebooks[0];
+    const currentTitle = currentNotebook?.title || 'Notebook';
+    const sessionId = currentNotebook?.session_id || currentSessionId;
+
+    if (!sessionId) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      // Prepare cells data with all information including outputs
+      const cellsToSave = cells.map((cell) => ({
+        id: cell.id,
+        cell_id: cell.backendCellId || cell.id,
+        cell_type: cell.cell_type || 'code',
+        language: cell.language || 'python',
+        source: cell.source || '',
+        output: cell.output || '', // Save output data
+        execution_time: cell.executionTime || 0,
+        // Include any additional metadata
+        apiResponse: cell.apiResponse,
+      }));
+
+      // Try using notebook API endpoint first (more appropriate for notebook operations)
+      let response;
+      try {
+        response = await mlNotebookApi.notebook(sessionId, {
+          action: 'save_notebook',
+          data: {
+            title: currentTitle,
+            cells: cellsToSave,
+          },
+        });
+      } catch (notebookError) {
+        // Fallback to session API if notebook API fails
+        response = await mlNotebookApi.session({
+          action: 'save_notebook',
+          data: {
+            session_id: sessionId,
+            title: currentTitle,
+            cells: cellsToSave,
+          },
+        });
+      }
+
+      if (response.success !== false) {
+        // Update notebooks list with saved data
+        setNotebooks((prev) =>
+          prev.map((n) =>
+            n.session_id === sessionId
+              ? {
+                  ...n,
+                  title: response.title || currentTitle,
+                  updated_at: response.updated_at || new Date().toISOString(),
+                  cells_count: cells.length,
+                }
+              : n,
+          ),
+        );
+      }
     } catch (err: any) {
-      console.error('Failed to save notebook', err);
+      // Handle error silently
     } finally {
       setLoading(false);
     }
@@ -427,108 +580,41 @@ export function MLNotebookIntegrated() {
 
     const title = editingTitle.trim();
     const currentNotebook = notebooks[0];
-   
+    const sessionId = currentNotebook?.session_id || currentSessionId;
+
+    if (!sessionId) {
+      setIsEditingTitle(false);
+      return;
+    }
+
     try {
       setLoading(true);
-     
-      const nowIso = new Date().toISOString();
-     
-      // Just update the current notebook's title, don't create a duplicate
-      if (currentNotebook && currentNotebook.id) {
-        // Update the current active notebook's title immediately in UI
-        setNotebooks((prev) => {
-          const copy = [...prev];
-          // Update the current active notebook's title (index 0) so it shows in UI immediately
-          if (copy[0] && copy[0].id === currentNotebook.id) {
-            copy[0] = { ...copy[0], title, updated_at: nowIso };
-          }
-          // Also update if the notebook exists elsewhere in the list
-          const existingIndex = copy.findIndex(n => n.id === currentNotebook.id);
-          if (existingIndex >= 0 && existingIndex !== 0) {
-            copy[existingIndex] = { ...copy[existingIndex], title, updated_at: nowIso };
-          }
-          return copy;
-        });
-       
-        // Close editing mode immediately so UI shows updated title
-        setIsEditingTitle(false);
-       
-        // Try to update the notebook on the backend if session_id exists (async, don't wait)
-        if (currentNotebook.session_id && currentNotebook.session_id !== 'local') {
-          // Don't await - let it run in background
-          mlNotebookApi.notebook(currentNotebook.session_id, {
-            action: 'update_notebook',
-            data: {
-              title: title,
-            },
-          } as any).catch((apiError) => {
-            // If update API doesn't exist, that's okay
-            console.warn('Backend update API not available', apiError);
-          });
-        }
-       
-        // Refresh notebooks list from backend in background (don't block UI)
-        // But preserve our local update
-        mlNotebookApi.listNotebooks().then((response) => {
-          const updatedNotebooks = response.notebooks || [];
-         
-          // Merge with current state - preserve our local title update
-          setNotebooks((prev) => {
-            // Keep our local update if it exists
-            const localUpdate = prev.find(n => n.id === currentNotebook.id);
-            const localTitle = localUpdate?.title === title ? title : null;
-           
-            const merged = [...updatedNotebooks];
-            // Find and update the notebook in the merged list
-            const notebookIndex = merged.findIndex(n =>
-              n.id === currentNotebook.id ||
-              (currentNotebook.session_id && n.session_id === currentNotebook.session_id)
-            );
-           
-            if (notebookIndex >= 0) {
-              // Use our local title if it's the one we just updated, otherwise use backend title
-              merged[notebookIndex] = {
-                ...merged[notebookIndex],
-                title: localTitle || merged[notebookIndex].title,
-                updated_at: localTitle ? nowIso : merged[notebookIndex].updated_at
-              };
-            } else if (localTitle) {
-              // If not found in backend but we have a local update, add it
-              merged.unshift({
-                ...currentNotebook,
-                title,
-                updated_at: nowIso,
-                created_at: currentNotebook.created_at || nowIso,
-                session_id: currentNotebook.session_id || 'local'
-              });
-            }
-           
-            return merged;
-          });
-        }).catch((refreshError) => {
-          console.error('Failed to refresh notebooks list', refreshError);
-          // Continue with local update even if refresh fails
-        });
-      } else {
-        // No existing notebook, just create/update the title
-        setNotebooks((prev) => {
-          if (prev.length > 0) {
-            const copy = [...prev];
-            copy[0] = { ...copy[0], title, updated_at: nowIso };
-            return copy;
-          }
-          return [{
-            id: Date.now(),
-            session_id: 'local',
-            title,
-            created_at: nowIso,
-            updated_at: nowIso,
-          }];
-        });
-        setIsEditingTitle(false);
+
+      const response = await mlNotebookApi.session({
+        action: 'update_notebook_title',
+        data: {
+          session_id: sessionId,
+          title: title,
+        },
+      });
+
+      if (response.success) {
+        setNotebooks((prev) =>
+          prev.map((n) =>
+            n.session_id === sessionId
+              ? {
+                  ...n,
+                  title: response.title || title,
+                  updated_at: response.updated_at || new Date().toISOString(),
+                }
+              : n,
+          ),
+        );
       }
+
+      setIsEditingTitle(false);
     } catch (err: any) {
-      console.error('Failed to save notebook title', err);
+      setIsEditingTitle(false);
     } finally {
       setLoading(false);
     }
@@ -539,86 +625,384 @@ export function MLNotebookIntegrated() {
     setEditingTitle('');
   };
 
-  const handleLoadNotebook = async (notebook: NotebookItem) => {
-    if (!notebook.session_id) {
-      console.warn('Notebook has no session_id, cannot load from backend');
+  const handleStartEditNotebook = (notebook: NotebookItem, e: React.MouseEvent) => {
+    e.stopPropagation(); // Prevent triggering notebook load
+    setEditingNotebookId(notebook.id);
+    setEditingNotebookTitle(notebook.title || 'Notebook');
+    setTimeout(() => {
+      const input = notebookTitleInputRefs.current.get(notebook.id);
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    }, 0);
+  };
+
+  const handleSaveNotebookTitle = async (notebook: NotebookItem) => {
+    if (!editingNotebookTitle.trim()) {
+      setEditingNotebookId(null);
+      return;
+    }
+
+    const title = editingNotebookTitle.trim();
+    const sessionId = notebook.session_id;
+
+    if (!sessionId) {
+      setEditingNotebookId(null);
       return;
     }
 
     try {
       setLoading(true);
-      const detailResponse = await mlNotebookApi.getNotebook(
-        notebook.session_id,
+
+      // Try using notebook API endpoint first (more appropriate for notebook operations)
+      let response;
+      try {
+        response = await mlNotebookApi.notebook(sessionId, {
+          action: 'update_notebook_title',
+          data: {
+            title: title,
+          },
+        });
+      } catch (notebookError) {
+        // Fallback to session API if notebook API fails
+        response = await mlNotebookApi.session({
+          action: 'update_notebook_title',
+          data: {
+            session_id: sessionId,
+            title: title,
+          },
+        });
+      }
+
+      // Update state regardless of response.success (as long as no error was thrown)
+      // The API call succeeded, so we update the local state
+      setNotebooks((prev) =>
+        prev.map((n) =>
+          n.id === notebook.id
+            ? {
+                ...n,
+                title: response.title || title,
+                updated_at: response.updated_at || new Date().toISOString(),
+              }
+            : n,
+        ),
       );
 
-      const nb = detailResponse.notebook;
-
-      // Map backend cells to UI cells, preserving order_index
-      const mappedCells =
-        nb.cells
-          ?.slice()
-          .sort((a, b) => a.order_index - b.order_index)
-          .map((cell) => ({
-            id: String(cell.id),
-            backendCellId: cell.id,
-            cell_type: cell.cell_type,
-            language: 'python',
-            source: cell.source,
-            output: cell.output ?? '',
-            executionTime: 0,
-          })) ?? [];
-
-      setCells(mappedCells);
-
-      // Ensure the selected notebook is at the top of the list with latest data
-      setNotebooks((prev) => {
-        const updated: NotebookItem = {
-          id: nb.id,
-          session_id: notebook.session_id,
-          title: nb.title,
-          created_at: nb.created_at,
-          updated_at: nb.updated_at,
-        };
-
-        return [
-          updated,
-          ...prev.filter((n) => n.session_id !== notebook.session_id),
-        ];
-      });
-    } catch (error) {
-      console.error('Failed to load notebook from ML Notebook API', error);
+      setEditingNotebookId(null);
+    } catch (err: any) {
+      // Still update locally even if API fails (optimistic update)
+      setNotebooks((prev) =>
+        prev.map((n) =>
+          n.id === notebook.id
+            ? {
+                ...n,
+                title: title,
+                updated_at: new Date().toISOString(),
+              }
+            : n,
+        ),
+      );
+      setEditingNotebookId(null);
     } finally {
       setLoading(false);
     }
   };
 
-  // Load files from backend when the Files tab is opened
-  useEffect(() => {
-    const fetchFiles = async () => {
-      if (leftTab !== 'files') return;
+  const handleCancelEditNotebook = () => {
+    setEditingNotebookId(null);
+    setEditingNotebookTitle('');
+  };
 
+  const handleDeleteNotebook = async (notebook: NotebookItem, e: React.MouseEvent) => {
+    e.stopPropagation(); // Prevent triggering notebook load
+
+    if (!notebook.session_id) {
+      // Remove from local list anyway
+      setNotebooks((prev) => prev.filter((n) => n.id !== notebook.id));
+      return;
+    }
+
+    // Confirm deletion
+    if (!window.confirm(`Are you sure you want to delete "${notebook.title}"? This action cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      // Delete session via API
+      await mlNotebookApi.deleteSession(notebook.session_id);
+
+      // Remove from notebooks list
+      setNotebooks((prev) => prev.filter((n) => n.id !== notebook.id));
+
+      // If deleted notebook was active, clear current session
+      if (currentSessionId === notebook.session_id) {
+        setCurrentSessionId(null);
+        setCells([]);
+        setFiles([]);
+        setNotebookMetadata(null);
+      }
+    } catch (error: any) {
+      // Still remove from local list even if API fails
+      setNotebooks((prev) => prev.filter((n) => n.id !== notebook.id));
+      
+      if (currentSessionId === notebook.session_id) {
+        setCurrentSessionId(null);
+        setCells([]);
+        setFiles([]);
+        setNotebookMetadata(null);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLoadNotebook = async (notebook: NotebookItem) => {
+    if (!notebook.session_id) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      // Use GET notebook API to fetch all notebook data
+      const response = await mlNotebookApi.getNotebook(notebook.session_id);
+
+      // Ensure response is treated as an object (not array)
+      const responseObj = Array.isArray(response) ? {} : response;
+
+      // Parse cells from API response - handle multiple possible response structures
+      let cellsData: any[] = [];
+      if (responseObj && typeof responseObj === 'object') {
+        if (responseObj.cells && Array.isArray(responseObj.cells)) {
+          cellsData = responseObj.cells;
+        } else if (responseObj.data && Array.isArray(responseObj.data)) {
+          cellsData = responseObj.data;
+        } else if (responseObj.data?.cells && Array.isArray(responseObj.data.cells)) {
+          cellsData = responseObj.data.cells;
+        } else if (responseObj.notebook?.cells && Array.isArray(responseObj.notebook.cells)) {
+          cellsData = responseObj.notebook.cells;
+        }
+      }
+
+      // Map API response to cell format - ensure all data is restored including outputs
+      const mappedCells = cellsData.map((cell: any, index: number) => ({
+        id: cell.id || cell.cell_id || `cell-${Date.now()}-${index}`,
+        backendCellId: cell.id || cell.cell_id,
+        cell_type: cell.cell_type || cell.type || 'code',
+        language: cell.language || 'python',
+        source: cell.source || cell.content || cell.code || '',
+        output: cell.output || cell.result || cell.stdout || '', // Restore saved output
+        executionTime: cell.execution_time || cell.executionTime || 0,
+        apiResponse: cell, // Store full API response
+        // Preserve any additional metadata
+        inputValue: cell.inputValue,
+      }));
+
+      // Always set cells, even if empty array
+      setCells(mappedCells);
+
+      // Parse files from API response
+      if (responseObj && typeof responseObj === 'object' && 'files' in responseObj && Array.isArray(responseObj.files)) {
+        setFiles(responseObj.files);
+      }
+
+      // Update notebook with API data
+      const updatedNotebook: NotebookItem = {
+        ...notebook,
+        title: (responseObj && typeof responseObj === 'object' && 'title' in responseObj ? responseObj.title : null) || notebook.title,
+        created_at: (responseObj && typeof responseObj === 'object' && 'created_at' in responseObj ? responseObj.created_at : null) || notebook.created_at,
+        updated_at: (responseObj && typeof responseObj === 'object' && 'updated_at' in responseObj ? responseObj.updated_at : null) || notebook.updated_at,
+      };
+
+      // Store notebook metadata from API
+      setNotebookMetadata({
+        session_id: (responseObj && typeof responseObj === 'object' && 'session_id' in responseObj ? responseObj.session_id : null) || notebook.session_id,
+        title: (responseObj && typeof responseObj === 'object' && 'title' in responseObj ? responseObj.title : null),
+        created_at: (responseObj && typeof responseObj === 'object' && 'created_at' in responseObj ? responseObj.created_at : null),
+        updated_at: (responseObj && typeof responseObj === 'object' && 'updated_at' in responseObj ? responseObj.updated_at : null),
+        metadata: (responseObj && typeof responseObj === 'object' && 'metadata' in responseObj ? responseObj.metadata : null),
+        cells_count: mappedCells.length,
+        files_count: (responseObj && typeof responseObj === 'object' && 'files' in responseObj && Array.isArray(responseObj.files) ? responseObj.files.length : 0),
+      });
+
+      setCurrentSessionId(notebook.session_id);
+
+      // Ensure the selected notebook is at the top of the list with updated data
+      setNotebooks((prev) => {
+        return [
+          updatedNotebook,
+          ...prev.filter((n) => n.id !== notebook.id),
+        ];
+      });
+    } catch (error) {
+      // Fallback: try POST notebook API with get_cells action
       try {
-        setLoading(true);
-        const notebookSession = await getOrCreateSession();
-        const filesResponse = await mlNotebookApi.listFiles(
-          notebookSession.session_id!,
-        );
-        setFiles(filesResponse.files || []);
-      } catch (error) {
-        console.error('Failed to fetch files from ML Notebook API', error);
-      } finally {
-        setLoading(false);
+        const fallbackResponse = await mlNotebookApi.notebook(notebook.session_id, {
+          action: 'get_cells',
+          data: {},
+        });
+
+        let cellsData: any[] = [];
+        const fallbackResponseObj = Array.isArray(fallbackResponse) ? {} : fallbackResponse;
+        
+        if (fallbackResponseObj && typeof fallbackResponseObj === 'object') {
+          if (fallbackResponseObj.cells && Array.isArray(fallbackResponseObj.cells)) {
+            cellsData = fallbackResponseObj.cells;
+          } else if (fallbackResponseObj.data && Array.isArray(fallbackResponseObj.data)) {
+            cellsData = fallbackResponseObj.data;
+          } else if (fallbackResponseObj.data?.cells && Array.isArray(fallbackResponseObj.data.cells)) {
+            cellsData = fallbackResponseObj.data.cells;
+          }
+        }
+
+        const mappedCells = cellsData.map((cell: any, index: number) => ({
+          id: cell.id || cell.cell_id || `cell-${Date.now()}-${index}`,
+          backendCellId: cell.id || cell.cell_id,
+          cell_type: cell.cell_type || cell.type || 'code',
+          language: cell.language || 'python',
+          source: cell.source || cell.content || cell.code || '',
+          output: cell.output || cell.result || cell.stdout || '',
+          executionTime: cell.execution_time || cell.executionTime || 0,
+          apiResponse: cell,
+          inputValue: cell.inputValue,
+        }));
+
+        setCells(mappedCells);
+        
+        // Also set metadata if available
+        if (mappedCells.length > 0) {
+          setNotebookMetadata({
+            session_id: notebook.session_id,
+            cells_count: mappedCells.length,
+          });
+        }
+      } catch (fallbackError) {
+        setCells([]);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Load data from API when tabs are opened
+  useEffect(() => {
+    const fetchTabData = async () => {
+      const sessionId = currentSessionId || notebooks[0]?.session_id;
+
+      if (leftTab === 'files') {
+        if (!sessionId) {
+          setFiles([]);
+          return;
+        }
+
+        try {
+          setLoading(true);
+          // Use GET /api/files/{session_id} endpoint to fetch files
+          const response = await mlNotebookApi.getFiles(sessionId);
+
+          // Parse files from API response
+          let filesData: any[] = [];
+          if (response.files && Array.isArray(response.files)) {
+            filesData = response.files;
+          } else if (response.data && Array.isArray(response.data)) {
+            filesData = response.data;
+          }
+
+          // Map API response to file format
+          const mappedFiles = filesData.map((file: any) => ({
+            id: file.id || file.file_id || Date.now() + Math.random(),
+            file_id: file.file_id || file.id,
+            name: file.name || file.filename,
+            filename: file.filename || file.name,
+            path: file.path || file.file_path,
+            file_path: file.file_path || file.path,
+            size: file.size || file.file_size,
+            file_size: file.file_size || file.size,
+            type: file.type || file.file_type,
+            file_type: file.file_type || file.type,
+            uploaded_at: file.uploaded_at || file.created_at,
+            created_at: file.created_at || file.uploaded_at,
+            status: 'uploaded',
+            apiResponse: file, // Store full API response
+          }));
+
+          setFiles(mappedFiles);
+        } catch (error) {
+          // Fallback: try session API
+          try {
+            const fallbackResponse = await mlNotebookApi.session({
+              action: 'list_files',
+              data: {
+                session_id: sessionId,
+              },
+            });
+
+            if (fallbackResponse.files && Array.isArray(fallbackResponse.files)) {
+              setFiles(fallbackResponse.files);
+            } else if (fallbackResponse.data && Array.isArray(fallbackResponse.data)) {
+              setFiles(fallbackResponse.data);
+            } else {
+              setFiles([]);
+            }
+          } catch (fallbackError) {
+            setFiles([]);
+          }
+        } finally {
+          setLoading(false);
+        }
+      } else if (leftTab === 'datasets') {
+        try {
+          setLoading(true);
+          const response = await mlNotebookApi.session({
+            action: 'list_datasets',
+            data: {},
+          });
+
+          if (response.datasets && Array.isArray(response.datasets)) {
+            setDatasets(response.datasets);
+          } else if (response.data && Array.isArray(response.data)) {
+            setDatasets(response.data);
+          } else {
+            setDatasets([]);
+          }
+        } catch (error) {
+          setDatasets([]);
+        } finally {
+          setLoading(false);
+        }
+      } else if (leftTab === 'models') {
+        try {
+          setLoading(true);
+          const response = await mlNotebookApi.session({
+            action: 'list_models',
+            data: {},
+          });
+
+          if (response.models && Array.isArray(response.models)) {
+            setModels(response.models);
+          } else if (response.data && Array.isArray(response.data)) {
+            setModels(response.data);
+          } else {
+            setModels([]);
+          }
+        } catch (error) {
+          setModels([]);
+        } finally {
+          setLoading(false);
+        }
       }
     };
 
-    void fetchFiles();
-  }, [leftTab]);
+    void fetchTabData();
+  }, [leftTab, currentSessionId, notebooks]);
 
   return (
-    <div className="flex min-h-[calc(100vh-72px)] w-full bg-[#0B1B34] min-w-0">
-      {/* Left Sidebar */}
-      <div className="w-72 bg-[#0f1f38] border-r border-[#1a2840] flex flex-col shrink-0 min-h-[calc(100vh-72px)]">
-        <Tabs value={leftTab} onValueChange={setLeftTab} className="flex flex-col min-h-[calc(100vh-72px)]">
+    <div className="flex w-full bg-[#0B1B34] min-w-0">
+      <div className="w-72 bg-[#0f1f38] border-r border-[#1a2840] flex flex-col shrink-0 min-h-[calc(100vh-72px)] overflow-y-auto scrollbar-thin scrollbar-track-[#1a2840] scrollbar-thumb-[#C21807] hover:scrollbar-thumb-[#C21807]/80">
+        <Tabs value={leftTab} onValueChange={setLeftTab} className="flex flex-col min-h-[calc(100vh-72px)] min-h-0">
           <TabsList className="grid grid-cols-4 bg-[#1a2332] border-b border-[#1a2840] rounded-none h-12 text-xs text-gray-400">
             <TabsTrigger
               value="notebooks"
@@ -646,41 +1030,162 @@ export function MLNotebookIntegrated() {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="notebooks" className="p-4 mt-0 bg-[#0f1f38] min-h-[calc(100vh-72px-48px)]">
-            <h4 className="text-xs font-medium text-gray-400 mb-3">SAVED NOTEBOOKS</h4>
-            <div className="space-y-2">
+          <TabsContent value="notebooks" className="flex-1 overflow-y-auto p-4 mt-0 bg-[#0f1f38] min-h-0">
+            <div className="flex items-center justify-between mb-3">
+              <h4 className="text-xs font-medium text-gray-400">SAVED NOTEBOOKS</h4>
+              {notebooks.length > 0 && (
+                <span className="text-xs text-gray-500">
+                  {notebooks.length} {notebooks.length === 1 ? 'notebook' : 'notebooks'}
+                </span>
+              )}
+            </div>
+            <div className="space-y-2 h-[400px] overflow-y-auto scrollbar-thin scrollbar-track-[#1a2840] scrollbar-thumb-[#C21807] hover:scrollbar-thumb-[#C21807]/80">
               {notebooks && notebooks.length > 0 ? (
                 notebooks.map((notebook: NotebookItem) => (
                   <div
                     key={notebook.id}
-                    onClick={() => handleLoadNotebook(notebook)}
-                    className="bg-[#1a2840]/50 border border-[#2a3441] rounded-lg p-3 hover:border-[#C21807]/30 transition-colors cursor-pointer"
+                    className={`bg-[#1a2840]/50 border rounded-lg p-3 hover:border-[#C21807]/30 transition-colors ${
+                      currentSessionId === notebook.session_id
+                        ? 'border-[#C21807]/50 bg-[#1a2840]/70'
+                        : 'border-[#2a3441]'
+                    }`}
                   >
-                    <div className="flex items-start justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <BookOpen className="w-4 h-4 text-[#F5C518]" />
-                        <span className="text-sm text-gray-300 font-medium">
-                          {notebook.title || `Notebook ${notebook.id}`}
-                        </span>
+                    <div className="flex items-start justify-between mb-2 gap-2 overflow-hidden">
+                      <div className="flex items-center gap-2 flex-1 min-w-0">
+                        <BookOpen className="w-4 h-4 text-[#F5C518] shrink-0" />
+                        <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+                          {editingNotebookId === notebook.id ? (
+                            <div className="flex items-center gap-1">
+                              <Input
+                                ref={(el) => {
+                                  if (el) {
+                                    notebookTitleInputRefs.current.set(notebook.id, el);
+                                  } else {
+                                    notebookTitleInputRefs.current.delete(notebook.id);
+                                  }
+                                }}
+                                value={editingNotebookTitle}
+                                onChange={(e) => setEditingNotebookTitle(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    handleSaveNotebookTitle(notebook);
+                                  } else if (e.key === 'Escape') {
+                                    handleCancelEditNotebook();
+                                  }
+                                }}
+                                className="h-7 text-sm bg-[#1a2840] border-[#2a3441] text-gray-300 flex-1"
+                                autoFocus
+                                onClick={(e) => e.stopPropagation()}
+                              />
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleSaveNotebookTitle(notebook);
+                                }}
+                                className="p-1 hover:bg-green-900/30 rounded border border-green-800/30 hover:border-green-700/50 transition-colors shrink-0"
+                                title="Save"
+                                disabled={loading}
+                              >
+                                <Check className="w-3 h-3 text-green-400" />
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleCancelEditNotebook();
+                                }}
+                                className="p-1 hover:bg-gray-900/30 rounded border border-gray-800/30 hover:border-gray-700/50 transition-colors shrink-0"
+                                title="Cancel"
+                                disabled={loading}
+                              >
+                                <X className="w-3 h-3 text-gray-400" />
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <span 
+                                className="text-sm text-gray-300 font-medium truncate cursor-pointer hover:text-white transition-colors"
+                                onClick={() => handleLoadNotebook(notebook)}
+                                title="Click to load notebook"
+                              >
+                                {notebook.title || `Notebook ${notebook.id}`}
+                              </span>
+                              {notebook.session_id && (
+                                <span className="text-[#F5C518] font-mono text-[10px] truncate" title={notebook.session_id}>
+                                  ID: {notebook.session_id.substring(0, 20)}...
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      {/* Action Buttons */}
+                      <div className="flex items-center gap-1 shrink-0 flex-wrap">
+                        {/* API Status Indicator */}
+                        {notebook.session_id && (
+                          <>
+                            {currentSessionId === notebook.session_id && (
+                              <span className="px-2 py-0.5 bg-[#C21807]/30 text-[#C21807] rounded border border-[#C21807]/50 text-xs whitespace-nowrap">
+                                Active
+                              </span>
+                            )}
+                            {/* Edit Button */}
+                            {editingNotebookId !== notebook.id && (
+                              <button
+                                onClick={(e) => handleStartEditNotebook(notebook, e)}
+                                className="p-1 hover:bg-blue-900/30 rounded border border-blue-800/30 hover:border-blue-700/50 transition-colors shrink-0"
+                                title="Edit notebook name"
+                                disabled={loading}
+                              >
+                                <Edit2 className="w-3 h-3 text-blue-400" />
+                              </button>
+                            )}
+                            {/* Delete Button */}
+                            <button
+                              onClick={(e) => handleDeleteNotebook(notebook, e)}
+                              className="p-1 hover:bg-red-900/30 rounded border border-red-800/30 hover:border-red-700/50 transition-colors shrink-0"
+                              title="Delete notebook"
+                              disabled={loading}
+                            >
+                              <Trash2 className="w-3 h-3 text-red-400" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
-                    <div className="flex items-center justify-between text-xs text-gray-500">
-                      <span>
-                        {notebook.created_at
-                          ? new Date(notebook.created_at).toLocaleDateString()
-                          : '-'}
-                      </span>
-                      {notebook.updated_at && (
-                        <span>
-                          Updated: {new Date(notebook.updated_at).toLocaleDateString()}
-                        </span>
+                    <div className="flex flex-col gap-1 text-xs text-gray-500">
+                      {/* Show API data if available */}
+                      {(notebook.cells_count !== undefined || notebook.files_count !== undefined) && (
+                        <div className="flex items-center gap-2 mb-1">
+                          {notebook.cells_count !== undefined && (
+                            <span className="px-1.5 py-0.5 bg-blue-900/30 text-blue-400 rounded text-[10px]">
+                              {notebook.cells_count} cells
+                            </span>
+                          )}
+                          {notebook.files_count !== undefined && notebook.files_count > 0 && (
+                            <span className="px-1.5 py-0.5 bg-purple-900/30 text-purple-400 rounded text-[10px]">
+                              {notebook.files_count} files
+                            </span>
+                          )}
+                        </div>
                       )}
+                      <div className="flex items-center justify-between">
+                        <span>
+                          {notebook.created_at
+                            ? new Date(notebook.created_at).toLocaleDateString()
+                            : '-'}
+                        </span>
+                        {notebook.updated_at && (
+                          <span>
+                            Updated: {new Date(notebook.updated_at).toLocaleDateString()}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))
               ) : (
                 <div className="text-xs text-gray-500">
-                  No saved notebooks yet.
+                  No saved notebooks yet. Click "Create Session" to start.
                 </div>
               )}
             </div>
@@ -765,35 +1270,85 @@ export function MLNotebookIntegrated() {
           </TabsContent>
 
           <TabsContent value="files" className="p-4 mt-0 bg-[#0f1f38]">
-            <h4 className="text-xs font-medium text-gray-400 mb-3">UPLOADED FILES</h4>
+            <div className="flex items-center justify-between mb-3">
+              <h4 className="text-xs font-medium text-gray-400">UPLOADED FILES</h4>
+              {files.length > 0 && (
+                <span className="text-xs text-gray-500">
+                  {files.length} {files.length === 1 ? 'file' : 'files'}
+                </span>
+              )}
+            </div>
             <div className="space-y-2">
               {files && files.length > 0 ? (
                 files.map((file: any, index: number) => (
                   <div
-                    key={index}
-                    className="bg-[#1a2840]/50 border border-[#2a3441] rounded-lg p-3 flex items-center justify-between"
+                    key={file.id || index}
+                    className={`bg-[#1a2840]/50 border rounded-lg p-3 ${
+                      file.status === 'error'
+                        ? 'border-red-800/50'
+                        : file.status === 'uploaded'
+                        ? 'border-green-800/50'
+                        : 'border-[#2a3441]'
+                    }`}
                   >
-                    <div className="flex items-center gap-2">
-                      <FileCode className="w-4 h-4 text-[#F5C518]" />
-                      <div className="flex flex-col">
-                        <span className="text-sm text-gray-300">
-                          {file.name ||
-                            file.filename ||
-                            file.originalName ||
-                            `File ${index + 1}`}
-                        </span>
-                        {file.size && (
-                          <span className="text-xs text-gray-500">
-                            {file.size} bytes
+                    <div className="flex items-start justify-between mb-2">
+                      <div className="flex items-center gap-2 flex-1">
+                        <FileCode className="w-4 h-4 text-[#F5C518] shrink-0" />
+                        <div className="flex flex-col flex-1 min-w-0">
+                          <span className="text-sm text-gray-300 font-medium truncate">
+                            {file.name ||
+                              file.filename ||
+                              file.originalName ||
+                              `File ${index + 1}`}
                           </span>
-                        )}
+                          {file.path && (
+                            <span className="text-xs text-gray-500 font-mono truncate" title={file.path}>
+                              {file.path}
+                            </span>
+                          )}
+                          {file.uploaded_at && (
+                            <span className="text-xs text-gray-500">
+                              Uploaded: {new Date(file.uploaded_at).toLocaleString()}
+                            </span>
+                          )}
+                        </div>
                       </div>
+                      {/* Error Status Indicator */}
+                      {file.status === 'error' && (
+                        <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
+                          <span className="px-2 py-0.5 bg-red-900/30 text-red-400 rounded border border-red-800/50 text-xs">
+                            Error
+                          </span>
+                        </div>
+                      )}
                     </div>
+                    <div className="flex items-center justify-between text-xs">
+                      {file.size && (
+                        <span className="text-gray-500">
+                          {(file.size / 1024).toFixed(2)} KB
+                        </span>
+                      )}
+                      {file.type && (
+                        <span className="text-gray-500">
+                          {file.type}
+                        </span>
+                      )}
+                      {file.file_id && (
+                        <span className="text-[#F5C518] font-mono text-[10px]">
+                          ID: {file.file_id}
+                        </span>
+                      )}
+                    </div>
+                    {file.error && (
+                      <div className="mt-2 text-xs text-red-400 bg-red-900/20 p-2 rounded border border-red-800/30">
+                        {file.error}
+                      </div>
+                    )}
                   </div>
                 ))
               ) : (
                 <div className="text-xs text-gray-500">
-                  No files from API yet.
+                  No files uploaded yet. Click "Upload File" to add files.
                 </div>
               )}
             </div>
@@ -821,14 +1376,14 @@ export function MLNotebookIntegrated() {
       </div>
 
       {/* Main Editor Area */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-[calc(100vh-72px)]">
+      <div className="flex-1 flex flex-col min-w-0 ml-0 sm:ml-72">
         {/* Toolbar */}
         <div className="h-14 bg-[#0f1f38] border-b border-[#1a2840] flex items-center justify-between px-6 shrink-0">
           <div className="flex items-center gap-3">
             <input
               ref={fileInputRef}
               type="file"
-              accept="application/pdf"
+              accept="*/*"
               className="hidden"
               onChange={handleFileChange}
             />
@@ -850,13 +1405,36 @@ export function MLNotebookIntegrated() {
                 autoFocus
               />
             ) : (
-              <span
-                className="text-gray-300 font-medium cursor-pointer hover:text-white transition-colors px-2 py-1 rounded hover:bg-[#1a2840]/50"
-                onClick={handleEditTitle}
-                title="Click to edit notebook name"
-              >
-                {notebooks[0]?.title || 'Notebook'}
-              </span>
+              <div className="flex flex-col">
+                <div className="flex items-center gap-2">
+                  <span
+                    className="text-gray-300 font-medium cursor-pointer hover:text-white transition-colors px-2 py-1 rounded hover:bg-[#1a2840]/50"
+                    onClick={handleEditTitle}
+                    title="Click to edit notebook name"
+                  >
+                    {notebooks[0]?.title || 'Notebook'}
+                  </span>
+                  {notebookMetadata && (
+                    <div className="flex items-center gap-2">
+                      {notebookMetadata.cells_count !== undefined && (
+                        <span className="text-xs text-gray-500">
+                          {notebookMetadata.cells_count} cells
+                        </span>
+                      )}
+                      {notebookMetadata.files_count !== undefined && notebookMetadata.files_count > 0 && (
+                        <span className="text-xs text-gray-500">
+                          {notebookMetadata.files_count} files
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {currentSessionId && (
+                  <span className="text-xs text-gray-500 px-2 font-mono">
+                    Session: {currentSessionId.substring(0, 8)}...
+                  </span>
+                )}
+              </div>
             )}
           </div>
 
@@ -922,36 +1500,67 @@ export function MLNotebookIntegrated() {
           </div>
         </div>
 
-        {/* Notebook Content */}
-        <div className="flex-1 bg-[#0B1B34]">
+        <div className="flex-1 bg-[#0B1B34] overflow-y-auto scrollbar-thin scrollbar-track-[#1a2840] scrollbar-thumb-[#C21807] hover:scrollbar-thumb-[#C21807]/80">
           <div className="max-w-5xl mx-auto p-6 pb-12">
-            <div className="space-y-4">
-              {cells.map((cell) => (
-                <NotebookCell
-                  key={cell.id}
-                  id={String(cell.id)}
-                  type={cell.cell_type}
-                  content={cell.source}
-                  output={cell.output}
-                  onRun={() => handleRunCell(String(cell.id))}
-                  isRunning={runningCellId === cell.id}
-                  inputValue={cell.inputValue}
-                  onInputChange={(value) =>
-                    setCells((prev) =>
-                      prev.map((c) =>
-                        c.id === cell.id ? { ...c, inputValue: value } : c,
-                      ),
-                    )
-                  }
-                  onContentChange={(content) =>
-                    handleUpdateCellContent(cell.id, content)
-                  }
-                  onDelete={() => handleDeleteCell(cell.id)}
-                />
-              ))}
-            </div>
+            {loading && cells.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#F5C518] mb-4"></div>
+                <p className="text-gray-400 text-sm">Loading notebook data...</p>
+              </div>
+            ) : cells.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20">
+                <BookOpen className="w-16 h-16 text-gray-600 mb-4" />
+                <p className="text-gray-400 text-lg mb-2">No cells in this notebook</p>
+                <p className="text-gray-500 text-sm mb-6">Click "Add Cell" to start creating your notebook</p>
+                <Button
+                  variant="outline"
+                  onClick={handleAddCell}
+                  className="border-[#2a3441] hover:bg-[#1a2840]"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add First Cell
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {cells.map((cell) => (
+                <div key={cell.id} className="relative">
+                  <NotebookCell
+                    id={String(cell.id)}
+                    type={cell.cell_type}
+                    content={cell.source}
+                    output={cell.output}
+                    executionTime={cell.executionTime}
+                    onRun={() => handleRunCell(String(cell.id))}
+                    isRunning={runningCellId === cell.id}
+                    inputValue={cell.inputValue}
+                    onInputChange={(value) =>
+                      setCells((prev) =>
+                        prev.map((c) =>
+                          c.id === cell.id ? { ...c, inputValue: value } : c,
+                        ),
+                      )
+                    }
+                    onContentChange={(content) =>
+                      handleUpdateCellContent(cell.id, content)
+                    }
+                    onDelete={() => handleDeleteCell(cell.id)}
+                  />
+                  {/* Execution Time Indicator */}
+                  {cell.executionTime && cell.executionTime > 0 && (
+                    <div className="absolute top-2 right-2 flex items-center gap-2 text-xs">
+                      <span className="px-2 py-1 bg-blue-900/30 text-blue-400 rounded border border-blue-800/50">
+                        {cell.executionTime}ms
+                      </span>
+                    </div>
+                  )}
+                </div>
+                ))}
+              </div>
+            )}
 
-            <div className="mt-6 mb-6 flex justify-center">
+            {cells.length > 0 && (
+              <div className="mt-6 mb-6 flex justify-center">
               <Button
                 variant="outline"
                 onClick={handleAddCell}
@@ -960,7 +1569,8 @@ export function MLNotebookIntegrated() {
                 <Plus className="w-4 h-4 mr-2" />
                 Add Cell
               </Button>
-            </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -969,4 +1579,5 @@ export function MLNotebookIntegrated() {
     </div>
   );
 }
+
 

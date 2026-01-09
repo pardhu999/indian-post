@@ -58,20 +58,23 @@ export async function fetchServices(forceRefresh: boolean = false): Promise<Serv
       ...service,
       url: service.url.replace(/localhost/g, gatewayHost),
     }));
-    
+
     // Update cache
     servicesCache = processedServices;
     cacheTimestamp = Date.now();
     
     return servicesCache;
   } catch (error) {
+    console.warn('Failed to fetch services from gateway:', error);
+    
     // If cache exists, return it even if expired
     if (servicesCache) {
-      console.warn('Failed to fetch services from gateway, using cached services', error);
+      console.warn('Using cached services due to gateway error');
       return servicesCache;
     }
     
-    throw error;
+    // Return empty array if no cache available
+    return [];
   }
 }
 
@@ -102,4 +105,3 @@ export default {
   getServiceUrl,
   clearServiceCache,
 };
-
