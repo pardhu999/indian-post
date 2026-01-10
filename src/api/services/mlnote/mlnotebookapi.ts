@@ -83,6 +83,13 @@ export interface MLNotebooksListResponse {
   [key: string]: any;
 }
 
+export interface MLNotebookFilesResponse {
+  files?: any[];
+  data?: any[];
+  count?: number;
+  [key: string]: any;
+}
+
 export interface MLNotebookApiConfig {
   baseUrl?: string;
 }
