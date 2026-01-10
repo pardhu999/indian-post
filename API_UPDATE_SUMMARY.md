@@ -1,0 +1,112 @@
+# API Update Summary
+
+## Overview
+Updated the Analytics API integration to support comprehensive database connection parameters across all database types.
+
+## Changes Made
+
+### 1. **analyticsapi.ts** - Updated MetadataExtractRequest Interface
+Expanded the `MetadataExtractRequest` interface to include all optional database connection fields:
+
+**New Fields Added:**
+- `connection_string`, `connection_url`, `uri`, `base_url` - Various connection string formats
+- `encrypt`, `encrypted` - Encryption flags for SQL Server and others
+- `auth_source`, `replica_set`, `srv` - MongoDB-specific fields
+- `region` - AWS DynamoDB region
+- `access_key_id`, `secret_access_key` - AWS credentials
+- `endpoint_url` - Custom endpoint URLs
+- `project_id`, `dataset`, `location` - BigQuery fields
+- `org`, `bucket`, `token` - InfluxDB fields
+- `keyspace`, `datacenter` - Cassandra fields
+- `account`, `warehouse`, `role`, `schema` - Snowflake fields
+- `credentials_json` - JSON credentials for Firestore/BigQuery
+- `cloud_id`, `api_key`, `scheme`, `protocol` - Elasticsearch and API-specific fields
+
+**Updated extractMetadata Function:**
+- Enhanced payload normalization to handle all optional fields
+- Properly converts boolean fields (ssl, encrypt, encrypted, srv) to strings
+- Port values are converted to strings as required by backend
+- All other fields are passed through as-is
+
+### 2. **Analytics.tsx** - Updated Type Definitions
+
+#### DatabaseConfig Type
+Expanded to include all optional connection fields organized by database type:
+- Common fields: host, port, database, username, password, ssl
+- Connection strings: connection_string, connection_url, uri, base_url, url
+- Database-specific fields properly grouped and documented
+
+#### ETLSource Type
+Updated with comprehensive connection field support matching the API requirements:
+- All 40+ optional connection parameters are now available
+- Supports both simple and advanced database configurations
+
+#### DATABASE_CONFIGS Constants
+Enhanced with additional optional fields for each database type:
+- **PostgreSQL/MySQL/MariaDB/SQL Server**: Added schema, connection_string support
+- **MongoDB**: Added auth_source, replica_set, srv support
+- **Cassandra**: Added datacenter support
+- **DynamoDB**: AWS credentials support maintained
+- **Elasticsearch**: Added cloud_id, api_key support
+- **BigQuery**: Proper dataset, location field support
+- **Snowflake**: warehouse, role, schema support
+- **InfluxDB**: org field support
+- **Redis/Firestore/Others**: Enhanced optional field coverage
+
+### 3. **handleRunETL Function**
+Updated to pass all connection fields to the API:
+- Builds comprehensive payload with all optional connection fields
+- Filters out null/undefined values
+- Maintains backward compatibility with core fields
+- Properly passes SSL and other boolean flags
+
+## Impact on UI
+
+### Metadata Display
+The metadata table display is already implemented in Analytics.tsx and will now:
+1. Show when ETL extraction is successful
+2. Display in the main Analytics view below the database information
+3. Show column names, data types, and nullable status
+4. Display metadata table name and creation timestamp
+
+### ETL Dialog Enhancements
+Users can now:
+- Configure advanced database parameters for all supported databases
+- See database-specific optional fields in the form
+- Connect to databases with non-standard configurations
+- Use connection strings instead of individual parameters when available
+
+## API Curl Request Example Support
+The implementation now fully supports all fields in requests like:
+```bash
+curl -X 'POST' '/metadata/extract' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "db_type": "postgresql",
+    "host": "127.0.0.1",
+    "port": 5432,
+    "database_name": "target_db",
+    "username": "postgres",
+    "password": "password",
+    "table_name": "my_table",
+    "connection_string": "optional_string",
+    "ssl": false,
+    "encrypt": true,
+    ... (and all other optional fields)
+  }'
+```
+
+## Testing Recommendations
+
+1. **Metadata Extraction**: Verify metadata is correctly extracted and displayed
+2. **Field Support**: Test optional fields for different database types
+3. **ETL Dialog**: Confirm new optional fields appear for relevant databases
+4. **Backward Compatibility**: Ensure existing queries still work without new fields
+5. **Metadata Table Display**: Verify the metadata table shows in the UI after ETL runs
+
+## Notes
+- All changes are backward compatible
+- TypeScript type safety is maintained
+- Field normalization ensures API compatibility
+- UI will dynamically show/hide fields based on selected database type
