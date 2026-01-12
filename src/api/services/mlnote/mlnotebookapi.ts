@@ -1,13 +1,4 @@
 
-/**
- * ML Notebook API
- * Integration with ML Notebook backend for session management and code execution
- *
- * Uses dynamic service discovery via gateway
- */
-
-
-
 import { getMLNotebookUrl, SERVICE_URLS } from '../../config/serviceUrls';
 
 async function resolveBaseUrl(config?: MLNotebookApiConfig): Promise<string> {
@@ -88,6 +79,13 @@ export interface MLNotebookListItem {
 export interface MLNotebooksListResponse {
   notebooks?: MLNotebookListItem[];
   data?: MLNotebookListItem[];
+  count?: number;
+  [key: string]: any;
+}
+
+export interface MLNotebookFilesResponse {
+  files?: any[];
+  data?: any[];
   count?: number;
   [key: string]: any;
 }
@@ -332,6 +330,27 @@ export const mlNotebookApi = {
     }
 
     return parseJsonSafe<MLNotebookUploadResponse>(response);
+  },
+
+  async getFiles(
+    sessionId: string,
+    config?: MLNotebookApiConfig
+  ): Promise<MLNotebookFilesResponse> {
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/files/${sessionId}`;
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Get files failed (${response.status}): ${await response.text()}`
+      );
+    }
+
+    return parseJsonSafe<MLNotebookFilesResponse>(response);
   },
 };
 
