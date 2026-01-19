@@ -30,6 +30,7 @@ import {
 } from '../../components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { credentialDefinitions, credentialCategories, CredentialDefinition } from '../../utils/credentialDefinitions';
+import { integrationApi, OAuthScope } from '../../api/services/credential/integrationapi';
 // Integration API connections removed
 // Placeholder types for compatibility
 interface IntegrationUrl {
@@ -1406,6 +1407,8 @@ function CredentialForm({
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [credentialName, setCredentialName] = useState(editingCredential?.name || '');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [oauthScopes, setOauthScopes] = useState<OAuthScope[]>([]);
+  const [loadingScopes, setLoadingScopes] = useState(false);
 
   // Initialize form data from editingCredential when editing (use API data, not defaults)
   useEffect(() => {
@@ -1436,6 +1439,147 @@ function CredentialForm({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [redirectUri, credential.id]);
+
+  // Map credential ID to provider name for OAuth scope fetching
+  const getProviderNameFromCredentialId = (credentialId: string): string | null => {
+    const providerMap: Record<string, string | null> = {
+      // Google services
+      'gmail-oauth2': 'google',
+      'google-oauth2': 'google',
+      'google-drive-oauth2': 'google',
+      'google-sheets-oauth2': 'google',
+      'google-calendar-oauth2': 'google',
+      'google-docs-oauth2': 'google',
+      'google-slides-oauth2': 'google',
+      'google-bigquery-oauth2': 'google',
+      'google-nlp-oauth2': 'google',
+      'google-firestore-oauth2': 'google',
+      'google-admin-oauth2': 'google',
+      'google-business-oauth2': 'google',
+      'google-perspective-oauth2': 'google',
+      'google-analytics-oauth2': 'google',
+      'google-contacts-oauth2': 'google',
+      'google-tasks-oauth2': 'google',
+      // Microsoft services
+      'microsoft-oauth2': 'microsoft',
+      'outlook-mail-oauth2': 'microsoft',
+      'outlook-calendar-oauth2': 'microsoft',
+      'onedrive-oauth2': 'microsoft',
+      'microsoft-word-oauth2': 'microsoft',
+      'microsoft-excel-oauth2': 'microsoft',
+      'microsoft-teams-oauth2': 'microsoft',
+      'microsoft-tasks-oauth2': 'microsoft',
+      'sharepoint-oauth2': 'microsoft',
+      // Other OAuth2 services
+      'slack-oauth2': 'slack',
+      'discord-oauth2': 'discord',
+      'notion-oauth2': 'notion',
+      'airtable-oauth2': 'airtable',
+      'monday-oauth2': 'monday',
+      'pipedrive-oauth2': 'pipedrive',
+      'linkedin-oauth2': 'linkedin',
+      'github-oauth2': 'github',
+      'gitlab-oauth2': 'gitlab',
+      'zoho-oauth2': 'zoho',
+      'zendesk-oauth2': 'zendesk',
+      'helpscout-oauth2': 'helpscout',
+      'highlevel-oauth2': 'highlevel',
+      'oauth2-generic': null, // Generic OAuth2 doesn't have a specific provider
+    };
+    return providerMap[credentialId] || null;
+  };
+
+  // Helper: filter scopes for a specific Google service card
+  const filterScopesForCredential = (credentialId: string, scopes: OAuthScope[]): OAuthScope[] => {
+    // Map each Google credential to relevant keywords to match scopes
+    const credentialScopeKeywords: Record<string, string[]> = {
+      // === Google services ===
+      'gmail-oauth2': ['gmail', 'mail'],
+      'google-drive-oauth2': ['drive', 'storage'],
+      'google-sheets-oauth2': ['sheets', 'sheet'],
+      'google-calendar-oauth2': ['calendar'],
+      'google-docs-oauth2': ['docs', 'document'],
+      'google-slides-oauth2': ['slides', 'presentation'],
+      'google-bigquery-oauth2': ['bigquery'],
+      'google-nlp-oauth2': ['language', 'nlp'],
+      'google-firestore-oauth2': ['firestore'],
+      'google-admin-oauth2': ['admin', 'directory'],
+      'google-business-oauth2': ['business', 'mybusiness'],
+      'google-perspective-oauth2': ['perspective'],
+      'google-analytics-oauth2': ['analytics'],
+      'google-contacts-oauth2': ['contacts', 'people'],
+      'google-tasks-oauth2': ['tasks'],
+      // Generic Google OAuth2 – show all Google scopes
+      'google-oauth2': [],
+
+      // === Microsoft services ===
+      'microsoft-oauth2': [],
+      'outlook-mail-oauth2': ['outlook', 'mail'],
+      'outlook-calendar-oauth2': ['outlook', 'calendar'],
+      'onedrive-oauth2': ['onedrive', 'drive', 'files', 'storage'],
+      'microsoft-word-oauth2': ['word'],
+      'microsoft-excel-oauth2': ['excel'],
+      'microsoft-teams-oauth2': ['teams'],
+      'microsoft-tasks-oauth2': ['tasks', 'planner', 'todo'],
+      'sharepoint-oauth2': ['sharepoint', 'sites'],
+    };
+
+    const keywords = credentialScopeKeywords[credentialId];
+    if (!keywords || keywords.length === 0) {
+      return scopes;
+    }
+
+    return scopes.filter(scope => {
+      const text =
+        `${scope.provider_name || ''} ` +
+        `${scope.service || ''} ` +
+        `${scope.display_name || ''} ` +
+        `${scope.description || ''} ` +
+        `${scope.scope || ''}`.toLowerCase();
+
+      return keywords.some(kw => text.includes(kw));
+    });
+  };
+
+  // Fetch OAuth scopes when credential changes
+  useEffect(() => {
+    const fetchScopes = async () => {
+      const providerName = getProviderNameFromCredentialId(credential.id);
+      const scopeField = credential.fields.find(f => f.key === 'scope');
+      
+      // Only fetch if this credential has a scope field and a valid provider
+      if (scopeField && providerName) {
+        setLoadingScopes(true);
+        try {
+          const scopes = await integrationApi.getOAuthScopes(providerName);
+          const filteredScopes = filterScopesForCredential(credential.id, scopes);
+          setOauthScopes(filteredScopes);
+
+          // If no scope is selected yet, default to the first scope from API
+          if (filteredScopes && filteredScopes.length > 0) {
+            setFormData(prev => {
+              if (prev[scopeField.key]) {
+                return prev;
+              }
+              return {
+                ...prev,
+                [scopeField.key]: filteredScopes[0].scope,
+              };
+            });
+          }
+        } catch (error) {
+          console.error('Failed to fetch OAuth scopes:', error);
+          setOauthScopes([]);
+        } finally {
+          setLoadingScopes(false);
+        }
+      } else {
+        setOauthScopes([]);
+      }
+    };
+
+    fetchScopes();
+  }, [credential.id, credential.fields]);
 
   const handleFieldChange = (key: string, value: any) => {
     setFormData(prev => ({ ...prev, [key]: value }));
@@ -1621,72 +1765,97 @@ function CredentialForm({
       <div className="space-y-4 border-t border-gray-200 pt-6">
         <h4 className="text-gray-900">Configuration</h4>
         
-        {credential.fields.map((field) => (
-          <div key={field.key} className="space-y-2">
-            <label className="text-sm text-gray-700">
-              {field.label} {field.required && <span className="text-red-500">*</span>}
-            </label>
-            
-            {field.type === 'textarea' ? (
-              <textarea
-                className={`w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-[#C21807] focus:border-transparent resize-none ${errors[field.key] ? 'border-red-500' : 'border-gray-300'}`}
-                rows={4}
-                placeholder={field.placeholder}
-                value={formData[field.key] !== undefined && formData[field.key] !== null
-                  ? formData[field.key] 
-                  : (editingCredential ? '' : (field.default || ''))}
-                onChange={(e) => handleFieldChange(field.key, e.target.value)}
-                disabled={field.readonly}
-              />
-            ) : field.type === 'boolean' ? (
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={formData[field.key] !== undefined 
+        {credential.fields.map((field) => {
+          // Check if this is a scope field with available OAuth scopes
+          const isScopeField = field.key === 'scope' && oauthScopes.length > 0;
+          
+          return (
+            <div key={field.key} className="space-y-2">
+              <label className="text-sm text-gray-700">
+                {field.label} {field.required && <span className="text-red-500">*</span>}
+              </label>
+              
+              {field.type === 'textarea' ? (
+                <textarea
+                  className={`w-full px-3 py-2 border rounded-md focus:ring-2 focus:ring-[#C21807] focus:border-transparent resize-none ${errors[field.key] ? 'border-red-500' : 'border-gray-300'}`}
+                  rows={4}
+                  placeholder={field.placeholder}
+                  value={formData[field.key] !== undefined && formData[field.key] !== null
                     ? formData[field.key] 
-                    : (editingCredential ? false : (field.default ?? false))}
-                  onChange={(e) => handleFieldChange(field.key, e.target.checked)}
-                  className="w-4 h-4 text-[#C21807] border-gray-300 rounded focus:ring-[#C21807]"
+                    : (editingCredential ? '' : (field.default || ''))}
+                  onChange={(e) => handleFieldChange(field.key, e.target.value)}
+                  disabled={field.readonly}
                 />
-                <span className="text-sm text-gray-600">{field.description || 'Enable this option'}</span>
-              </div>
-            ) : field.type === 'select' && field.options ? (
-              <Select
-                value={formData[field.key] !== undefined && formData[field.key] !== null
-                  ? String(formData[field.key])
-                  : (editingCredential ? '' : (field.default !== undefined && field.default !== null ? String(field.default) : ''))}
-                onValueChange={(value) => handleFieldChange(field.key, value)}
-              >
-                <SelectTrigger className={errors[field.key] ? 'border-red-500' : ''}>
-                  <SelectValue placeholder={field.placeholder} />
-                </SelectTrigger>
-                <SelectContent>
-                  {field.options.map(opt => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <Input
-                type={field.type === 'password' ? 'password' : field.type === 'number' ? 'number' : 'text'}
-                placeholder={field.placeholder}
-                value={formData[field.key] !== undefined && formData[field.key] !== null
-                  ? formData[field.key]
-                  : (editingCredential ? '' : (field.default || ''))}
-                onChange={(e) => handleFieldChange(field.key, field.type === 'number' ? Number(e.target.value) : e.target.value)}
-                disabled={field.readonly}
-                className={errors[field.key] ? 'border-red-500' : ''}
-              />
-            )}
+              ) : field.type === 'boolean' ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={formData[field.key] !== undefined 
+                      ? formData[field.key] 
+                      : (editingCredential ? false : (field.default ?? false))}
+                    onChange={(e) => handleFieldChange(field.key, e.target.checked)}
+                    className="w-4 h-4 text-[#C21807] border-gray-300 rounded focus:ring-[#C21807]"
+                  />
+                  <span className="text-sm text-gray-600">{field.description || 'Enable this option'}</span>
+                </div>
+              ) : isScopeField ? (
+                // Render scope field as dropdown with OAuth scopes
+                <Select
+                  value={formData[field.key] !== undefined && formData[field.key] !== null
+                    ? String(formData[field.key])
+                    : ''}
+                  onValueChange={(value) => handleFieldChange(field.key, value)}
+                  disabled={loadingScopes}
+                >
+                  <SelectTrigger className={errors[field.key] ? 'border-red-500' : ''}>
+                    <SelectValue placeholder={loadingScopes ? 'Loading scopes...' : field.placeholder || 'Select a scope'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {oauthScopes.map((scope, index) => (
+                      <SelectItem key={`${scope.provider_name}-${scope.scope}-${index}`} value={scope.scope}>
+                        {scope.scope}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : field.type === 'select' && field.options ? (
+                <Select
+                  value={formData[field.key] !== undefined && formData[field.key] !== null
+                    ? String(formData[field.key])
+                    : (editingCredential ? '' : (field.default !== undefined && field.default !== null ? String(field.default) : ''))}
+                  onValueChange={(value) => handleFieldChange(field.key, value)}
+                >
+                  <SelectTrigger className={errors[field.key] ? 'border-red-500' : ''}>
+                    <SelectValue placeholder={field.placeholder} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {field.options.map(opt => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  type={field.type === 'password' ? 'password' : field.type === 'number' ? 'number' : 'text'}
+                  placeholder={field.placeholder}
+                  value={formData[field.key] !== undefined && formData[field.key] !== null
+                    ? formData[field.key]
+                    : (editingCredential ? '' : (field.default || ''))}
+                  onChange={(e) => handleFieldChange(field.key, field.type === 'number' ? Number(e.target.value) : e.target.value)}
+                  disabled={field.readonly}
+                  className={errors[field.key] ? 'border-red-500' : ''}
+                />
+              )}
             
             {errors[field.key] && <p className="text-xs text-red-500">{errors[field.key]}</p>}
             {field.description && !field.type.includes('boolean') && !errors[field.key] && (
               <p className="text-xs text-gray-500">{field.description}</p>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Integration URL */}
