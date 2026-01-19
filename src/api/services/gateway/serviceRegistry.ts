@@ -50,13 +50,12 @@ export async function fetchServices(forceRefresh: boolean = false): Promise<Serv
 
     const data: ServicesResponse = await response.json();
     
-    // Extract host from BASE_API_URL to replace localhost in service URLs
-    const gatewayHost = new URL(BASE_API_URL).hostname;
+    // Replace internal service URLs with gateway URLs
+    const gatewayUrl = BASE_API_URL.replace(/\/$/, '');
     
-    // Replace localhost with gateway host in service URLs
     const processedServices = (data.services || []).map(service => ({
       ...service,
-      url: service.url.replace(/localhost/g, gatewayHost),
+      url: `${gatewayUrl}/${service.name}`,
     }));
 
     // Update cache
