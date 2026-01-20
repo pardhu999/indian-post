@@ -109,25 +109,25 @@ const DATABASE_CONFIGS = {
     icon: '🐘',
     name: 'PostgreSQL',
     mandatory: ['table_name', 'host', 'port', 'database', 'username', 'password'],
-    optional: ['ssl', 'connection_string', 'schema']
+    optional: ['ssl', 'connection_string']
   },
   mysql: {
     icon: '🐘',
     name: 'MySQL',
     mandatory: ['table_name', 'host', 'port', 'database', 'username', 'password'],
-    optional: ['ssl', 'connection_string', 'schema']
+    optional: ['ssl', 'connection_string']
   },
   mariadb: {
     icon: '🐘',
     name: 'MariaDB',
     mandatory: ['table_name', 'host', 'port', 'database', 'username', 'password'],
-    optional: ['ssl', 'connection_string', 'schema']
+    optional: ['ssl', 'connection_string']
   },
   sqlserver: {
     icon: '🐘',
     name: 'SQL Server',
     mandatory: ['table_name', 'host', 'port', 'database', 'username', 'password'],
-    optional: ['ssl', 'encrypt', 'connection_string', 'schema']
+    optional: ['ssl', 'encrypt', 'connection_string']
   },
   sqlite: {
     icon: '📁',
@@ -139,7 +139,7 @@ const DATABASE_CONFIGS = {
     icon: '🟠',
     name: 'Oracle DB',
     mandatory: ['table_name', 'host', 'port', 'service_name', 'username', 'password'],
-    optional: ['ssl', 'schema']
+    optional: ['ssl']
   },
   mongodb: {
     icon: '🍃',
@@ -175,7 +175,7 @@ const DATABASE_CONFIGS = {
     icon: '❄️',
     name: 'Snowflake',
     mandatory: ['table_name', 'account', 'username', 'password'],
-    optional: ['warehouse', 'role', 'schema', 'ssl']
+    optional: ['warehouse', 'role', 'ssl']
   },
   bigquery: {
     icon: '📊',
@@ -187,7 +187,7 @@ const DATABASE_CONFIGS = {
     icon: '⏰',
     name: 'TimescaleDB',
     mandatory: ['table_name', 'host', 'port', 'database', 'username', 'password'],
-    optional: ['ssl', 'schema', 'connection_string']
+    optional: ['ssl', 'connection_string']
   }
 } as const;
 
@@ -255,7 +255,6 @@ type DatabaseConfig = {
     account?: string;
     warehouse?: string;
     role?: string;
-    schema?: string;
     
     // ArangoDB specific
     core?: string;
@@ -340,7 +339,6 @@ type ETLSource = {
     account?: string;
     warehouse?: string;
     role?: string;
-    schema?: string;
     core?: string;
     protocol?: string;
     scheme?: string;
