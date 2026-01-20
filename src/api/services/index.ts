@@ -21,5 +21,8 @@ export { mlNotebookApi } from './mlnote/mlnotebookapi';
 // Analytics API
 export { analyticsApi } from './analyticsapi';
 
+// Integration API
+export { integrationApi } from './credential/integrationapi';
+
 // Add more service exports as you create them...
 
