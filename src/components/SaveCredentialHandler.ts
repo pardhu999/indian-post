@@ -20,7 +20,7 @@ const handleSaveCredential = async (credentialData: CredentialData): Promise<voi
       openOAuthPopup(response.authorization_url);
     }
   } catch (error) {
-    console.error('Error saving credential:', error);
+    throw error;
   }
 };
 

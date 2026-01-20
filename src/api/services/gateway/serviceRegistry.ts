@@ -64,11 +64,11 @@ export async function fetchServices(forceRefresh: boolean = false): Promise<Serv
     
     return servicesCache;
   } catch (error) {
-    console.warn('Failed to fetch services from gateway:', error);
+    
     
     // If cache exists, return it even if expired
     if (servicesCache) {
-      console.warn('Using cached services due to gateway error');
+      
       return servicesCache;
     }
     
