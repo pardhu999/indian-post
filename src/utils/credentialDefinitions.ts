@@ -32,12 +32,13 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Connect to Gmail for sending and reading emails',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
-      { label: 'Scopes', key: 'scope', type: 'text', required: true, default: 'https://mail.google.com/' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'text', required: false, readonly: true },
+      { label: 'Scopes', key: 'scope', type: 'text', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ],
-    docsUrl: 'https://developers.google.com/gmail/api'
+   
   },
   {
     id: 'slack-oauth2',
@@ -46,10 +47,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Connect to Slack for messaging and workspace management',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -59,6 +61,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Connect to Slack using Bot/User tokens',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'Access Token', key: 'accessToken', type: 'password', required: true },
     ]
   },
@@ -70,10 +73,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'OAuth2 authentication for Discord',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URI', key: 'redirectUri', type: 'url', required: false },
     ]
   },
   {
@@ -83,11 +86,12 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Discord Bot API authentication',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'Credentials Name', key: 'credentials_name', type: 'text', required: true },
       { label: 'Bot Token', key: 'bot_token', type: 'password', required: true },
       { label: 'Application ID', key: 'application_id', type: 'text', required: true },
     ],
-    docsUrl: 'https://discord.com/developers/docs/getting-started'
+   
   },
   
   {
@@ -97,6 +101,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Connect to Telegram Bot API',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'Bot Token', key: 'botToken', type: 'password', required: true },
     ]
   },
@@ -109,6 +114,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Basic Auth',
     description: 'SMS, Voice, and Video communications',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'basic_auth', placeholder: 'basic_auth' },
       { label: 'Account SID', key: 'accountSid', type: 'text', required: true },
       { label: 'Auth Token', key: 'authToken', type: 'password', required: true },
     ]
@@ -120,12 +126,13 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Zoom video conferencing and meeting management',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Credentials Name', key: 'credentials_name', type: 'text', required: true },
       { label: 'Client ID', key: 'client_id', type: 'text', required: true },
       { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
       { label: 'Account ID', key: 'account_id', type: 'text', required: false },
     ],
-    docsUrl: 'https://marketplace.zoom.us/docs/api-reference/zoom-api'
+   
   },
   {
     id: 'smtp',
@@ -134,6 +141,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Basic Auth',
     description: 'Send emails via SMTP protocol',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'basic_auth', placeholder: 'basic_auth' },
       { label: 'Host', key: 'host', type: 'text', required: true },
       { label: 'Port', key: 'port', type: 'number', required: true, default: 587 },
       { label: 'Username', key: 'user', type: 'text', required: true },
@@ -153,10 +161,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'OAuth2 authentication for Notion',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URI', key: 'redirectUri', type: 'url', required: false },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -166,7 +175,9 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Connect to Airtable bases and tables',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'API Key', key: 'apiKey', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -176,9 +187,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'OAuth2 for Airtable',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
  
@@ -189,6 +202,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Project management with Asana',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'Personal Access Token', key: 'accessToken', type: 'password', required: true },
     ]
   },
@@ -200,8 +214,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'API Key',
     description: 'Manage Trello boards and cards',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'API Key', key: 'apiKey', type: 'password', required: true },
       { label: 'API Token', key: 'apiToken', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -211,7 +227,9 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Connect to Monday.com workspaces',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'API Token', key: 'apiToken', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -221,9 +239,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'OAuth2 for Monday.com',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -233,12 +253,13 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Linear issue tracking and project management',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Credential Name', key: 'credential_name', type: 'text', required: true },
       { label: 'Client ID', key: 'client_id', type: 'text', required: true },
       { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
-      { label: 'Redirect URI', key: 'redirect_uri', type: 'url', required: true },
+    
     ],
-    docsUrl: 'https://developers.linear.app/docs/graphql/get-started'
+   
   },
  
   
@@ -251,10 +272,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'General Google OAuth2 authentication',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
  
@@ -265,10 +287,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Access Google Drive files and folders',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -278,10 +301,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Read and write Google Sheets',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -291,10 +315,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Manage Google Calendar events',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -304,10 +329,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Create and edit Google Docs',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -317,10 +343,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Create and edit Google Slides',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -330,10 +357,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Access and query Google BigQuery data warehouses',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -343,10 +371,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Google Natural Language Processing API for text analysis',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -356,10 +385,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Access Google Cloud Firestore NoSQL database',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -369,10 +399,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Google Workspace Admin API for managing users and resources',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -382,10 +413,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Google My Business API for managing business listings',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -395,10 +427,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Google Perspective API for toxicity and content moderation',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
 
@@ -414,10 +447,12 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'GPT models and AI services',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'API Key', key: 'apiKey', type: 'password', required: true },
       { label: 'Organization ID', key: 'organizationId', type: 'text', required: false },
+    
     ],
-    docsUrl: 'https://platform.openai.com/docs'
+   
   },
   {
     id: 'anthropic',
@@ -426,6 +461,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Claude AI models',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'API Key', key: 'apiKey', type: 'password', required: true },
     ]
   },
@@ -437,6 +473,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Access HuggingFace models',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'API Token', key: 'apiKey', type: 'password', required: true },
     ]
   },
@@ -447,6 +484,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Groq AI inference',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'API Key', key: 'apiKey', type: 'password', required: true },
     ]
   },
@@ -457,6 +495,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'API Key',
     description: 'DeepSeek AI models',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'API Key', key: 'apiKey', type: 'password', required: true },
     ]
   },
@@ -467,6 +506,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Custom',
     description: 'Local AI model hosting',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'custom', placeholder: 'custom' },
       { label: 'Base URL', key: 'baseUrl', type: 'url', required: true },
     ]
   },
@@ -477,10 +517,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Mistral AI models and services',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'Credential Name', key: 'credential_name', type: 'text', required: true },
       { label: 'API Key', key: 'api_key', type: 'password', required: true },
     ],
-    docsUrl: 'https://docs.mistral.ai/'
+   
   },
  
 
@@ -497,6 +538,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'OAuth2 for Pipedrive',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
@@ -509,11 +551,12 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Pipedrive API with API token',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'Credential Name', key: 'credentialName', type: 'text', required: true },
       { label: 'API Token', key: 'apiToken', type: 'password', required: true },
       { label: 'Company Domain', key: 'companyDomain', type: 'text', required: false, placeholder: 'yourcompany.pipedrive.com' },
     ],
-    docsUrl: 'https://developers.pipedrive.com/docs/api/v1'
+    
   },
   {
     id: 'salesforce-oauth2',
@@ -522,6 +565,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Salesforce OAuth2 authentication',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Credential Name', key: 'credentialName', type: 'text', required: true },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
@@ -530,8 +574,9 @@ export const credentialDefinitions: CredentialDefinition[] = [
         { label: 'Sandbox', value: 'sandbox' }
       ]},
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ],
-    docsUrl: 'https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/'
+   
   },
   {
     id: 'salesforce-api',
@@ -540,13 +585,15 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Salesforce API authentication with JWT',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Credential Name', key: 'credentialName', type: 'text', required: true },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Username', key: 'username', type: 'text', required: true },
       { label: 'Private Key', key: 'privateKey', type: 'textarea', required: true, placeholder: 'Paste your private key here' },
       { label: 'Scope', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ],
-    docsUrl: 'https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/'
+    
   },
   {
     id: 'hubspot-private-app',
@@ -555,10 +602,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'HubSpot Private App authentication',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'Credential Name', key: 'credential_name', type: 'text', required: true },
       { label: 'Access Token', key: 'access_token', type: 'password', required: true },
     ],
-    docsUrl: 'https://developers.hubspot.com/docs/api/working-with-oauth'
+    
   },
   {
     id: 'hubspot-app-token',
@@ -567,10 +615,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'HubSpot App Token authentication',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'Credential Name', key: 'credential_name', type: 'text', required: true },
       { label: 'App Token', key: 'app_token', type: 'password', required: true },
     ],
-    docsUrl: 'https://developers.hubspot.com/docs/api/working-with-oauth'
+    
   },
   {
     id: 'hubspot-developer-api',
@@ -579,10 +628,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'HubSpot Developer API authentication',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'Credential Name', key: 'credential_name', type: 'text', required: true },
       { label: 'Access Token', key: 'access_token', type: 'password', required: true },
     ],
-    docsUrl: 'https://developers.hubspot.com/docs/api/working-with-oauth'
+  
   },
   {
     id: 'hubspot-oauth2',
@@ -591,12 +641,13 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'HubSpot OAuth2 authentication',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Credential Name', key: 'credential_name', type: 'text', required: true },
       { label: 'Client ID', key: 'client_id', type: 'text', required: true },
       { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
       { label: 'Redirect URI', key: 'redirect_uri', type: 'url', required: true },
     ],
-    docsUrl: 'https://developers.hubspot.com/docs/api/working-with-oauth'
+    
   },
   {
     id: 'activecampaign',
@@ -605,6 +656,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'API Key',
     description: 'Marketing automation platform',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'API URL', key: 'apiUrl', type: 'url', required: true },
       { label: 'API Key', key: 'apiKey', type: 'password', required: true },
     ]
@@ -622,11 +674,12 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Home Assistant home automation platform',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'Credential Name', key: 'credential_name', type: 'text', required: true },
       { label: 'Access Token', key: 'access_token', type: 'password', required: true },
-      { label: 'Base URL', key: 'base_url', type: 'url', required: true, placeholder: 'http://homeassistant.local:8123' },
+      { label: 'Base URL', key: 'base_url', type: 'url', required: true },
     ],
-    docsUrl: 'https://developers.home-assistant.io/docs/api/rest'
+   
   },
 
   // === Development Tools ===
@@ -637,7 +690,9 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'GitHub repository management',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'Personal Access Token', key: 'accessToken', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
  
@@ -648,8 +703,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'GitLab repository management',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'Personal Access Token', key: 'accessToken', type: 'password', required: true },
       { label: 'GitLab Server URL', key: 'server', type: 'url', required: false },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -659,11 +716,12 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Basic Auth',
     description: 'Bitbucket repository management',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'basic_auth', placeholder: 'basic_auth' },
       { label: 'Credential Name', key: 'credentialName', type: 'text', required: true },
       { label: 'Username', key: 'username', type: 'text', required: true },
       { label: 'App Password', key: 'appPassword', type: 'password', required: true },
     ],
-    docsUrl: 'https://developer.atlassian.com/cloud/bitbucket/rest/'
+    
   },
   
   
@@ -674,6 +732,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'PayPal payment gateway',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Environment', key: 'environment', type: 'select', required: true, options: [
@@ -694,6 +753,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'JWT',
     description: 'JSON Web Token Authentication',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'jwt', placeholder: 'jwt' },
       { label: 'Secret Key', key: 'secretKey', type: 'password', required: true },
       { label: 'Token Payload (JSON)', key: 'payload', type: 'textarea', required: true },
     ]
@@ -710,7 +770,9 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Intercom customer messaging',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'Access Token', key: 'accessToken', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -720,6 +782,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Figma design tool API',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'Personal Access Token', key: 'accessToken', type: 'password', required: true },
     ]
   },
@@ -730,9 +793,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'LinkedIn professional network',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   
@@ -743,7 +808,9 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Bearer Token',
     description: 'Facebook Graph API',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
       { label: 'Access Token', key: 'accessToken', type: 'password', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -753,12 +820,13 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Medium publishing platform OAuth2 authentication',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Credential Name', key: 'credential_name', type: 'text', required: true },
       { label: 'Client ID', key: 'client_id', type: 'text', required: true },
       { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
       { label: 'Redirect URI', key: 'redirect_uri', type: 'url', required: true },
     ],
-    docsUrl: 'https://github.com/Medium/medium-api-docs'
+    
   },
   
  
@@ -771,13 +839,14 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Access Outlook Mail for sending and reading emails',
     fields: [
-      { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
-      { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
-      { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
-      { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
-      { label: 'Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true },
+      { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true },
+      { label: 'Scopes', key: 'scope', type: 'text', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
       { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
       { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
     ],
@@ -790,13 +859,14 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Manage Outlook Calendar events and meetings',
     fields: [
-      { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
-      { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
+      { label: 'Client ID', key: 'clientId', type: 'text', required: true },
+      { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
-      { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
-      { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
-      { label: 'Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true },
+      { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true },
+      { label: 'Scopes', key: 'scope', type: 'text', required: true },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
       { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
       { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
     ],
@@ -809,13 +879,14 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Access OneDrive files and folders',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
       { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
       { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
       { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
       { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
     ],
@@ -828,13 +899,14 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Create and edit Microsoft Word documents',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
       { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
       { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
       { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
       { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
     ],
@@ -847,13 +919,14 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Read and write Microsoft Excel spreadsheets',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
       { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
       { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
       { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
       { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
     ],
@@ -866,13 +939,14 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Access Microsoft Teams for messaging and collaboration',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
       { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
       { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
       { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
       { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
     ],
@@ -885,13 +959,14 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Access Microsoft To Do and Planner tasks',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
       { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
       { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
       { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
       { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
     ],
@@ -904,13 +979,14 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Access SharePoint sites, lists, and documents',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true, default: '970fd9c2-b63e-4887-a6a9-462238255948' },
       { label: 'Tenant ID', key: 'tenantId', type: 'text', required: true, default: '12e74943-0826-473f-8fdd-1ffe6b2afdc4' },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Authorization URL', key: 'authorizationUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize' },
       { label: 'Token URL', key: 'tokenUrl', type: 'url', required: true, default: 'https://login.microsoftonline.com/common/oauth2/v2.0/token' },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, default: 'openid profile email offline_access User.Read' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true, default: 'http://localhost:8000/auth/microsoft/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
       { label: 'Response Type', key: 'responseType', type: 'text', required: true, default: 'code', readonly: true },
       { label: 'Response Mode', key: 'responseMode', type: 'text', required: true, default: 'query', readonly: true },
     ],
@@ -928,10 +1004,12 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Zoho Mail OAuth2 authentication',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Credentials Name', key: 'credentials_name', type: 'text', required: true },
       { label: 'Client ID', key: 'client_id', type: 'text', required: true },
       { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
       { label: 'Data Center', key: 'data_center', type: 'select', required: true, default: 'IN', options: [
         { label: 'India (IN)', value: 'IN' },
         { label: 'US (US)', value: 'US' },
@@ -939,7 +1017,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
         { label: 'AU (AU)', value: 'AU' }
       ]},
     ],
-    docsUrl: 'https://www.zoho.com/mail/help/'
+  
   },
   {
     id: 'zoho-calendar-oauth2',
@@ -948,10 +1026,12 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Zoho Calendar OAuth2 authentication',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Credentials Name', key: 'credentials_name', type: 'text', required: true },
       { label: 'Client ID', key: 'client_id', type: 'text', required: true },
       { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
       { label: 'Data Center', key: 'data_center', type: 'select', required: true, default: 'IN', options: [
         { label: 'India (IN)', value: 'IN' },
         { label: 'US (US)', value: 'US' },
@@ -959,7 +1039,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
         { label: 'AU (AU)', value: 'AU' }
       ]},
     ],
-    docsUrl: 'https://www.zoho.com/calendar/help/'
+    
   },
   {
     id: 'zoho-sheets-oauth2',
@@ -968,10 +1048,12 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Zoho Sheets OAuth2 authentication',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Credentials Name', key: 'credentials_name', type: 'text', required: true },
       { label: 'Client ID', key: 'client_id', type: 'text', required: true },
       { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
       { label: 'Data Center', key: 'data_center', type: 'select', required: true, default: 'IN', options: [
         { label: 'India (IN)', value: 'IN' },
         { label: 'US (US)', value: 'US' },
@@ -979,7 +1061,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
         { label: 'AU (AU)', value: 'AU' }
       ]},
     ],
-    docsUrl: 'https://www.zoho.com/sheet/help/'
+  
   },
   {
     id: 'zoho-bookmarks-oauth2',
@@ -988,10 +1070,12 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Zoho Bookmarks OAuth2 authentication',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Credentials Name', key: 'credentials_name', type: 'text', required: true },
       { label: 'Client ID', key: 'client_id', type: 'text', required: true },
       { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
       { label: 'Data Center', key: 'data_center', type: 'select', required: true, default: 'IN', options: [
         { label: 'India (IN)', value: 'IN' },
         { label: 'US (US)', value: 'US' },
@@ -999,7 +1083,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
         { label: 'AU (AU)', value: 'AU' }
       ]},
     ],
-    docsUrl: 'https://www.zoho.com/bookmarks/help/'
+   
   },
   {
     id: 'zoho-drive-oauth2',
@@ -1008,10 +1092,12 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Zoho Drive OAuth2 authentication',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Credentials Name', key: 'credentials_name', type: 'text', required: true },
       { label: 'Client ID', key: 'client_id', type: 'text', required: true },
       { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
       { label: 'Data Center', key: 'data_center', type: 'select', required: true, default: 'IN', options: [
         { label: 'India (IN)', value: 'IN' },
         { label: 'US (US)', value: 'US' },
@@ -1019,7 +1105,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
         { label: 'AU (AU)', value: 'AU' }
       ]},
     ],
-    docsUrl: 'https://www.zoho.com/drive/help/'
+ 
   },
   {
     id: 'zoho-crm-oauth2',
@@ -1028,10 +1114,12 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Zoho CRM OAuth2 authentication (product-specific connector)',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Credentials Name', key: 'credentials_name', type: 'text', required: true },
       { label: 'Client ID', key: 'client_id', type: 'text', required: true },
       { label: 'Client Secret', key: 'client_secret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
       { label: 'Data Center', key: 'data_center', type: 'select', required: true, default: 'IN', options: [
         { label: 'India (IN)', value: 'IN' },
         { label: 'US (US)', value: 'US' },
@@ -1039,7 +1127,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
         { label: 'AU (AU)', value: 'AU' }
       ]},
     ],
-    docsUrl: 'https://www.zoho.com/crm/developer/docs/'
+    
   },
   
  
@@ -1057,10 +1145,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Google Analytics API OAuth2 authentication',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -1070,10 +1159,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Access Google Contacts via OAuth2',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
   {
@@ -1083,10 +1173,11 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'OAuth2',
     description: 'Access Google Tasks via OAuth2',
     fields: [
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Client Secret', key: 'clientSecret', type: 'password', required: true },
       { label: 'Scopes', key: 'scope', type: 'text', required: true, placeholder: 'Comma-separated scopes' },
-      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: false, placeholder: 'http://localhost:8000/auth/google/callback' },
+      { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
   },
 

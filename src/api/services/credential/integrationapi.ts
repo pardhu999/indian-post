@@ -55,6 +55,64 @@ async function parseJsonSafe<T>(response: Response): Promise<T> {
    API Wrapper
    ========================= */
 
+/* =========================
+   Credential Types
+   ========================= */
+
+export interface CredentialRequest {
+  credential_name: string;
+  integration_name: string;
+  auth_type: string;
+  client_id?: string;
+  client_secret?: string;
+  redirect_uri?: string;
+  authorization_url?: string;
+  token_url?: string;
+  scopes?: string;
+  environment?: string;
+  data_center?: string;
+  code?: string;
+  api_key?: string;
+  api_token?: string;
+  access_token?: string;
+  refresh_token?: string;
+  personal_access_token?: string;
+  app_token?: string;
+  bot_token?: string;
+  bearer_token?: string;
+  private_key?: string;
+  secret_key?: string;
+  jwt_payload?: any;
+  jwt_algorithm?: string;
+  jwt_expires_in?: number;
+  smtp_host?: string;
+  smtp_port?: number;
+  username?: string;
+  encrypted_password?: string;
+  account_id?: string;
+  account_sid?: string;
+  organization_id?: string;
+  base_url?: string;
+  server_url?: string;
+  api_url?: string;
+  model_name?: string;
+  extra_config?: any;
+  is_active?: boolean;
+}
+
+export interface CredentialResponse {
+  credential_id: string;
+  authorization_url?: string;
+  message: string;
+}
+
+export interface IntegrationRedirect {
+  id: string;
+  integration_name: string;
+  redirect_uri: string;
+  created_at: string;
+}
+
 export const integrationApi = {
   /* -------- OAuth Scopes -------- */
 
@@ -115,6 +173,57 @@ export const integrationApi = {
     }
 
     return (data as { scopes: OAuthScope[] }).scopes || [];
+  },
+
+  /* -------- Credentials -------- */
+
+  async createCredential(
+    credentialData: CredentialRequest,
+    config?: IntegrationApiConfig
+  ): Promise<CredentialResponse> {
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/integrations/credentials`;
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(credentialData),
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Create credential failed (${response.status}): ${await response.text()}`
+      );
+    }
+
+    return await parseJsonSafe<CredentialResponse>(response);
+  },
+
+  /* -------- Integration Redirects -------- */
+
+  async getIntegrationRedirects(
+    config?: IntegrationApiConfig
+  ): Promise<IntegrationRedirect[]> {
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/integrations/integrations_redirects`;
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Get integration redirects failed (${response.status}): ${await response.text()}`
+      );
+    }
+
+    return await parseJsonSafe<IntegrationRedirect[]>(response);
   },
 };
 
