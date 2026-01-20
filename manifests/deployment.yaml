@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: india-post-frontend
+  namespace: pyx-platform
+  labels:
+    app: india-post-frontend
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: india-post-frontend
+  template:
+    metadata:
+      labels:
+        app: india-post-frontend
+    spec:
+      containers:
+      - name: india-post-frontend
+        image: allvysharedacr.azurecr.io/india-post-frontend:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 3000
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 3000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 3000
+          initialDelaySeconds: 5
+          periodSeconds: 5

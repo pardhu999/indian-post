@@ -1,0 +1,15 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: india-post-scaledobject
+  namespace: pyx-platform
+spec:
+  scaleTargetRef:
+    name: india-post-frontend
+  minReplicaCount: 0
+  maxReplicaCount: 5
+  triggers:
+  - type: cpu
+    metadata:
+      type: Utilization
+      value: '70'

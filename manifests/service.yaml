@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: india-post-service
+  namespace: pyx-platform
+  labels:
+    app: india-post-frontend
+spec:
+  selector:
+    app: india-post-frontend
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 3000
+  type: LoadBalancer
