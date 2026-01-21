@@ -50,6 +50,37 @@ export function MLNotebookIntegrated() {
   const [editingNotebookTitle, setEditingNotebookTitle] = useState('');
   const notebookTitleInputRefs = useRef<Map<number | string, HTMLInputElement>>(new Map());
 
+  const handleDownloadFile = async (file: any) => {
+    const sessionId = currentSessionId || notebooks[0]?.session_id;
+
+    if (!sessionId) {
+      return;
+    }
+
+    const filename = file.filename || file.name;
+    if (!filename) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const result = await mlNotebookApi.downloadFile(sessionId, filename);
+
+      const url = window.URL.createObjectURL(result.blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = result.filename || filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      // Silently ignore download errors for now; could add toast/notification here
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Set body background color to match dark theme
   useEffect(() => {
     const originalBg = document.body.style.backgroundColor;
@@ -1284,13 +1315,18 @@ export function MLNotebookIntegrated() {
                 files.map((file: any, index: number) => (
                   <div
                     key={file.id || index}
-                    className={`bg-[#1a2840]/50 border rounded-lg p-3 ${
+                className={`bg-[#1a2840]/50 border rounded-lg p-3 ${
                       file.status === 'error'
                         ? 'border-red-800/50'
                         : file.status === 'uploaded'
                         ? 'border-green-800/50'
                         : 'border-[#2a3441]'
-                    }`}
+                } ${file.status !== 'error' ? 'cursor-pointer hover:border-[#C21807]/40' : ''}`}
+                onClick={() => {
+                  if (file.status !== 'error') {
+                    void handleDownloadFile(file);
+                  }
+                }}
                   >
                     <div className="flex items-start justify-between mb-2">
                       <div className="flex items-center gap-2 flex-1">

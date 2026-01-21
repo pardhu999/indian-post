@@ -90,6 +90,11 @@ export interface MLNotebookFilesResponse {
   [key: string]: any;
 }
 
+export interface MLNotebookDownloadResult {
+  blob: Blob;
+  filename?: string;
+}
+
 export interface MLNotebookApiConfig {
   baseUrl?: string;
 }
@@ -351,6 +356,62 @@ export const mlNotebookApi = {
     }
 
     return parseJsonSafe<MLNotebookFilesResponse>(response);
+  },
+
+  async downloadFile(
+    sessionId: string,
+    filename: string,
+    config?: MLNotebookApiConfig
+  ): Promise<MLNotebookDownloadResult> {
+    const base = await resolveBaseUrl(config);
+    const encodedFilename = encodeURIComponent(filename);
+    const url = `${base}/api/download/${sessionId}/${encodedFilename}`;
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        // Accept any binary content; backend may also send application/json on error
+        Accept: 'application/octet-stream,application/pdf,application/json,*/*',
+      },
+    });
+
+    if (!response.ok) {
+      // Try to extract error text (might be JSON or plain text)
+      let errorText: string;
+      try {
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const json = await response.json();
+          errorText =
+            (json && (json.message || json.error)) ||
+            JSON.stringify(json);
+        } else {
+          errorText = await response.text();
+        }
+      } catch {
+        errorText = `HTTP ${response.status}`;
+      }
+      throw new Error(`File download failed (${response.status}): ${errorText}`);
+    }
+
+    const blob = await response.blob();
+
+    // Try to infer filename from Content-Disposition header, else fallback to requested name
+    const disposition = response.headers.get('content-disposition') || '';
+    let finalFilename = filename;
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    if (match && match[1]) {
+      try {
+        finalFilename = decodeURIComponent(match[1]);
+      } catch {
+        finalFilename = match[1];
+      }
+    }
+
+    return {
+      blob,
+      filename: finalFilename,
+    };
   },
 };
 
