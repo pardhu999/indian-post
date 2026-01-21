@@ -97,6 +97,8 @@ export async function getRAGConsoleUrl(): Promise<string> {
   return url;
 }
 
+
+
 /**
  * Service URL Constants (for synchronous access)
  * These will be populated after first fetch

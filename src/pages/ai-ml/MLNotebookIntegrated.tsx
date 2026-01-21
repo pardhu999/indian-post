@@ -1001,8 +1001,9 @@ export function MLNotebookIntegrated() {
 
   return (
     <div className="flex w-full bg-[#0B1B34] min-w-0">
-      <div className="w-72 bg-[#0f1f38] border-r border-[#1a2840] flex flex-col shrink-0 min-h-[calc(100vh-72px)] overflow-y-auto scrollbar-thin scrollbar-track-[#1a2840] scrollbar-thumb-[#C21807] hover:scrollbar-thumb-[#C21807]/80">
-        <Tabs value={leftTab} onValueChange={setLeftTab} className="flex flex-col min-h-[calc(100vh-72px)] min-h-0">
+      {/* Left Sidebar */}
+      <div className="w-72 bg-[#0f1f38] border-r border-[#1a2840] flex flex-col shrink-0 h-[calc(100vh-72px)] sm:fixed sm:left-16 sm:top-[72px] sm:z-40 sm:overflow-y-auto">
+        <Tabs value={leftTab} onValueChange={setLeftTab} className="flex-1 flex flex-col min-h-0">
           <TabsList className="grid grid-cols-4 bg-[#1a2332] border-b border-[#1a2840] rounded-none h-12 text-xs text-gray-400">
             <TabsTrigger
               value="notebooks"
@@ -1030,7 +1031,7 @@ export function MLNotebookIntegrated() {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="notebooks" className="flex-1 overflow-y-auto p-4 mt-0 bg-[#0f1f38] min-h-0">
+          <TabsContent value="notebooks" className="flex-1 h-full overflow-y-auto p-4 mt-0 bg-[#0f1f38] min-h-0">
             <div className="flex items-center justify-between mb-3">
               <h4 className="text-xs font-medium text-gray-400">SAVED NOTEBOOKS</h4>
               {notebooks.length > 0 && (
@@ -1500,7 +1501,8 @@ export function MLNotebookIntegrated() {
           </div>
         </div>
 
-        <div className="flex-1 bg-[#0B1B34] overflow-y-auto scrollbar-thin scrollbar-track-[#1a2840] scrollbar-thumb-[#C21807] hover:scrollbar-thumb-[#C21807]/80">
+        {/* Notebook Content */}
+        <div className="flex-1 bg-[#0B1B34] h-[calc(100vh-72px)] overflow-y-auto">
           <div className="max-w-5xl mx-auto p-6 pb-12">
             {loading && cells.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20">
