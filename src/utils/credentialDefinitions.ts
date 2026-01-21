@@ -58,10 +58,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'slack-api',
     name: 'Slack API',
     category: 'Communication',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'Connect to Slack using Bot/User tokens',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'Access Token', key: 'accessToken', type: 'password', required: true },
     ]
   },
@@ -111,10 +111,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'twilio-api',
     name: 'Twilio API',
     category: 'Communication',
-    authType: 'Basic Auth',
+    authType: 'API Key',
     description: 'SMS, Voice, and Video communications',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'basic_auth', placeholder: 'basic_auth' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'Account SID', key: 'accountSid', type: 'text', required: true },
       { label: 'Auth Token', key: 'authToken', type: 'password', required: true },
     ]
@@ -141,7 +141,7 @@ export const credentialDefinitions: CredentialDefinition[] = [
     authType: 'Basic Auth',
     description: 'Send emails via SMTP protocol',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'basic_auth', placeholder: 'basic_auth' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'smtp', placeholder: 'smtp' },
       { label: 'Host', key: 'host', type: 'text', required: true },
       { label: 'Port', key: 'port', type: 'number', required: true, default: 587 },
       { label: 'Username', key: 'user', type: 'text', required: true },
@@ -172,10 +172,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'airtable-api',
     name: 'Airtable API',
     category: 'Productivity',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'Connect to Airtable bases and tables',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'API Key', key: 'apiKey', type: 'password', required: true },
       { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
@@ -199,10 +199,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'asana-api',
     name: 'Asana API',
     category: 'Productivity',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'Project management with Asana',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'Personal Access Token', key: 'accessToken', type: 'password', required: true },
     ]
   },
@@ -224,10 +224,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'monday-api',
     name: 'Monday.com API',
     category: 'Productivity',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'Connect to Monday.com workspaces',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'API Token', key: 'apiToken', type: 'password', required: true },
       { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
@@ -444,10 +444,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'openai',
     name: 'OpenAI',
     category: 'AI & ML',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'GPT models and AI services',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'API Key', key: 'apiKey', type: 'password', required: true },
       { label: 'Organization ID', key: 'organizationId', type: 'text', required: false },
     
@@ -458,10 +458,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'anthropic',
     name: 'Anthropic',
     category: 'AI & ML',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'Claude AI models',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'API Key', key: 'apiKey', type: 'password', required: true },
     ]
   },
@@ -470,10 +470,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'huggingface',
     name: 'HuggingFace API',
     category: 'AI & ML',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'Access HuggingFace models',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'API Token', key: 'apiKey', type: 'password', required: true },
     ]
   },
@@ -481,10 +481,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'groq',
     name: 'Groq',
     category: 'AI & ML',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'Groq AI inference',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'API Key', key: 'apiKey', type: 'password', required: true },
     ]
   },
@@ -503,10 +503,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'ollama',
     name: 'Ollama',
     category: 'AI & ML',
-    authType: 'Custom',
+    authType: 'API Key',
     description: 'Local AI model hosting',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'custom', placeholder: 'custom' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'Base URL', key: 'baseUrl', type: 'url', required: true },
     ]
   },
@@ -514,10 +514,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'mistral',
     name: 'Mistral AI',
     category: 'AI & ML',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'Mistral AI models and services',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'Credential Name', key: 'credential_name', type: 'text', required: true },
       { label: 'API Key', key: 'api_key', type: 'password', required: true },
     ],
@@ -548,10 +548,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'pipedrive-api',
     name: 'Pipedrive API',
     category: 'CRM',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'Pipedrive API with API token',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'Credential Name', key: 'credentialName', type: 'text', required: true },
       { label: 'API Token', key: 'apiToken', type: 'password', required: true },
       { label: 'Company Domain', key: 'companyDomain', type: 'text', required: false, placeholder: 'yourcompany.pipedrive.com' },
@@ -582,10 +582,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'salesforce-api',
     name: 'Salesforce API',
     category: 'CRM',
-    authType: 'OAuth2',
+    authType: 'API Key',
     description: 'Salesforce API authentication with JWT',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'oauth', placeholder: 'oauth' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'Credential Name', key: 'credentialName', type: 'text', required: true },
       { label: 'Client ID', key: 'clientId', type: 'text', required: true },
       { label: 'Username', key: 'username', type: 'text', required: true },
@@ -599,10 +599,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'hubspot-private-app',
     name: 'HubSpot Private App API',
     category: 'CRM',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'HubSpot Private App authentication',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'Credential Name', key: 'credential_name', type: 'text', required: true },
       { label: 'Access Token', key: 'access_token', type: 'password', required: true },
     ],
@@ -612,10 +612,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'hubspot-app-token',
     name: 'HubSpot App Token',
     category: 'CRM',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'HubSpot App Token authentication',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'Credential Name', key: 'credential_name', type: 'text', required: true },
       { label: 'App Token', key: 'app_token', type: 'password', required: true },
     ],
@@ -625,10 +625,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'hubspot-developer-api',
     name: 'HubSpot Developer API',
     category: 'CRM',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'HubSpot Developer API authentication',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'Credential Name', key: 'credential_name', type: 'text', required: true },
       { label: 'Access Token', key: 'access_token', type: 'password', required: true },
     ],
@@ -671,10 +671,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'home-assistant-api',
     name: 'Home Assistant API',
     category: 'Cloud Services',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'Home Assistant home automation platform',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'Credential Name', key: 'credential_name', type: 'text', required: true },
       { label: 'Access Token', key: 'access_token', type: 'password', required: true },
       { label: 'Base URL', key: 'base_url', type: 'url', required: true },
@@ -713,10 +713,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'bitbucket-api',
     name: 'Bitbucket API',
     category: 'Development',
-    authType: 'Basic Auth',
+    authType: 'API Key',
     description: 'Bitbucket repository management',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'basic_auth', placeholder: 'basic_auth' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'Credential Name', key: 'credentialName', type: 'text', required: true },
       { label: 'Username', key: 'username', type: 'text', required: true },
       { label: 'App Password', key: 'appPassword', type: 'password', required: true },
@@ -767,10 +767,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'intercom-api',
     name: 'Intercom API',
     category: 'Customer Support',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'Intercom customer messaging',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'Access Token', key: 'accessToken', type: 'password', required: true },
       { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]
@@ -779,10 +779,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'figma-api',
     name: 'Figma API',
     category: 'Design',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'Figma design tool API',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'Personal Access Token', key: 'accessToken', type: 'password', required: true },
     ]
   },
@@ -805,10 +805,10 @@ export const credentialDefinitions: CredentialDefinition[] = [
     id: 'facebook-graph',
     name: 'Facebook Graph API',
     category: 'Social Media',
-    authType: 'Bearer Token',
+    authType: 'API Key',
     description: 'Facebook Graph API',
     fields: [
-      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'bearer_token', placeholder: 'bearer_token' },
+      { label: 'Auth Type', key: 'auth_type', type: 'text', required: false, default: 'api_key', placeholder: 'api_key' },
       { label: 'Access Token', key: 'accessToken', type: 'password', required: true },
       { label: 'Redirect URL', key: 'redirectUri', type: 'url', required: true },
     ]

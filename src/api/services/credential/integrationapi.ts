@@ -79,6 +79,7 @@ export interface CredentialRequest {
   personal_access_token?: string;
   app_token?: string;
   bot_token?: string;
+  auth_token?: string;
   bearer_token?: string;
   private_key?: string;
   secret_key?: string;
@@ -111,6 +112,31 @@ export interface IntegrationRedirect {
   integration_name: string;
   redirect_uri: string;
   created_at: string;
+}
+
+export interface Credential {
+  id: string;
+  credential_name: string;
+  integration_name: string;
+  auth_type: string;
+  is_active: boolean;
+  is_valid: boolean;
+  created_at: string;
+  updated_at: string;
+  client_id?: string;
+  client_secret?: string;
+  scopes?: string;
+  redirect_uri?: string;
+  access_token?: string;
+  refresh_token?: string;
+  auth_token?: string;
+  api_token?: string;
+  [key: string]: any;
+}
+
+export interface GetCredentialsResponse {
+  credentials: Credential[];
+  total_count: number;
 }
 
 export const integrationApi = {
@@ -177,6 +203,28 @@ export const integrationApi = {
 
   /* -------- Credentials -------- */
 
+  async getCredentials(
+    config?: IntegrationApiConfig
+  ): Promise<GetCredentialsResponse> {
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/integrations/credentials`;
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Accept': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Get credentials failed (${response.status}): ${await response.text()}`
+      );
+    }
+
+    return await parseJsonSafe<GetCredentialsResponse>(response);
+  },
+
   async createCredential(
     credentialData: CredentialRequest,
     config?: IntegrationApiConfig
@@ -200,6 +248,80 @@ export const integrationApi = {
     }
 
     return await parseJsonSafe<CredentialResponse>(response);
+  },
+
+  async updateCredential(
+    credentialId: string,
+    credentialData: CredentialRequest,
+    config?: IntegrationApiConfig
+  ): Promise<{ message: string }> {
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/integrations/credentials/${credentialId}`;
+
+    const response = await fetch(url, {
+      method: 'PUT',
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(credentialData),
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Update credential failed (${response.status}): ${await response.text()}`
+      );
+    }
+
+    return await parseJsonSafe<{ message: string }>(response);
+  },
+
+  async deleteCredential(
+    credentialId: string,
+    config?: IntegrationApiConfig
+  ): Promise<{ message: string }> {
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/integrations/credentials/${credentialId}`;
+
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        'Accept': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Delete credential failed (${response.status}): ${await response.text()}`
+      );
+    }
+
+    return await parseJsonSafe<{ message: string }>(response);
+  },
+
+  async testCredential(
+    credentialId: string,
+    config?: IntegrationApiConfig
+  ): Promise<{ message: string; success?: boolean }> {
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/integrations/test`;
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ credential_id: credentialId }),
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Test credential failed (${response.status}): ${await response.text()}`
+      );
+    }
+
+    return await parseJsonSafe<{ message: string; success?: boolean }>(response);
   },
 
   /* -------- Integration Redirects -------- */
