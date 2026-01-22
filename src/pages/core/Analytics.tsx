@@ -354,6 +354,89 @@ type ETLSource = {
 // ETL response uses metadata extract response structure
 type ETLRunResponse = MetadataExtractResponse;
 
+/**
+ * Parse ETL error message and return user-friendly message
+ */
+function parseETLError(error: unknown): string {
+  let errorMessage = 'Unknown error occurred';
+  
+  if (error instanceof Error) {
+    errorMessage = error.message;
+  } else if (typeof error === 'string') {
+    errorMessage = error;
+  }
+  
+  // Try to parse JSON error response
+  try {
+    // Check if error message is a JSON string
+    const jsonMatch = errorMessage.match(/\{.*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      
+      // Extract detail field (common in FastAPI/backend errors)
+      if (parsed.detail) {
+        errorMessage = parsed.detail;
+      } else if (parsed.message) {
+        errorMessage = parsed.message;
+      } else if (parsed.error) {
+        errorMessage = parsed.error;
+      }
+    }
+  } catch {
+    // If JSON parsing fails, use the original message
+  }
+  
+  // Map common error patterns to user-friendly messages
+  const errorMappings: Array<{ pattern: RegExp; message: string }> = [
+    {
+      pattern: /Invalid host.*Host not in allowed connection types/i,
+      message: 'Invalid host address. Please enter a valid hostname or IP address (e.g., localhost, 192.168.1.1, or example.com).',
+    },
+    {
+      pattern: /connection.*refused/i,
+      message: 'Connection refused. Please check if the database server is running and the host/port are correct.',
+    },
+    {
+      pattern: /authentication.*failed|invalid.*password|password.*incorrect/i,
+      message: 'Authentication failed. Please verify your username and password are correct.',
+    },
+    {
+      pattern: /database.*does not exist|cannot connect to database/i,
+      message: 'Database not found. Please verify the database name is correct.',
+    },
+    {
+      pattern: /table.*does not exist|relation.*does not exist/i,
+      message: 'Table not found. Please verify the table name exists in the database.',
+    },
+    {
+      pattern: /timeout|timed out/i,
+      message: 'Connection timeout. Please check your network connection and try again.',
+    },
+    {
+      pattern: /network.*error|failed to fetch/i,
+      message: 'Network error. Please check your internet connection and try again.',
+    },
+    {
+      pattern: /SSL.*required|SSL connection/i,
+      message: 'SSL connection required. Please enable SSL in the connection settings.',
+    },
+    {
+      pattern: /port.*invalid|invalid.*port/i,
+      message: 'Invalid port number. Please enter a valid port number (e.g., 5432 for PostgreSQL, 3306 for MySQL).',
+    },
+  ];
+  
+  // Check if error matches any known pattern
+  for (const mapping of errorMappings) {
+    if (mapping.pattern.test(errorMessage)) {
+      return mapping.message;
+    }
+  }
+  
+  // Return the parsed error message (or original if parsing failed)
+  return errorMessage;
+}
+
 export function Analytics() {
   const [query, setQuery] = useState('');
   const [showResults, setShowResults] = useState(false);
@@ -1168,9 +1251,12 @@ export function Analytics() {
       toast.success(response.status === 'success' ? 'Metadata extracted successfully! You can now ask questions.' : 'ETL process completed.');
       setShowETLDialog(false);
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-      // Error logged via toast notification
-      toast.error(`Failed to run ETL: ${errorMessage}`);
+      // Parse error and show user-friendly message
+      const userFriendlyMessage = parseETLError(error);
+      toast.error('Failed to run ETL', {
+        description: userFriendlyMessage,
+        duration: 6000,
+      });
     } finally {
       setIsETLRunning(false);
     }
