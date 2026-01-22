@@ -18,19 +18,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '../../components/ui/dialog';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../../components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { credentialDefinitions, credentialCategories, CredentialDefinition } from '../../utils/credentialDefinitions';
-import { integrationApi, OAuthScope, CredentialRequest, CredentialResponse } from '../../api/services/credential/integrationapi';
+import { integrationApi, OAuthScope, CredentialRequest } from '../../api/services/credential/integrationapi';
 // Integration API connections removed
 // Placeholder types for compatibility
 interface IntegrationUrl {
@@ -51,8 +41,13 @@ interface IntegrationRedirect {
 interface BackendCredential {
   id: string | number;
   credential_name: string;
+  integration_name?: string;
   provider?: string;
+  auth_type?: string;
+  is_active?: boolean;
+  is_valid?: boolean;
   created_at?: string;
+  updated_at?: string;
   status?: 'active' | 'expired' | 'error';
   last_used?: string;
   [key: string]: any;
@@ -69,25 +64,16 @@ interface SavedCredential {
   data?: Record<string, any>;
 }
 
-// Placeholder types for removed API (to prevent type errors)
-interface OAuthCredentialRequest {
-  credential_name: string;
-  client_id: string;
-  client_secret: string;
-  oauth_scopes?: string;
-}
-
 export default function Integrations() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [selectedCredentialType, setSelectedCredentialType] = useState<CredentialDefinition | null>(null);
   const [editingCredential, setEditingCredential] = useState<SavedCredential | null>(null);
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [credentialToDelete, setCredentialToDelete] = useState<SavedCredential | null>(null);
   const [testingCredentialId, setTestingCredentialId] = useState<string | null>(null);
   const [integrationUrls, setIntegrationUrls] = useState<IntegrationUrl[]>([]);
   const [integrationRedirects, setIntegrationRedirects] = useState<IntegrationRedirect[]>([]);
+  const [isLoadingCredentials, setIsLoadingCredentials] = useState(true);
   
   // Saved credentials with state management
   const [savedCredentials, setSavedCredentials] = useState<SavedCredential[]>([]);
@@ -141,24 +127,30 @@ export default function Integrations() {
   // Fetch integration URLs, redirects, and credentials from backend
   useEffect(() => {
     const fetchIntegrationData = async () => {
+      setIsLoadingCredentials(true);
       try {
         // Fetch integration redirects from the API
         const redirects = await integrationApi.getIntegrationRedirects();
         setIntegrationRedirects(redirects);
         
+        // Fetch credentials from the API
+        const credentialsResponse = await integrationApi.getCredentials();
+        
+        // Extract credentials array from response
+        const credentials = credentialsResponse.credentials || [];
+        
         // API calls removed - integration service unavailable for other endpoints
-        const [urls, credentials, googleCredentials] = await Promise.all([
+        const [urls, googleCredentials] = await Promise.all([
           Promise.resolve([]), // getIntegrationUrls removed
-          Promise.resolve([]), // getAllCredentials removed
           Promise.resolve([]) // getAllGoogleCredentials removed
         ]);
         setIntegrationUrls(urls);
         
         // Map backend credentials to SavedCredential format
-        const mappedCredentials: SavedCredential[] = credentials.map((cred: BackendCredential, index: number) => {
-          // Try to find matching credential definition by provider or credential name
+        const mappedCredentials: SavedCredential[] = credentials.map((cred: any, index: number) => {
+          // Try to find matching credential definition by integration_name or credential name
           const credNameLower = (cred.credential_name || '').toLowerCase();
-          const providerLower = (cred.provider || '').toLowerCase();
+          const providerLower = (cred.integration_name || cred.provider || '').toLowerCase();
           
           // Map provider names to credential IDs
           const providerToCredentialId: Record<string, string> = {
@@ -248,8 +240,8 @@ export default function Integrations() {
           
           // Extract all fields that exist in the API response
           Object.keys(cred).forEach(key => {
-            // Skip metadata fields
-            if (['id', 'credential_name', 'created_at', 'last_used', 'status', 'provider'].includes(key)) {
+            // Skip metadata fields (but keep auth_type for form display)
+            if (['id', 'credential_name', 'integration_name', 'is_active', 'is_valid', 'created_at', 'updated_at', 'last_used', 'status', 'provider'].includes(key)) {
               return;
             }
             
@@ -257,17 +249,21 @@ export default function Integrations() {
             let formKey = key;
             
             // Handle field name mappings
-            if (key === 'secret_key') formKey = 'secretKey';
+            if (key === 'auth_type') formKey = 'auth_type'; // Keep auth_type as is
+            else if (key === 'secret_key') formKey = 'secretKey';
             else if (key === 'bot_token') formKey = 'botToken';
             else if (key === 'api_key') formKey = 'apiKey';
             else if (key === 'api_token') formKey = 'apiToken';
             else if (key === 'account_sid') formKey = 'accountSid';
-            else if (key === 'auth_token') formKey = 'authToken';
+            else if (key === 'auth_token') formKey = 'bearerToken';
+            else if (key === 'bearer_token') formKey = 'bearerToken';
             else if (key === 'client_id') formKey = 'clientId';
             else if (key === 'client_secret') formKey = 'clientSecret';
-            else if (key === 'oauth_scopes') formKey = 'scope';
+            else if (key === 'oauth_scopes' || key === 'scopes') formKey = 'scope';
             else if (key === 'access_token') formKey = 'accessToken';
+            else if (key === 'refresh_token') formKey = 'refreshToken';
             else if (key === 'personal_access_token') formKey = 'accessToken';
+            else if (key === 'redirect_uri') formKey = 'redirectUri';
             else if (key === 'user') formKey = 'user';
             else if (key === 'username') formKey = 'user'; // SMTP uses 'user' field
             else if (key === 'server') formKey = 'server';
@@ -288,11 +284,19 @@ export default function Integrations() {
             }
           });
           
-          // Build a unique ID per credential using provider + backend ID
+          // Build a unique ID per credential using integration_name + backend ID
           const uniqueIdParts = [
-            (cred.provider || 'credential').toString().toLowerCase(),
+            (cred.integration_name || cred.provider || 'credential').toString().toLowerCase(),
             cred.id?.toString() || `${Date.now()}-${index}`,
           ];
+
+          // Determine status based on is_active and is_valid flags
+          let status: 'active' | 'expired' | 'error' = 'active';
+          if (!cred.is_active) {
+            status = 'error';
+          } else if (cred.is_valid === false) {
+            status = 'expired';
+          }
 
           return {
             id: uniqueIdParts.join(':'),
@@ -300,8 +304,8 @@ export default function Integrations() {
             type: definition.id,
             definition: definition,
             createdAt: cred.created_at ? (cred.created_at.split('T')[0] || cred.created_at) : new Date().toISOString().split('T')[0],
-            lastUsed: cred.last_used ? (cred.last_used.split('T')[0] || cred.last_used) : undefined,
-            status: (cred.status as 'active' | 'expired' | 'error') || 'active',
+            lastUsed: cred.updated_at ? (cred.updated_at.split('T')[0] || cred.updated_at) : undefined,
+            status: status,
             data: Object.keys(credentialData).length > 0 ? credentialData : undefined
           };
         });
@@ -365,7 +369,7 @@ export default function Integrations() {
           const credentialData: Record<string, any> = {};
           
           Object.keys(cred).forEach(key => {
-            // Skip metadata fields
+            // Skip metadata fields (but keep auth_type for form display)
             if (['id', 'credential_name', 'created_at', 'last_used', 'status', 'provider', 'service_key'].includes(key)) {
               return;
             }
@@ -373,7 +377,8 @@ export default function Integrations() {
             // Map backend field names to form field names
             let formKey = key;
             
-            if (key === 'client_id') formKey = 'clientId';
+            if (key === 'auth_type') formKey = 'auth_type'; // Keep auth_type as is
+            else if (key === 'client_id') formKey = 'clientId';
             else if (key === 'client_secret') formKey = 'clientSecret';
             else if (key === 'oauth_scopes' || key === 'scopes') formKey = 'scope';
             
@@ -407,9 +412,11 @@ export default function Integrations() {
         
         setSavedCredentials(allCredentials);
       } catch (error) {
-        toast.error('Failed to load integration data', {
-          description: 'Some integration data may not be available'
+        toast.error('Failed to load credentials', {
+          description: error instanceof Error ? error.message : 'Some integration data may not be available'
         });
+      } finally {
+        setIsLoadingCredentials(false);
       }
     };
 
@@ -633,62 +640,157 @@ export default function Integrations() {
   };
 
   // Update existing credential
-  const handleUpdateCredential = (credentialData: { id: string; name: string; data: Record<string, any> }) => {
-    setSavedCredentials(prev => prev.map(cred => 
-      cred.id === credentialData.id 
-        ? { ...cred, name: credentialData.name, data: credentialData.data || cred.data || {} }
-        : cred
-    ));
-    toast.success('Credential updated successfully', {
-      description: `${credentialData.name} has been updated.`
-    });
+  const handleUpdateCredential = async (credentialData: { id: string; name: string; type: string; data: Record<string, any> }) => {
+    try {
+      // Extract the actual credential ID from the composite ID
+      // Format: "provider:uuid" or "google:provider:uuid"
+      const idParts = credentialData.id.split(':');
+      const credentialId = idParts[idParts.length - 1]; // Get the last part (UUID)
+
+      // Find the credential definition
+      const definition = credentialDefinitions.find(c => c.id === credentialData.type);
+      if (!definition) {
+        throw new Error('Credential type not found');
+      }
+
+      // Map form data to API request format
+      const credentialRequest: CredentialRequest = {
+        credential_name: definition.name,
+        integration_name: credentialData.name,
+        auth_type: credentialData.data.auth_type || definition.authType.toLowerCase(),
+        is_active: true,
+      };
+
+      // Map form fields to API fields
+      const formData = credentialData.data;
+      if (formData.clientId) credentialRequest.client_id = formData.clientId;
+      if (formData.clientSecret) credentialRequest.client_secret = formData.clientSecret;
+      if (formData.redirectUri || formData.redirect_uri) {
+        credentialRequest.redirect_uri = formData.redirectUri || formData.redirect_uri;
+      }
+      if (formData.authorizationUrl) credentialRequest.authorization_url = formData.authorizationUrl;
+      if (formData.tokenUrl) credentialRequest.token_url = formData.tokenUrl;
+      if (formData.scope) credentialRequest.scopes = formData.scope;
+      if (formData.environment) credentialRequest.environment = formData.environment;
+      if (formData.data_center) credentialRequest.data_center = formData.data_center;
+      if (formData.apiKey) credentialRequest.api_key = formData.apiKey;
+      if (formData.apiToken) credentialRequest.api_token = formData.apiToken;
+      if (formData.accessToken) credentialRequest.access_token = formData.accessToken;
+      if (formData.bearerToken) credentialRequest.bearer_token = formData.bearerToken;
+      if (formData.botToken) credentialRequest.bot_token = formData.botToken;
+      if (formData.secretKey) credentialRequest.secret_key = formData.secretKey;
+      if (formData.accountSid) credentialRequest.account_sid = formData.accountSid;
+      if (formData.organizationId) credentialRequest.organization_id = formData.organizationId;
+      if (formData.baseUrl) credentialRequest.base_url = formData.baseUrl;
+      if (formData.companyDomain) credentialRequest.base_url = `https://${formData.companyDomain}`;
+      if (formData.host) credentialRequest.smtp_host = formData.host;
+      if (formData.port) credentialRequest.smtp_port = formData.port;
+      if (formData.user) credentialRequest.username = formData.user;
+      if (formData.password) credentialRequest.encrypted_password = formData.password;
+      if (formData.refreshToken) credentialRequest.refresh_token = formData.refreshToken;
+      if (formData.appToken) credentialRequest.app_token = formData.appToken;
+      if (formData.personalAccessToken) credentialRequest.personal_access_token = formData.personalAccessToken;
+
+      // Call the update API
+      await integrationApi.updateCredential(credentialId, credentialRequest);
+      
+      toast.success('Credential updated successfully', {
+        description: `${credentialData.name} has been updated.`
+      });
+
+      // Refresh credentials from backend to get latest data
+      const credentialsResponse = await integrationApi.getCredentials();
+      const credentials = credentialsResponse.credentials || [];
+      
+      // Re-map credentials (simplified version - just update the list)
+      const updatedCredentials = savedCredentials.map(savedCred => {
+        const backendCred = credentials.find((c: any) => {
+          const backendId = c.id?.toString();
+          const savedIdParts = savedCred.id.split(':');
+          const savedId = savedIdParts[savedIdParts.length - 1];
+          return backendId === savedId;
+        });
+        
+        if (backendCred && savedCred.id === credentialData.id) {
+          // Update with latest data from backend
+          const credentialData: Record<string, any> = {};
+          Object.keys(backendCred).forEach((key: string) => {
+            if (['id', 'credential_name', 'integration_name', 'is_active', 'is_valid', 'created_at', 'updated_at', 'last_used', 'status', 'provider'].includes(key)) {
+              return;
+            }
+            
+            let formKey = key;
+            if (key === 'auth_type') formKey = 'auth_type';
+            else if (key === 'client_id') formKey = 'clientId';
+            else if (key === 'client_secret') formKey = 'clientSecret';
+            else if (key === 'oauth_scopes' || key === 'scopes') formKey = 'scope';
+            
+            const value = (backendCred as any)[key];
+            if (value !== null && value !== undefined && value !== '') {
+              credentialData[formKey] = value;
+            }
+          });
+          
+          return { ...savedCred, data: credentialData };
+        }
+        return savedCred;
+      });
+      
+      setSavedCredentials(updatedCredentials);
+    } catch (error) {
+      toast.error('Failed to update credential', {
+        description: error instanceof Error ? error.message : 'An unexpected error occurred.'
+      });
+    }
   };
 
   // Delete credential
-  const handleDeleteCredential = (credential: SavedCredential) => {
-    setCredentialToDelete(credential);
-    setDeleteDialogOpen(true);
+  const handleDeleteCredential = async (credential: SavedCredential) => {
+    try {
+      // Extract the actual credential ID from the composite ID
+      // Format: "provider:uuid" or "google:provider:uuid"
+      const idParts = credential.id.split(':');
+      const credentialId = idParts[idParts.length - 1]; // Get the last part (UUID)
+
+      // Call the delete API
+      await integrationApi.deleteCredential(credentialId);
+
+      // Remove from local state
+      setSavedCredentials(prev => prev.filter(cred => cred.id !== credential.id));
+      
+      toast.success('Credential deleted', {
+        description: `${credential.name} has been removed successfully.`
+      });
+    } catch (error) {
+      toast.error('Failed to delete credential', {
+        description: error instanceof Error ? error.message : 'An unexpected error occurred.'
+      });
+    }
   };
 
-  const confirmDeleteCredential = () => {
-    if (!credentialToDelete) return;
-
-    setSavedCredentials(prev => prev.filter(cred => cred.id !== credentialToDelete.id));
-    toast.success('Credential deleted', {
-      description: `${credentialToDelete.name} has been removed.`
-    });
-    setDeleteDialogOpen(false);
-    setCredentialToDelete(null);
-  };
-
-  // Test connection - All API connections removed
+  // Test connection
   const handleTestConnection = async (credential: SavedCredential) => {
     setTestingCredentialId(credential.id);
     
-    toast.error('Integration API unavailable', {
-      description: `Credential testing for ${credential.name} is not available. All integration API connections have been removed.`
-    });
-    
-    setTestingCredentialId(null);
-    return;
-    /* All test credential API calls have been removed - unreachable code deleted */
-  };
+    try {
+      // Extract the actual credential ID from the composite ID
+      // Format: "provider:uuid" or "google:provider:uuid"
+      const idParts = credential.id.split(':');
+      const credentialId = idParts[idParts.length - 1]; // Get the last part (UUID)
 
-  // Duplicate credential
-  const handleDuplicateCredential = (credential: SavedCredential) => {
-    const newCredential: SavedCredential = {
-      ...credential,
-      id: Date.now().toString(),
-      name: `${credential.name} (Copy)`,
-      createdAt: new Date().toISOString().split('T')[0],
-      lastUsed: undefined,
-      status: 'active'
-    };
-
-    setSavedCredentials(prev => [...prev, newCredential]);
-    toast.success('Credential duplicated', {
-      description: `Created a copy of ${credential.name}.`
-    });
+      // Call the test API
+      const response = await integrationApi.testCredential(credentialId);
+      
+      toast.success('Connection test successful', {
+        description: response.message || `${credential.name} is working correctly.`
+      });
+    } catch (error) {
+      toast.error('Connection test failed', {
+        description: error instanceof Error ? error.message : 'Please check your credentials and try again.'
+      });
+    } finally {
+      setTestingCredentialId(null);
+    }
   };
 
   // Edit credential
@@ -837,7 +939,7 @@ export default function Integrations() {
         
         // Extract all fields that exist in the API response
         Object.keys(cred).forEach(key => {
-          // Skip metadata fields
+          // Skip metadata fields (but keep auth_type for form display)
           if (['id', 'credential_name', 'created_at', 'last_used', 'status', 'provider'].includes(key)) {
             return;
           }
@@ -846,7 +948,8 @@ export default function Integrations() {
           let formKey = key;
           
           // Handle field name mappings
-          if (key === 'secret_key') formKey = 'secretKey';
+          if (key === 'auth_type') formKey = 'auth_type'; // Keep auth_type as is
+          else if (key === 'secret_key') formKey = 'secretKey';
           else if (key === 'bot_token') formKey = 'botToken';
           else if (key === 'api_key') formKey = 'apiKey';
           else if (key === 'api_token') formKey = 'apiToken';
@@ -954,7 +1057,7 @@ export default function Integrations() {
         const credentialData: Record<string, any> = {};
         
         Object.keys(cred).forEach(key => {
-          // Skip metadata fields
+          // Skip metadata fields (but keep auth_type for form display)
           if (['id', 'credential_name', 'created_at', 'last_used', 'status', 'provider', 'service_key'].includes(key)) {
             return;
           }
@@ -962,7 +1065,8 @@ export default function Integrations() {
           // Map backend field names to form field names
           let formKey = key;
           
-          if (key === 'client_id') formKey = 'clientId';
+          if (key === 'auth_type') formKey = 'auth_type'; // Keep auth_type as is
+          else if (key === 'client_id') formKey = 'clientId';
           else if (key === 'client_secret') formKey = 'clientSecret';
           else if (key === 'oauth_scopes' || key === 'scopes') formKey = 'scope';
           
@@ -1232,7 +1336,12 @@ export default function Integrations() {
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
               <h2 className="text-gray-900 mb-4">My Credentials ({savedCredentials.length})</h2>
               
-              {savedCredentials.length === 0 ? (
+              {isLoadingCredentials ? (
+                <div className="text-center py-12">
+                  <RefreshCw className="w-12 h-12 text-gray-300 mx-auto mb-3 animate-spin" />
+                  <p className="text-gray-500">Loading credentials...</p>
+                </div>
+              ) : savedCredentials.length === 0 ? (
                 <div className="text-center py-12">
                   <Key className="w-12 h-12 text-gray-300 mx-auto mb-3" />
                   <p className="text-gray-500">No credentials yet. Click "New Credential" to add one.</p>
@@ -1262,13 +1371,6 @@ export default function Integrations() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Badge className={
-                          cred.status === 'active' ? 'bg-green-500/10 text-green-600 border-green-500/20' :
-                          cred.status === 'expired' ? 'bg-yellow-500/10 text-yellow-600 border-yellow-500/20' :
-                          'bg-red-500/10 text-red-600 border-red-500/20'
-                        }>
-                          {cred.status}
-                        </Badge>
                         <Button 
                           variant="outline" 
                           size="sm"
@@ -1377,26 +1479,6 @@ export default function Integrations() {
           </div>
         </div>
 
-        {/* Delete Confirmation Dialog */}
-        <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete Credential</AlertDialogTitle>
-              <AlertDialogDescription>
-                Are you sure you want to delete "{credentialToDelete?.name}"? This action cannot be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={confirmDeleteCredential}
-                className="bg-red-600 hover:bg-red-700"
-              >
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
     </div>
   );
 }
@@ -1424,6 +1506,7 @@ function CredentialForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [oauthScopes, setOauthScopes] = useState<OAuthScope[]>([]);
   const [loadingScopes, setLoadingScopes] = useState(false);
+  const [testingConnection, setTestingConnection] = useState(false);
 
   // Initialize form data from editingCredential when editing (use API data, not defaults)
   useEffect(() => {
@@ -1633,7 +1716,7 @@ function CredentialForm({
       'OAuth2': 'oauth',
       'OAuth': 'oauth',
       'API Key': 'api_key',
-      'Basic Auth': 'api_key',
+      'Basic Auth': 'basic_auth',
       'Bearer Token': 'api_key',
       'JWT': 'jwt',
       'SMTP': 'smtp',
@@ -1670,15 +1753,20 @@ function CredentialForm({
       if (formData.apiKey) credentialRequest.api_key = formData.apiKey;
       if (formData.apiToken) credentialRequest.api_token = formData.apiToken;
       if (formData.accessToken) credentialRequest.access_token = formData.accessToken;
+      if (formData.bearerToken) credentialRequest.auth_token = formData.bearerToken;
       if (formData.botToken) credentialRequest.bot_token = formData.botToken;
       if (formData.secretKey) credentialRequest.secret_key = formData.secretKey;
       if (formData.accountSid) credentialRequest.account_sid = formData.accountSid;
       if (formData.organizationId) credentialRequest.organization_id = formData.organizationId;
       if (formData.baseUrl) credentialRequest.base_url = formData.baseUrl;
+      if (formData.companyDomain) credentialRequest.base_url = `https://${formData.companyDomain}`;
       if (formData.host) credentialRequest.smtp_host = formData.host;
       if (formData.port) credentialRequest.smtp_port = formData.port;
       if (formData.user) credentialRequest.username = formData.user;
       if (formData.password) credentialRequest.encrypted_password = formData.password;
+      if (formData.refreshToken) credentialRequest.refresh_token = formData.refreshToken;
+      if (formData.appToken) credentialRequest.app_token = formData.appToken;
+      if (formData.personalAccessToken) credentialRequest.personal_access_token = formData.personalAccessToken;
 
       const response = await integrationApi.createCredential(credentialRequest);
       
@@ -1774,44 +1862,73 @@ function CredentialForm({
       return;
     }
 
+    setTestingConnection(true);
     try {
-      // Map form data to API request format for testing
-      const credentialRequest: CredentialRequest = {
-        credential_name: credential.name,
-        integration_name: credentialName + '_test',
-        auth_type: getAuthTypeValue(),
-        is_active: false, // Test credentials are not active
-      };
+      // If editing an existing credential, test it directly
+      if (editingCredential) {
+        // Extract the actual credential ID from the composite ID
+        const idParts = editingCredential.id.split(':');
+        const credentialId = idParts[idParts.length - 1]; // Get the last part (UUID)
 
-      // Map form fields to API fields
-      if (formData.clientId) credentialRequest.client_id = formData.clientId;
-      if (formData.clientSecret) credentialRequest.client_secret = formData.clientSecret;
-      if (formData.redirectUri || formData.redirect_uri) {
-        credentialRequest.redirect_uri = formData.redirectUri || formData.redirect_uri;
+        // Call the test API
+        const response = await integrationApi.testCredential(credentialId);
+        
+        toast.success('Connection test successful', {
+          description: response.message || 'Your credentials are valid and working.'
+        });
+      } else {
+        // For new credentials, create a temporary test credential first
+        const credentialRequest: CredentialRequest = {
+          credential_name: credential.name,
+          integration_name: credentialName + '_test',
+          auth_type: getAuthTypeValue(),
+          is_active: false, // Test credentials are not active
+        };
+
+        // Map form fields to API fields
+        if (formData.clientId) credentialRequest.client_id = formData.clientId;
+        if (formData.clientSecret) credentialRequest.client_secret = formData.clientSecret;
+        if (formData.redirectUri || formData.redirect_uri) {
+          credentialRequest.redirect_uri = formData.redirectUri || formData.redirect_uri;
+        }
+        if (formData.scope) credentialRequest.scopes = formData.scope;
+        if (formData.apiKey) credentialRequest.api_key = formData.apiKey;
+        if (formData.apiToken) credentialRequest.api_token = formData.apiToken;
+        if (formData.accessToken) credentialRequest.access_token = formData.accessToken;
+        if (formData.bearerToken) credentialRequest.auth_token = formData.bearerToken;
+        if (formData.botToken) credentialRequest.bot_token = formData.botToken;
+        if (formData.secretKey) credentialRequest.secret_key = formData.secretKey;
+        if (formData.accountSid) credentialRequest.account_sid = formData.accountSid;
+        if (formData.organizationId) credentialRequest.organization_id = formData.organizationId;
+        if (formData.baseUrl) credentialRequest.base_url = formData.baseUrl;
+        if (formData.companyDomain) credentialRequest.base_url = `https://${formData.companyDomain}`;
+        if (formData.host) credentialRequest.smtp_host = formData.host;
+        if (formData.port) credentialRequest.smtp_port = formData.port;
+        if (formData.user) credentialRequest.username = formData.user;
+        if (formData.password) credentialRequest.encrypted_password = formData.password;
+        if (formData.refreshToken) credentialRequest.refresh_token = formData.refreshToken;
+        if (formData.appToken) credentialRequest.app_token = formData.appToken;
+        if (formData.personalAccessToken) credentialRequest.personal_access_token = formData.personalAccessToken;
+
+        // Create temporary test credential
+        const createResponse = await integrationApi.createCredential(credentialRequest);
+        
+        // Test the newly created credential
+        const testResponse = await integrationApi.testCredential(createResponse.credential_id);
+        
+        // Delete the test credential after testing
+        await integrationApi.deleteCredential(createResponse.credential_id);
+        
+        toast.success('Connection test successful', {
+          description: testResponse.message || 'Your credentials are valid and working.'
+        });
       }
-      if (formData.scope) credentialRequest.scopes = formData.scope;
-      if (formData.apiKey) credentialRequest.api_key = formData.apiKey;
-      if (formData.apiToken) credentialRequest.api_token = formData.apiToken;
-      if (formData.accessToken) credentialRequest.access_token = formData.accessToken;
-      if (formData.botToken) credentialRequest.bot_token = formData.botToken;
-      if (formData.secretKey) credentialRequest.secret_key = formData.secretKey;
-      if (formData.accountSid) credentialRequest.account_sid = formData.accountSid;
-      if (formData.organizationId) credentialRequest.organization_id = formData.organizationId;
-      if (formData.baseUrl) credentialRequest.base_url = formData.baseUrl;
-      if (formData.host) credentialRequest.smtp_host = formData.host;
-      if (formData.port) credentialRequest.smtp_port = formData.port;
-      if (formData.user) credentialRequest.username = formData.user;
-      if (formData.password) credentialRequest.encrypted_password = formData.password;
-
-      const response = await integrationApi.createCredential(credentialRequest);
-      
-      toast.success('Connection test successful', {
-        description: 'Your credentials are valid and working.'
-      });
     } catch (error) {
       toast.error('Connection test failed', {
         description: error instanceof Error ? error.message : 'Please check your credentials and try again.'
       });
+    } finally {
+      setTestingConnection(false);
     }
   };
 
@@ -2020,10 +2137,20 @@ function CredentialForm({
         <Button
           variant="outline"
           onClick={handleTestConnection}
+          disabled={testingConnection}
           className="flex-1 border-blue-500 text-blue-600 hover:bg-blue-50"
         >
-          <CheckCircle className="w-4 h-4 mr-2" />
-          Test Connection
+          {testingConnection ? (
+            <>
+              <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+              Testing...
+            </>
+          ) : (
+            <>
+              <CheckCircle className="w-4 h-4 mr-2" />
+              Test Connection
+            </>
+          )}
         </Button>
         <Button
           onClick={handleSave}
