@@ -3,6 +3,13 @@ import { Play, MoreVertical, Trash2, ChevronDown, ChevronUp, Copy, Clock } from 
 import { Button } from '../../ui/button';
 import { copyToClipboard } from '../../../utils/clipboard';
 
+interface ImageData {
+  type: string;
+  data: string;
+  width?: number;
+  height?: number;
+}
+
 interface NotebookCellProps {
   id: string;
   type: 'code' | 'markdown';
@@ -16,6 +23,7 @@ interface NotebookCellProps {
   isRunning?: boolean;
   inputValue?: string;
   onInputChange?: (value: string) => void;
+  images?: ImageData[];
 }
 
 export function NotebookCell({
@@ -31,6 +39,7 @@ export function NotebookCell({
   isRunning = false,
   inputValue: externalInputValue = '',
   onInputChange,
+  images,
 }: NotebookCellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [localContent, setLocalContent] = useState(content);
@@ -211,7 +220,7 @@ export function NotebookCell({
             )}
 
             {/* Cell Output */}
-            {output && (
+            {(output || images) && (
               <div className="border-t border-[#2a3441]">
                 <div className="relative overflow-hidden">
                   <div className="absolute left-0 top-0 bottom-0 w-12 bg-[#0f1621] border-r border-[#2a3441] flex items-start justify-center pt-3 z-10">
@@ -219,7 +228,38 @@ export function NotebookCell({
                   </div>
                   <div className="pl-14 overflow-hidden">
                     <div className="p-4 text-sm text-gray-300 font-mono bg-[#0f1621] max-h-[500px] overflow-y-auto">
-                      <pre className="whitespace-pre-wrap m-0">{output}</pre>
+                      {/* Display images if available */}
+                      {images && images.length > 0 && (
+                        <div className="mb-4 space-y-4">
+                          {images.map((img, index) => {
+                            // Handle base64 image data
+                            const imageSrc = img.data.startsWith('data:')
+                              ? img.data
+                              : `data:${img.type};base64,${img.data}`;
+                            
+                            return (
+                              <div key={index} className="flex justify-center">
+                                <img
+                                  src={imageSrc}
+                                  alt={`Output image ${index + 1}`}
+                                  style={{
+                                    maxWidth: '100%',
+                                    height: 'auto',
+                                    ...(img.width && img.height
+                                      ? { width: `${img.width}px`, height: `${img.height}px` }
+                                      : {}),
+                                  }}
+                                  className="rounded border border-[#2a3441]"
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {/* Display text output if available */}
+                      {output && (
+                        <pre className="whitespace-pre-wrap m-0">{output}</pre>
+                      )}
                     </div>
                   </div>
                 </div>

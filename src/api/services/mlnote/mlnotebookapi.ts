@@ -282,11 +282,12 @@ export const mlNotebookApi = {
   /* -------- Cells -------- */
 
   async deleteCell(
+    sessionId: string,
     cellId: string | number,
     config?: MLNotebookApiConfig
   ): Promise<{ success?: boolean; message?: string }> {
     const base = await resolveBaseUrl(config);
-    const url = `${base}/api/cell/${cellId}`;
+    const url = `${base}/api/cell/${sessionId}/${cellId}`;
 
     const response = await fetch(url, {
       method: 'DELETE',
