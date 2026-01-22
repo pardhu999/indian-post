@@ -6,7 +6,7 @@ metadata:
 spec:
   scaleTargetRef:
     name: india-post-frontend
-  minReplicaCount: 0
+  minReplicaCount: 1
   maxReplicaCount: 5
   triggers:
   - type: cpu

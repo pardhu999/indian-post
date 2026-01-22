@@ -21,6 +21,9 @@ FROM nginx:alpine
 # Copy built application
 COPY --from=builder /app/dist /usr/share/nginx/html
 
+# Copy nginx config for SPA routing
+RUN echo 'server { listen 3000; root /usr/share/nginx/html; index index.html; location / { try_files $uri $uri/ @fallback; } location @fallback { rewrite ^.*$ /index.html last; } }' > /etc/nginx/conf.d/default.conf
+
 # Expose port
 EXPOSE 3000
 
