@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Plus, Key, Shield, Database, Cloud, Zap, Mail, MessageSquare, CreditCard, Users, BarChart3, Code, Lock, Package, Settings, Filter, Edit2, Trash2, RefreshCw, Download, Upload, CheckCircle } from 'lucide-react';
+import { Search, Plus, Key, Shield, Database, Cloud, Zap, Mail, MessageSquare, CreditCard, Users, BarChart3, Code, Lock, Package, Settings, Filter, Edit2, Trash2, RefreshCw, Download, Upload } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
@@ -64,13 +64,159 @@ interface SavedCredential {
   data?: Record<string, any>;
 }
 
+// Helper to extract a readable backend error message from API errors
+function extractApiErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    const msg = error.message || '';
+
+    // Try to find a JSON payload at the end of the message
+    const jsonMatch = msg.match(/\{[\s\S]*\}$/);
+    if (jsonMatch) {
+      try {
+        const parsed = JSON.parse(jsonMatch[0]);
+
+        // Common FastAPI-style error shape: { detail: { message: "..."} }
+        if (parsed.detail) {
+          if (typeof parsed.detail === 'string') {
+            return parsed.detail;
+          }
+          if (typeof parsed.detail === 'object') {
+            if (parsed.detail.message) {
+              return String(parsed.detail.message);
+            }
+            if (parsed.detail.error) {
+              return String(parsed.detail.error);
+            }
+          }
+        }
+
+        // Generic message field
+        if (parsed.message) {
+          return String(parsed.message);
+        }
+      } catch {
+        // Ignore JSON parse errors and fall through
+      }
+    }
+
+    // Fallback to the original Error message (without JSON noise if possible)
+    const colonIndex = msg.indexOf(': {');
+    if (colonIndex !== -1) {
+      return msg.slice(0, colonIndex).trim();
+    }
+
+    return msg;
+  }
+
+  return 'An unexpected error occurred.';
+}
+
+// Map a credential definition ID to the backend integration_name
+// This controls:
+// - What we POST as `integration_name`
+// - The default credential name/placeholder in the UI
+function getIntegrationBackendName(credentialTypeId: string): string | null {
+  const directMap: Record<string, string> = {
+    // Google and Gmail
+    'gmail-oauth2': 'google',
+    'google-oauth2': 'google',
+    'google-drive-oauth2': 'google',
+    'google-sheets-oauth2': 'google',
+    'google-calendar-oauth2': 'google',
+    'google-docs-oauth2': 'google',
+    'google-slides-oauth2': 'google',
+    'google-bigquery-oauth2': 'google',
+    'google-nlp-oauth2': 'google',
+    'google-firestore-oauth2': 'google',
+    'google-admin-oauth2': 'google',
+    'google-business-oauth2': 'google',
+    'google-perspective-oauth2': 'google',
+    'google-analytics-oauth2': 'google',
+    'google-contacts-oauth2': 'google',
+    'google-tasks-oauth2': 'google',
+
+    // OpenAI
+    'openai': 'openai',
+
+    // Microsoft family
+    'outlook-mail-oauth2': 'microsoft',
+    'outlook-calendar-oauth2': 'microsoft',
+    'onedrive-oauth2': 'microsoft',
+    'microsoft-word-oauth2': 'microsoft',
+    'microsoft-excel-oauth2': 'microsoft',
+    'microsoft-teams-oauth2': 'microsoft',
+    'microsoft-tasks-oauth2': 'microsoft',
+    'sharepoint-oauth2': 'microsoft',
+
+    // Telegram
+    'telegram-api': 'telegram',
+
+    // Slack
+    'slack-api': 'slack_api',
+
+    // Notion
+    'notion-oauth2': 'notion_api',
+
+    // Pipedrive
+    'pipedrive-api': 'pipedrive_api',
+    'pipedrive-oauth2': 'pipedrive_api',
+
+    // Monday
+    'monday-api': 'monday_api',
+    'monday-oauth2': 'monday_api',
+
+    // Salesforce
+    'salesforce-api': 'salesforce_api',
+    'salesforce-oauth2': 'salesforce_api',
+
+    // Home Assistant
+    'home-assistant-api': 'homeassistant',
+
+    // HubSpot
+    'hubspot-private-app': 'hubspot_api',
+    'hubspot-app-token': 'hubspot_api',
+    'hubspot-developer-api': 'hubspot_api',
+    'hubspot-oauth2': 'hubspot_api',
+
+    // Git providers
+    'github-api': 'github_api',
+    'gitlab-api': 'gitlab_api',
+    'bitbucket-api': 'bitbucket_api',
+
+    // Discord
+    'discord-oauth2': 'discord',
+    'discord-bot': 'discord',
+
+    // SMTP
+    'smtp': 'smtp',
+  };
+
+  if (directMap[credentialTypeId]) {
+    return directMap[credentialTypeId];
+  }
+
+  // Generic fallbacks by family if explicit mapping is missing
+  if (credentialTypeId.startsWith('google-')) {
+    return 'google';
+  }
+  if (
+    credentialTypeId.includes('outlook-') ||
+    credentialTypeId.includes('onedrive') ||
+    credentialTypeId.startsWith('microsoft-') ||
+    credentialTypeId.startsWith('sharepoint-')
+  ) {
+    return 'microsoft';
+  }
+
+  return null;
+}
+
 export default function Integrations() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [selectedCredentialType, setSelectedCredentialType] = useState<CredentialDefinition | null>(null);
   const [editingCredential, setEditingCredential] = useState<SavedCredential | null>(null);
-  const [testingCredentialId, setTestingCredentialId] = useState<string | null>(null);
   const [integrationUrls, setIntegrationUrls] = useState<IntegrationUrl[]>([]);
   const [integrationRedirects, setIntegrationRedirects] = useState<IntegrationRedirect[]>([]);
   const [isLoadingCredentials, setIsLoadingCredentials] = useState(true);
@@ -300,7 +446,8 @@ export default function Integrations() {
 
           return {
             id: uniqueIdParts.join(':'),
-            name: cred.credential_name || 'Unnamed Credential',
+            // Prefer user-facing integration_name as the display name, fall back to credential_name
+            name: cred.integration_name || cred.credential_name || 'Unnamed Credential',
             type: definition.id,
             definition: definition,
             createdAt: cred.created_at ? (cred.created_at.split('T')[0] || cred.created_at) : new Date().toISOString().split('T')[0],
@@ -397,7 +544,8 @@ export default function Integrations() {
 
           return {
             id: uniqueIdParts.join(':'),
-            name: cred.credential_name || 'Unnamed Google Credential',
+            // Prefer integration_name (if provided) as the display name
+            name: (cred as any).integration_name || cred.credential_name || 'Unnamed Google Credential',
             type: definition.id,
             definition: definition,
             createdAt: cred.created_at ? (cred.created_at.split('T')[0] || cred.created_at) : new Date().toISOString().split('T')[0],
@@ -653,10 +801,14 @@ export default function Integrations() {
         throw new Error('Credential type not found');
       }
 
+      // Determine backend integration_name based on credential type
+      const backendIntegrationName =
+        getIntegrationBackendName(definition.id) || credentialData.name;
+
       // Map form data to API request format
       const credentialRequest: CredentialRequest = {
         credential_name: definition.name,
-        integration_name: credentialData.name,
+        integration_name: backendIntegrationName,
         auth_type: credentialData.data.auth_type || definition.authType.toLowerCase(),
         is_active: true,
       };
@@ -739,7 +891,7 @@ export default function Integrations() {
       setSavedCredentials(updatedCredentials);
     } catch (error) {
       toast.error('Failed to update credential', {
-        description: error instanceof Error ? error.message : 'An unexpected error occurred.'
+        description: extractApiErrorMessage(error)
       });
     }
   };
@@ -763,33 +915,8 @@ export default function Integrations() {
       });
     } catch (error) {
       toast.error('Failed to delete credential', {
-        description: error instanceof Error ? error.message : 'An unexpected error occurred.'
+        description: extractApiErrorMessage(error)
       });
-    }
-  };
-
-  // Test connection
-  const handleTestConnection = async (credential: SavedCredential) => {
-    setTestingCredentialId(credential.id);
-    
-    try {
-      // Extract the actual credential ID from the composite ID
-      // Format: "provider:uuid" or "google:provider:uuid"
-      const idParts = credential.id.split(':');
-      const credentialId = idParts[idParts.length - 1]; // Get the last part (UUID)
-
-      // Call the test API
-      const response = await integrationApi.testCredential(credentialId);
-      
-      toast.success('Connection test successful', {
-        description: response.message || `${credential.name} is working correctly.`
-      });
-    } catch (error) {
-      toast.error('Connection test failed', {
-        description: error instanceof Error ? error.message : 'Please check your credentials and try again.'
-      });
-    } finally {
-      setTestingCredentialId(null);
     }
   };
 
@@ -1374,18 +1501,6 @@ export default function Integrations() {
                         <Button 
                           variant="outline" 
                           size="sm"
-                          onClick={() => handleTestConnection(cred)}
-                          disabled={testingCredentialId === cred.id}
-                          className="hover:border-[#C21807] hover:text-[#C21807]">
-                          {testingCredentialId === cred.id ? (
-                            <><RefreshCw className="w-3 h-3 mr-1 animate-spin" /> Testing</>
-                          ) : (
-                            <><CheckCircle className="w-3 h-3 mr-1" /> Test</>
-                          )}
-                        </Button>
-                        <Button 
-                          variant="outline" 
-                          size="sm"
                           onClick={() => handleEditCredential(cred)}
                           className="hover:border-[#C21807] hover:text-[#C21807]">
                           <Edit2 className="w-3 h-3 mr-1" /> Edit
@@ -1501,12 +1616,17 @@ function CredentialForm({
   onClose: () => void;
   onSave: (data: { name: string; type: string; data: Record<string, any> }) => void; 
 }) {
+  // Backend canonical integration name (e.g. "google", "openai", "microsoft")
+  const backendIntegrationName = getIntegrationBackendName(credential.id);
+  const defaultIntegrationName = backendIntegrationName || credential.name;
+
   const [formData, setFormData] = useState<Record<string, any>>({});
-  const [credentialName, setCredentialName] = useState(editingCredential?.name || '');
+  const [credentialName, setCredentialName] = useState(
+    editingCredential?.name || defaultIntegrationName || ''
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [oauthScopes, setOauthScopes] = useState<OAuthScope[]>([]);
   const [loadingScopes, setLoadingScopes] = useState(false);
-  const [testingConnection, setTestingConnection] = useState(false);
 
   // Initialize form data from editingCredential when editing (use API data, not defaults)
   useEffect(() => {
@@ -1738,7 +1858,8 @@ function CredentialForm({
       // Map form data to API request format
       const credentialRequest: CredentialRequest = {
         credential_name: credential.name,
-        integration_name: credentialName,
+        // Always send backend canonical integration_name when available
+        integration_name: backendIntegrationName || credentialName,
         auth_type: getAuthTypeValue(),
         is_active: true,
       };
@@ -1851,84 +1972,8 @@ function CredentialForm({
       }
     } catch (error) {
       toast.error('Failed to save credential', {
-        description: error instanceof Error ? error.message : 'An unexpected error occurred.'
+        description: extractApiErrorMessage(error)
       });
-    }
-  };
-
-  const handleTestConnection = async () => {
-    if (!validateForm()) {
-      toast.error('Please fill in all required fields');
-      return;
-    }
-
-    setTestingConnection(true);
-    try {
-      // If editing an existing credential, test it directly
-      if (editingCredential) {
-        // Extract the actual credential ID from the composite ID
-        const idParts = editingCredential.id.split(':');
-        const credentialId = idParts[idParts.length - 1]; // Get the last part (UUID)
-
-        // Call the test API
-        const response = await integrationApi.testCredential(credentialId);
-        
-        toast.success('Connection test successful', {
-          description: response.message || 'Your credentials are valid and working.'
-        });
-      } else {
-        // For new credentials, create a temporary test credential first
-        const credentialRequest: CredentialRequest = {
-          credential_name: credential.name,
-          integration_name: credentialName + '_test',
-          auth_type: getAuthTypeValue(),
-          is_active: false, // Test credentials are not active
-        };
-
-        // Map form fields to API fields
-        if (formData.clientId) credentialRequest.client_id = formData.clientId;
-        if (formData.clientSecret) credentialRequest.client_secret = formData.clientSecret;
-        if (formData.redirectUri || formData.redirect_uri) {
-          credentialRequest.redirect_uri = formData.redirectUri || formData.redirect_uri;
-        }
-        if (formData.scope) credentialRequest.scopes = formData.scope;
-        if (formData.apiKey) credentialRequest.api_key = formData.apiKey;
-        if (formData.apiToken) credentialRequest.api_token = formData.apiToken;
-        if (formData.accessToken) credentialRequest.access_token = formData.accessToken;
-        if (formData.bearerToken) credentialRequest.auth_token = formData.bearerToken;
-        if (formData.botToken) credentialRequest.bot_token = formData.botToken;
-        if (formData.secretKey) credentialRequest.secret_key = formData.secretKey;
-        if (formData.accountSid) credentialRequest.account_sid = formData.accountSid;
-        if (formData.organizationId) credentialRequest.organization_id = formData.organizationId;
-        if (formData.baseUrl) credentialRequest.base_url = formData.baseUrl;
-        if (formData.companyDomain) credentialRequest.base_url = `https://${formData.companyDomain}`;
-        if (formData.host) credentialRequest.smtp_host = formData.host;
-        if (formData.port) credentialRequest.smtp_port = formData.port;
-        if (formData.user) credentialRequest.username = formData.user;
-        if (formData.password) credentialRequest.encrypted_password = formData.password;
-        if (formData.refreshToken) credentialRequest.refresh_token = formData.refreshToken;
-        if (formData.appToken) credentialRequest.app_token = formData.appToken;
-        if (formData.personalAccessToken) credentialRequest.personal_access_token = formData.personalAccessToken;
-
-        // Create temporary test credential
-        const createResponse = await integrationApi.createCredential(credentialRequest);
-        
-        // Test the newly created credential
-        const testResponse = await integrationApi.testCredential(createResponse.credential_id);
-        
-        // Delete the test credential after testing
-        await integrationApi.deleteCredential(createResponse.credential_id);
-        
-        toast.success('Connection test successful', {
-          description: testResponse.message || 'Your credentials are valid and working.'
-        });
-      }
-    } catch (error) {
-      toast.error('Connection test failed', {
-        description: error instanceof Error ? error.message : 'Please check your credentials and try again.'
-      });
-    } finally {
-      setTestingConnection(false);
     }
   };
 
@@ -1965,7 +2010,7 @@ function CredentialForm({
           Credential Name <span className="text-red-500">*</span>
         </label>
         <Input
-          placeholder="e.g., Production Gmail Account"
+          placeholder={defaultIntegrationName || 'Enter integration name'}
           value={credentialName}
           onChange={(e) => {
             setCredentialName(e.target.value);
@@ -2133,24 +2178,6 @@ function CredentialForm({
           className="flex-1"
         >
           Cancel
-        </Button>
-        <Button
-          variant="outline"
-          onClick={handleTestConnection}
-          disabled={testingConnection}
-          className="flex-1 border-blue-500 text-blue-600 hover:bg-blue-50"
-        >
-          {testingConnection ? (
-            <>
-              <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-              Testing...
-            </>
-          ) : (
-            <>
-              <CheckCircle className="w-4 h-4 mr-2" />
-              Test Connection
-            </>
-          )}
         </Button>
         <Button
           onClick={handleSave}
