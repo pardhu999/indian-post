@@ -8,13 +8,13 @@ import {
   Plus,
   FileCode,
   Database,
-  Brain,
   Settings as SettingsIcon,
   BookOpen,
   Trash2,
   Edit2,
   Check,
   X,
+  Download,
 } from 'lucide-react';
 import { mlNotebookApi } from '../../api/services/mlnote/mlnotebookapi';
 
@@ -33,7 +33,6 @@ export function MLNotebookIntegrated() {
   const [runtime] = useState('gpu');
   const [cells, setCells] = useState<any[]>([]);
   const [datasets, setDatasets] = useState<any[]>([]);
-  const [models, setModels] = useState<any[]>([]);
   const [files, setFiles] = useState<any[]>([]);
   const [notebooks, setNotebooks] = useState<NotebookItem[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
@@ -49,6 +48,65 @@ export function MLNotebookIntegrated() {
   const [editingNotebookId, setEditingNotebookId] = useState<number | string | null>(null);
   const [editingNotebookTitle, setEditingNotebookTitle] = useState('');
   const notebookTitleInputRefs = useRef<Map<number | string, HTMLInputElement>>(new Map());
+
+  const handleDownloadFile = async (file: any, e?: React.MouseEvent) => {
+    // Prevent event propagation if event is provided
+    if (e) {
+      e.stopPropagation();
+    }
+
+    // If copy_path is available, use it directly for download
+    if (file.copy_path) {
+      try {
+        const response = await fetch(file.copy_path);
+        if (!response.ok) {
+          throw new Error('Download failed');
+        }
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = file.name || file.filename || 'download';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+        return;
+      } catch (error) {
+        // Fallback to API method if copy_path fails
+      }
+    }
+
+    // Fallback to API method
+    const sessionId = currentSessionId || notebooks[0]?.session_id;
+
+    if (!sessionId) {
+      return;
+    }
+
+    const filename = file.filename || file.name;
+    if (!filename) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const result = await mlNotebookApi.downloadFile(sessionId, filename);
+
+      const url = window.URL.createObjectURL(result.blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = result.filename || filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      // Silently ignore download errors for now; could add toast/notification here
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Set body background color to match dark theme
   useEffect(() => {
@@ -247,6 +305,15 @@ export function MLNotebookIntegrated() {
       // Extract execution time if available
       const executionTime = response.execution_time || response.executionTime || response.data?.execution_time || 0;
 
+      // Extract image data from response if available
+      const images = (response as any).images || [];
+      const imageData = images.map((img: any) => ({
+        type: img.type || 'image/png',
+        data: img.data || '',
+        width: img.width,
+        height: img.height,
+      }));
+
       // Update cell with output - ensure we preserve the full output
       setCells((prev) =>
         prev.map((c) =>
@@ -257,6 +324,8 @@ export function MLNotebookIntegrated() {
                 executionTime: executionTime,
                 // Store full API response for debugging/display
                 apiResponse: response,
+                // Store image data for display
+                images: imageData.length > 0 ? imageData : undefined,
               }
             : c,
         ),
@@ -375,12 +444,21 @@ export function MLNotebookIntegrated() {
       // Create file object from API response
       const uploadedFile = {
         id: response.file_id || Date.now(),
+        file_id: response.file_id,
         name: response.filename || file.name,
+        filename: response.filename || file.name,
         size: response.file_size || file.size,
+        file_size: response.file_size || file.size,
         type: response.file_type || file.type,
+        file_type: response.file_type || file.type,
         path: response.file_path || response.path || `uploaded://${file.name}`,
+        file_path: response.file_path || response.path,
+        copy_path: response.copy_path, // Store copy_path for direct download
+        blob_name: response.blob_name, // Store blob_name
+        last_modified: response.last_modified, // Store last_modified
         status: response.success !== false ? 'uploaded' : 'error',
-        uploaded_at: response.uploaded_at || new Date().toISOString(),
+        uploaded_at: response.uploaded_at || response.last_modified || new Date().toISOString(),
+        created_at: response.created_at || response.uploaded_at || response.last_modified,
         apiResponse: response, // Store full API response for display
       };
 
@@ -468,9 +546,9 @@ export function MLNotebookIntegrated() {
     try {
       setLoading(true);
 
-      // Prefer dedicated DELETE /api/cell/{id} endpoint
+      // Use DELETE /api/cell/{sessionId}/{cellId} endpoint
       try {
-        await mlNotebookApi.deleteCell(backendId as string | number);
+        await mlNotebookApi.deleteCell(currentSessionId, backendId as string | number);
       } catch (err) {
         // Fallback to session API if dedicated endpoint not available
         await mlNotebookApi.session({
@@ -788,18 +866,30 @@ export function MLNotebookIntegrated() {
       }
 
       // Map API response to cell format - ensure all data is restored including outputs
-      const mappedCells = cellsData.map((cell: any, index: number) => ({
-        id: cell.id || cell.cell_id || `cell-${Date.now()}-${index}`,
-        backendCellId: cell.id || cell.cell_id,
-        cell_type: cell.cell_type || cell.type || 'code',
-        language: cell.language || 'python',
-        source: cell.source || cell.content || cell.code || '',
-        output: cell.output || cell.result || cell.stdout || '', // Restore saved output
-        executionTime: cell.execution_time || cell.executionTime || 0,
-        apiResponse: cell, // Store full API response
-        // Preserve any additional metadata
-        inputValue: cell.inputValue,
-      }));
+      const mappedCells = cellsData.map((cell: any, index: number) => {
+        // Extract image data if available
+        const images = cell.images || (cell.apiResponse?.images) || [];
+        const imageData = images.length > 0 ? images.map((img: any) => ({
+          type: img.type || 'image/png',
+          data: img.data || '',
+          width: img.width,
+          height: img.height,
+        })) : undefined;
+
+        return {
+          id: cell.id || cell.cell_id || `cell-${Date.now()}-${index}`,
+          backendCellId: cell.id || cell.cell_id,
+          cell_type: cell.cell_type || cell.type || 'code',
+          language: cell.language || 'python',
+          source: cell.source || cell.content || cell.code || '',
+          output: cell.output || cell.result || cell.stdout || '', // Restore saved output
+          executionTime: cell.execution_time || cell.executionTime || 0,
+          apiResponse: cell, // Store full API response
+          // Preserve any additional metadata
+          inputValue: cell.inputValue,
+          images: imageData, // Restore saved images
+        };
+      });
 
       // Always set cells, even if empty array
       setCells(mappedCells);
@@ -887,12 +977,42 @@ export function MLNotebookIntegrated() {
     }
   };
 
-  // Load data from API when tabs are opened
+  // Load data from API when tabs are opened - only fetch data for the active tab
   useEffect(() => {
     const fetchTabData = async () => {
       const sessionId = currentSessionId || notebooks[0]?.session_id;
 
-      if (leftTab === 'files') {
+      // Clear unrelated data when switching tabs
+      if (leftTab === 'notebooks') {
+        // Notebooks tab - only show notebooks, clear other data
+        setFiles([]);
+        setDatasets([]);
+        return; // Notebooks are already loaded on mount
+      } else if (leftTab === 'datasets') {
+        // Datasets tab - only show datasets, clear other data
+        setFiles([]);
+        try {
+          setLoading(true);
+          const response = await mlNotebookApi.session({
+            action: 'list_datasets',
+            data: {},
+          });
+
+          if (response.datasets && Array.isArray(response.datasets)) {
+            setDatasets(response.datasets);
+          } else if (response.data && Array.isArray(response.data)) {
+            setDatasets(response.data);
+          } else {
+            setDatasets([]);
+          }
+        } catch (error) {
+          setDatasets([]);
+        } finally {
+          setLoading(false);
+        }
+      } else if (leftTab === 'files') {
+        // Files tab - only show files, clear other data
+        setDatasets([]);
         if (!sessionId) {
           setFiles([]);
           return;
@@ -919,12 +1039,15 @@ export function MLNotebookIntegrated() {
             filename: file.filename || file.name,
             path: file.path || file.file_path,
             file_path: file.file_path || file.path,
+            copy_path: file.copy_path, // Store copy_path for direct download
+            blob_name: file.blob_name, // Store blob_name
+            last_modified: file.last_modified, // Store last_modified
             size: file.size || file.file_size,
             file_size: file.file_size || file.size,
             type: file.type || file.file_type,
             file_type: file.file_type || file.type,
-            uploaded_at: file.uploaded_at || file.created_at,
-            created_at: file.created_at || file.uploaded_at,
+            uploaded_at: file.uploaded_at || file.created_at || file.last_modified,
+            created_at: file.created_at || file.uploaded_at || file.last_modified,
             status: 'uploaded',
             apiResponse: file, // Store full API response
           }));
@@ -953,46 +1076,11 @@ export function MLNotebookIntegrated() {
         } finally {
           setLoading(false);
         }
-      } else if (leftTab === 'datasets') {
-        try {
-          setLoading(true);
-          const response = await mlNotebookApi.session({
-            action: 'list_datasets',
-            data: {},
-          });
-
-          if (response.datasets && Array.isArray(response.datasets)) {
-            setDatasets(response.datasets);
-          } else if (response.data && Array.isArray(response.data)) {
-            setDatasets(response.data);
-          } else {
-            setDatasets([]);
-          }
-        } catch (error) {
-          setDatasets([]);
-        } finally {
-          setLoading(false);
-        }
-      } else if (leftTab === 'models') {
-        try {
-          setLoading(true);
-          const response = await mlNotebookApi.session({
-            action: 'list_models',
-            data: {},
-          });
-
-          if (response.models && Array.isArray(response.models)) {
-            setModels(response.models);
-          } else if (response.data && Array.isArray(response.data)) {
-            setModels(response.data);
-          } else {
-            setModels([]);
-          }
-        } catch (error) {
-          setModels([]);
-        } finally {
-          setLoading(false);
-        }
+      } else if (leftTab === 'env') {
+        // Environment tab - only show environment info, clear other data
+        setFiles([]);
+        setDatasets([]);
+        // Environment data is static, no API call needed
       }
     };
 
@@ -1228,48 +1316,6 @@ export function MLNotebookIntegrated() {
             </div>
           </TabsContent>
 
-          <TabsContent value="models" className="p-4 mt-0 bg-[#0f1f38]">
-            <div className="space-y-2">
-              {models && models.length > 0 ? (
-                models.map((model: any, index: number) => (
-                  <div
-                    key={index}
-                    className="bg-[#1a2840]/50 border border-[#2a3441] rounded-lg p-3 hover:border-[#C21807]/30 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-start justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <Brain className="w-4 h-4 text-[#F5C518]" />
-                        <span className="text-sm text-gray-300">
-                          {model.name ?? `Model ${index + 1}`}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-gray-400">
-                        Accuracy: {model.accuracy ?? '-'}
-                      </span>
-                      {model.status && (
-                        <span
-                          className={`px-2 py-0.5 rounded-full ${
-                            model.status === 'deployed'
-                              ? 'bg-green-900/30 text-green-400'
-                              : 'bg-blue-900/30 text-blue-400'
-                          }`}
-                        >
-                          {model.status}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="text-xs text-gray-500">
-                  No models from API yet.
-                </div>
-              )}
-            </div>
-          </TabsContent>
-
           <TabsContent value="files" className="p-4 mt-0 bg-[#0f1f38]">
             <div className="flex items-center justify-between mb-3">
               <h4 className="text-xs font-medium text-gray-400">UPLOADED FILES</h4>
@@ -1293,7 +1339,7 @@ export function MLNotebookIntegrated() {
                     }`}
                   >
                     <div className="flex items-start justify-between mb-2">
-                      <div className="flex items-center gap-2 flex-1">
+                      <div className="flex items-center gap-2 flex-1 min-w-0">
                         <FileCode className="w-4 h-4 text-[#F5C518] shrink-0" />
                         <div className="flex flex-col flex-1 min-w-0">
                           <span className="text-sm text-gray-300 font-medium truncate">
@@ -1302,7 +1348,12 @@ export function MLNotebookIntegrated() {
                               file.originalName ||
                               `File ${index + 1}`}
                           </span>
-                          {file.path && (
+                          {file.copy_path && (
+                            <span className="text-xs text-gray-500 font-mono truncate" title={file.copy_path}>
+                              {file.copy_path}
+                            </span>
+                          )}
+                          {!file.copy_path && file.path && (
                             <span className="text-xs text-gray-500 font-mono truncate" title={file.path}>
                               {file.path}
                             </span>
@@ -1314,14 +1365,25 @@ export function MLNotebookIntegrated() {
                           )}
                         </div>
                       </div>
-                      {/* Error Status Indicator */}
-                      {file.status === 'error' && (
-                        <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
+                      <div className="flex items-center gap-2 shrink-0 ml-2">
+                        {/* Error Status Indicator */}
+                        {file.status === 'error' && (
                           <span className="px-2 py-0.5 bg-red-900/30 text-red-400 rounded border border-red-800/50 text-xs">
                             Error
                           </span>
-                        </div>
-                      )}
+                        )}
+                        {/* Download Button */}
+                        {file.status !== 'error' && (
+                          <button
+                            onClick={(e) => handleDownloadFile(file, e)}
+                            className="p-1.5 hover:bg-[#C21807]/20 rounded border border-[#C21807]/30 hover:border-[#C21807]/50 transition-colors shrink-0"
+                            title="Download file"
+                            disabled={loading}
+                          >
+                            <Download className="w-4 h-4 text-[#C21807]" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div className="flex items-center justify-between text-xs">
                       {file.size && (
@@ -1536,6 +1598,7 @@ export function MLNotebookIntegrated() {
                     onRun={() => handleRunCell(String(cell.id))}
                     isRunning={runningCellId === cell.id}
                     inputValue={cell.inputValue}
+                    images={cell.images}
                     onInputChange={(value) =>
                       setCells((prev) =>
                         prev.map((c) =>
