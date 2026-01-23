@@ -7,8 +7,6 @@ import {
   Save,
   Plus,
   FileCode,
-  Database,
-  Settings as SettingsIcon,
   BookOpen,
   Trash2,
   Edit2,
@@ -30,9 +28,7 @@ interface NotebookItem {
 }
 
 export function MLNotebookIntegrated() {
-  const [runtime] = useState('gpu');
   const [cells, setCells] = useState<any[]>([]);
-  const [datasets, setDatasets] = useState<any[]>([]);
   const [files, setFiles] = useState<any[]>([]);
   const [notebooks, setNotebooks] = useState<NotebookItem[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
@@ -986,33 +982,9 @@ export function MLNotebookIntegrated() {
       if (leftTab === 'notebooks') {
         // Notebooks tab - only show notebooks, clear other data
         setFiles([]);
-        setDatasets([]);
         return; // Notebooks are already loaded on mount
-      } else if (leftTab === 'datasets') {
-        // Datasets tab - only show datasets, clear other data
-        setFiles([]);
-        try {
-          setLoading(true);
-          const response = await mlNotebookApi.session({
-            action: 'list_datasets',
-            data: {},
-          });
-
-          if (response.datasets && Array.isArray(response.datasets)) {
-            setDatasets(response.datasets);
-          } else if (response.data && Array.isArray(response.data)) {
-            setDatasets(response.data);
-          } else {
-            setDatasets([]);
-          }
-        } catch (error) {
-          setDatasets([]);
-        } finally {
-          setLoading(false);
-        }
       } else if (leftTab === 'files') {
         // Files tab - only show files, clear other data
-        setDatasets([]);
         if (!sessionId) {
           setFiles([]);
           return;
@@ -1076,11 +1048,6 @@ export function MLNotebookIntegrated() {
         } finally {
           setLoading(false);
         }
-      } else if (leftTab === 'env') {
-        // Environment tab - only show environment info, clear other data
-        setFiles([]);
-        setDatasets([]);
-        // Environment data is static, no API call needed
       }
     };
 
@@ -1092,7 +1059,7 @@ export function MLNotebookIntegrated() {
       {/* Left Sidebar */}
       <div className="w-72 bg-[#0f1f38] border-r border-[#1a2840] flex flex-col shrink-0 h-[calc(100vh-72px)] sm:fixed sm:left-16 sm:top-[72px] sm:z-40 sm:overflow-y-auto">
         <Tabs value={leftTab} onValueChange={setLeftTab} className="flex-1 flex flex-col min-h-0">
-          <TabsList className="grid grid-cols-4 bg-[#1a2332] border-b border-[#1a2840] rounded-none h-12 text-xs text-gray-400">
+          <TabsList className="grid grid-cols-2 bg-[#1a2332] border-b border-[#1a2840] rounded-none h-12 text-xs text-gray-400">
             <TabsTrigger
               value="notebooks"
               className="flex items-center justify-center text-gray-300 hover:text-white data-[state=active]:bg-[#C21807] data-[state=active]:text-white"
@@ -1100,22 +1067,10 @@ export function MLNotebookIntegrated() {
               <BookOpen className="w-4 h-4" />
             </TabsTrigger>
             <TabsTrigger
-              value="datasets"
-              className="flex items-center justify-center text-gray-300 hover:text-white data-[state=active]:bg-[#C21807] data-[state=active]:text-white"
-            >
-              <Database className="w-4 h-4" />
-            </TabsTrigger>
-            <TabsTrigger
               value="files"
               className="flex items-center justify-center text-gray-300 hover:text-white data-[state=active]:bg-[#C21807] data-[state=active]:text-white"
             >
               <FileCode className="w-4 h-4" />
-            </TabsTrigger>
-            <TabsTrigger
-              value="env"
-              className="flex items-center justify-center text-gray-300 hover:text-white data-[state=active]:bg-[#C21807] data-[state=active]:text-white"
-            >
-              <SettingsIcon className="w-4 h-4" />
             </TabsTrigger>
           </TabsList>
 
@@ -1280,42 +1235,6 @@ export function MLNotebookIntegrated() {
             </div>
           </TabsContent>
 
-          <TabsContent value="datasets" className="p-4 mt-0 bg-[#0f1f38]">
-            <h4 className="text-xs font-medium text-gray-400 mb-3">INDIA POST DATA</h4>
-            <div className="space-y-2">
-              {datasets && datasets.length > 0 ? (
-                datasets.map((dataset: any, index: number) => (
-                  <div
-                    key={index}
-                    className="bg-[#1a2840]/50 border border-[#2a3441] rounded-lg p-3 hover:border-[#C21807]/30 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-start justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <Database className="w-4 h-4 text-[#F5C518]" />
-                        <span className="text-sm text-gray-300">
-                          {dataset.name ?? `Dataset ${index + 1}`}
-                        </span>
-                      </div>
-                      {dataset.status && (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-green-900/30 text-green-400">
-                          {dataset.status}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-gray-500">
-                      <span>{dataset.type ?? '-'}</span>
-                      <span>{dataset.size ?? ''}</span>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="text-xs text-gray-500">
-                  No datasets from API yet.
-                </div>
-              )}
-            </div>
-          </TabsContent>
-
           <TabsContent value="files" className="p-4 mt-0 bg-[#0f1f38]">
             <div className="flex items-center justify-between mb-3">
               <h4 className="text-xs font-medium text-gray-400">UPLOADED FILES</h4>
@@ -1417,24 +1336,6 @@ export function MLNotebookIntegrated() {
             </div>
           </TabsContent>
 
-          <TabsContent value="env" className="p-4 mt-0 bg-[#0f1f38]">
-            <h4 className="text-xs font-medium text-gray-400 mb-3">ENVIRONMENT</h4>
-            <div className="space-y-3">
-              <div className="bg-[#1a2840]/50 border border-[#2a3441] rounded-lg p-3">
-                <div className="text-xs text-gray-400 mb-1">Python Version</div>
-                <div className="text-sm text-gray-300">
-                  Not available
-                </div>
-              </div>
-              <div className="bg-[#1a2840]/50 border border-[#2a3441] rounded-lg p-3">
-                <div className="text-xs text-gray-400 mb-1">Runtime</div>
-                <div className="text-sm text-gray-300 flex items-center gap-2">
-                  <div className={`w-2 h-2 rounded-full ${runtime === 'gpu' ? 'bg-green-500' : runtime === 'cpu' ? 'bg-blue-500' : 'bg-yellow-500'}`}></div>
-                  {runtime.toUpperCase()} Local
-                </div>
-              </div>
-            </div>
-          </TabsContent>
         </Tabs>
       </div>
 
@@ -1471,9 +1372,7 @@ export function MLNotebookIntegrated() {
               <div className="flex flex-col">
                 <div className="flex items-center gap-2">
                   <span
-                    className="text-gray-300 font-medium cursor-pointer hover:text-white transition-colors px-2 py-1 rounded hover:bg-[#1a2840]/50"
-                    onClick={handleEditTitle}
-                    title="Click to edit notebook name"
+                    className="text-gray-300 font-medium px-2 py-1"
                   >
                     {notebooks[0]?.title || 'Notebook'}
                   </span>

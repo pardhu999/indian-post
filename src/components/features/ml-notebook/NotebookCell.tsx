@@ -46,6 +46,281 @@ export function NotebookCell({
   const [hasRun, setHasRun] = useState(false);
   const [inputValue, setInputValue] = useState(externalInputValue);
 
+  // Detect if output looks like HTML (for rendering tables / rich outputs)
+  const isHtmlOutput = (text?: string) => {
+    if (!text) return false;
+    const trimmed = text.trim().toLowerCase();
+    // Basic heuristics – enough to catch df.to_html() etc.
+    return (
+      trimmed.startsWith('<table') ||
+      trimmed.startsWith('<!doctype html') ||
+      trimmed.startsWith('<html') ||
+      trimmed.includes('<table') ||
+      trimmed.includes('<thead') ||
+      trimmed.includes('<tbody')
+    );
+  };
+
+  // Detect if output looks like a table (CSV, pandas DataFrame, or space-aligned)
+  const isTableOutput = (text?: string) => {
+    if (!text) return false;
+    const lines = text
+      .trim()
+      .split('\n')
+      .filter((l) => l.trim().length > 0);
+    
+    if (lines.length < 2) return false;
+
+    // Check for CSV format (comma, tab, semicolon, pipe delimited)
+    const delimiters = [',', '\t', ';', '|'];
+    for (const d of delimiters) {
+      const firstLineCols = lines[0].split(d).filter(c => c.trim().length > 0);
+      if (firstLineCols.length >= 2) {
+        // Check if at least 60% of lines have similar column count
+        const matchingLines = lines.filter(line => {
+          const cols = line.split(d).filter(c => c.trim().length > 0);
+          return cols.length >= 2 && Math.abs(cols.length - firstLineCols.length) <= 2;
+        });
+        if (matchingLines.length >= Math.max(2, Math.ceil(lines.length * 0.6))) {
+          return true;
+        }
+      }
+    }
+
+    // Check for pandas DataFrame format (space-aligned columns)
+    // Look for lines with multiple consecutive spaces (2 or more)
+    const linesWithMultipleSpaces = lines.filter(line => /\s{2,}/.test(line));
+    
+    if (linesWithMultipleSpaces.length >= 2) {
+      // Check if first line looks like a header (has text, not just numbers)
+      const firstLine = lines[0];
+      const hasText = /[a-zA-Z]/.test(firstLine);
+      // Check if we can split by multiple spaces into at least 2 columns
+      const firstLineCols = firstLine.split(/\s{2,}/).filter(c => c.trim().length > 0);
+      if (hasText && firstLineCols.length >= 2) {
+        return true;
+      }
+      // Even without text, if we have consistent column structure, it's likely a table
+      if (firstLineCols.length >= 2) {
+        const consistentCols = lines.filter(line => {
+          const cols = line.split(/\s{2,}/).filter(c => c.trim().length > 0);
+          return cols.length >= 2;
+        });
+        if (consistentCols.length >= Math.max(2, Math.ceil(lines.length * 0.6))) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  };
+
+  const renderTable = (text: string) => {
+    const lines = text
+      .trim()
+      .split('\n')
+      .filter((l) => l.trim().length > 0);
+
+    if (lines.length === 0) return null;
+
+    // Try CSV format first
+    const delimiters = [',', '\t', ';', '|'];
+    let delimiter: string | null = null;
+    let bestMatch = 0;
+
+    for (const d of delimiters) {
+      const firstLineCols = lines[0].split(d).filter(c => c.trim().length > 0);
+      if (firstLineCols.length >= 2) {
+        const matchingLines = lines.filter(line => {
+          const cols = line.split(d).filter(c => c.trim().length > 0);
+          return Math.abs(cols.length - firstLineCols.length) <= 1;
+        });
+        if (matchingLines.length > bestMatch) {
+          bestMatch = matchingLines.length;
+          delimiter = d;
+        }
+      }
+    }
+
+    if (delimiter) {
+      // Render CSV table
+      const [headerLine, ...rowLines] = lines;
+      const headers = headerLine.split(delimiter).map((h) => h.trim()).filter(h => h.length > 0);
+
+      const rows = rowLines.map((line) => {
+        const cols = line.split(delimiter).map((cell) => cell.trim());
+        // Align columns to headers
+        const alignedCols = headers.map((_, idx) => cols[idx] || '');
+        return alignedCols;
+      });
+
+      return (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse min-w-full">
+            <thead>
+              <tr>
+                {headers.map((h, idx) => (
+                  <th
+                    key={idx}
+                    className="border border-[#2a3441] bg-[#111827] px-3 py-2 text-left text-xs font-medium text-gray-200 whitespace-nowrap"
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((cols, rIdx) => (
+                <tr key={rIdx} className={rIdx % 2 === 0 ? 'bg-[#020617]' : 'bg-[#020617]/70'}>
+                  {cols.map((c, cIdx) => (
+                    <td
+                      key={cIdx}
+                      className="border border-[#2a3441] px-3 py-1 text-xs text-gray-100 whitespace-nowrap"
+                    >
+                      {c}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+
+    // Try pandas DataFrame format (space-aligned) - use simple space-split parsing
+    const [headerLine, ...rowLines] = lines;
+    // Split by 2+ spaces (pandas DataFrame format)
+    const headers = headerLine.split(/\s{2,}/).map(h => h.trim()).filter(h => h.length > 0);
+    
+    if (headers.length >= 2) {
+      const rows = rowLines.map(line => {
+        // Split by 2+ spaces and align to headers
+        const cols = line.split(/\s{2,}/).map(c => c.trim());
+        // Ensure we have the right number of columns
+        const alignedCols = headers.map((_, idx) => cols[idx] || '');
+        return alignedCols;
+      }).filter(row => row.some(c => c.length > 0));
+
+      if (rows.length > 0) {
+        return (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse min-w-full">
+              <thead>
+                <tr>
+                  {headers.map((h, idx) => (
+                    <th
+                      key={idx}
+                      className="border border-[#2a3441] bg-[#111827] px-3 py-2 text-left text-xs font-medium text-gray-200 whitespace-nowrap"
+                    >
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((cols, rIdx) => (
+                  <tr key={rIdx} className={rIdx % 2 === 0 ? 'bg-[#020617]' : 'bg-[#020617]/70'}>
+                    {cols.map((c, cIdx) => (
+                      <td
+                        key={cIdx}
+                        className="border border-[#2a3441] px-3 py-1 text-xs text-gray-100 whitespace-nowrap"
+                      >
+                        {c}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      }
+    }
+
+    return null;
+  };
+
+  // Detect and render simple XML tabular data (best-effort)
+  const isXmlOutput = (text?: string) => {
+    if (!text) return false;
+    const trimmed = text.trim();
+    // Check if it looks like XML (starts with < and contains XML-like tags)
+    if (!trimmed.startsWith('<')) return false;
+    // Check for XML-like structure (has opening and closing tags)
+    const hasXmlTags = /<[^/>]+>/.test(trimmed) && /<\/[^>]+>/.test(trimmed);
+    return hasXmlTags;
+  };
+
+  const renderXmlTable = (text: string) => {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(text, 'application/xml');
+      const parserError = doc.getElementsByTagName('parsererror')[0];
+      if (parserError) return null;
+
+      const root = doc.documentElement;
+      if (!root) return null;
+
+      const children = Array.from(root.children);
+      if (children.length === 0) return null;
+
+      const tagCounts: Record<string, number> = {};
+      children.forEach((child) => {
+        tagCounts[child.nodeName] = (tagCounts[child.nodeName] || 0) + 1;
+      });
+      const rowTag = Object.entries(tagCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
+      if (!rowTag) return null;
+
+      const rows = Array.from(root.getElementsByTagName(rowTag));
+      if (rows.length === 0) return null;
+
+      const firstRowChildren = Array.from(rows[0].children);
+      if (firstRowChildren.length === 0) return null;
+
+      const headers = firstRowChildren.map((c) => c.nodeName);
+
+      return (
+        <table className="w-full border-collapse">
+          <thead>
+            <tr>
+              {headers.map((h, idx) => (
+                <th
+                  key={idx}
+                  className="border border-[#2a3441] bg-[#111827] px-3 py-2 text-left text-xs font-medium text-gray-200"
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, rIdx) => {
+              const cols = headers.map(
+                (h) => row.getElementsByTagName(h)[0]?.textContent ?? '',
+              );
+              return (
+                <tr key={rIdx}>
+                  {cols.map((c, cIdx) => (
+                    <td
+                      key={cIdx}
+                      className="border border-[#2a3441] bg-[#020617] px-3 py-1 text-xs text-gray-100"
+                    >
+                      {c}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      );
+    } catch {
+      return null;
+    }
+  };
+
+
   // Show the "Input value" field only for code cells that actually use input()
   const needsInput =
     type === 'code' && /\binput\s*\(/.test(localContent || '');
@@ -258,7 +533,24 @@ export function NotebookCell({
                       )}
                       {/* Display text output if available */}
                       {output && (
-                        <pre className="whitespace-pre-wrap m-0">{output}</pre>
+                        isHtmlOutput(output) ? (
+                          // Render HTML output (e.g. pandas df.to_html()) as rich content
+                          <div
+                            className="notebook-html-output text-left text-gray-100 [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_td]:border [&_th]:border-[#2a3441] [&_td]:border-[#2a3441] [&_th]:bg-[#111827] [&_td]:bg-[#020617] [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-1 [&_tbody_tr:nth-child(even)_td]:bg-[#020617] [&_tbody_tr:nth-child(odd)_td]:bg-[#020617]/70 overflow-auto"
+                            // eslint-disable-next-line react/no-danger
+                            dangerouslySetInnerHTML={{ __html: output }}
+                          />
+                        ) : isTableOutput(output) ? (
+                          renderTable(output) ?? (
+                            <pre className="whitespace-pre-wrap m-0">{output}</pre>
+                          )
+                        ) : isXmlOutput(output) ? (
+                          renderXmlTable(output) ?? (
+                            <pre className="whitespace-pre-wrap m-0">{output}</pre>
+                          )
+                        ) : (
+                          <pre className="whitespace-pre-wrap m-0">{output}</pre>
+                        )
                       )}
                     </div>
                   </div>
