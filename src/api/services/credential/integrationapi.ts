@@ -299,31 +299,6 @@ export const integrationApi = {
     return await parseJsonSafe<{ message: string }>(response);
   },
 
-  async testCredential(
-    credentialId: string,
-    config?: IntegrationApiConfig
-  ): Promise<{ message: string; success?: boolean }> {
-    const base = await resolveBaseUrl(config);
-    const url = `${base}/api/integrations/test`;
-
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ credential_id: credentialId }),
-    });
-
-    if (!response.ok) {
-      throw new Error(
-        `Test credential failed (${response.status}): ${await response.text()}`
-      );
-    }
-
-    return await parseJsonSafe<{ message: string; success?: boolean }>(response);
-  },
-
   /* -------- Integration Redirects -------- */
 
   async getIntegrationRedirects(
