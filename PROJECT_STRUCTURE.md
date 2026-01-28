@@ -18,8 +18,7 @@ india-post/
 │   │   │   ├── core/             # Core services (dashboard)
 │   │   │   │   └── dashboard.service.ts
 │   │   │   ├── ai-ml/            # AI/ML services
-│   │   │   │   ├── agents.service.ts
-│   │   │   │   └── aiAgent.service.ts
+│   │   │   │   └── agents.service.ts
 │   │   │   ├── database/         # Database services
 │   │   │   │   └── connections.service.ts
 │   │   │   ├── customer-hrms/    # Customer & HRMS services

@@ -47,8 +47,7 @@ src/api/
 │   ├── core/                  # Core platform services
 │   │   └── dashboard.service.ts
 │   ├── ai-ml/                 # AI/ML services
-│   │   ├── agents.service.ts
-│   │   └── aiAgent.service.ts
+│   │   └── agents.service.ts
 │   ├── database/              # Database management services
 │   │   └── connections.service.ts
 │   ├── customer-hrms/         # Customer & HRMS services
