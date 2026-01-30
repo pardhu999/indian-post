@@ -22,7 +22,10 @@ import { DocumentGenerator } from './pages/ai-ml/DocumentGenerator';
 import { FraudDetection } from './pages/ai-ml/FraudDetection';
 import { AppBuilder } from './pages/ai-ml/AppBuilder';
 
-// AI Redesign Pages
+//analytics pages
+
+
+// ai-agent-builder Pages
 import { BlueprintPlanningScreen } from './pages/ai-agent-builder/BlueprintPlanningScreen';
 import { BuildDeployScreen } from './pages/ai-agent-builder/BuildDeployScreen';
 import { CodeGenerationScreen } from './pages/ai-agent-builder/CodeGenerationScreen';
