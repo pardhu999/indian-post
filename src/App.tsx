@@ -30,8 +30,8 @@ import { DeploymentDetailsScreen } from './pages/ai-agent-builder/DeploymentDeta
 import { IntentUnderstandingScreen } from './pages/ai-agent-builder/IntentUnderstandingScreen';
 import { InteractiveModeDialog } from './pages/ai-agent-builder/InteractiveModeDialog';
 import { ObservabilityScreen } from './pages/ai-agent-builder/ObservabilityScreen';
-import { PolicyValidationScreen } from './pages/ai-agent-builder/PolicyValidationScreen';
 import { SCMScreen } from './pages/ai-agent-builder/SCMScreen';
+import AIAgentsRedesign from './pages/ai-agent-builder/AIAgentsRedesign';
 import { AgentBuilderFlow } from './pages/ai-agent-builder/AgentBuilderFlow';
 // Database Pages
 import { DatabaseHub } from './pages/database/DatabaseHub';
@@ -669,20 +669,7 @@ export default function App() {
           </NavigationWrapper>
         } 
       />
-      <Route 
-        path="/policy-validation" 
-        element={
-          <NavigationWrapper>
-            {(navigate) => (
-              <MainLayout activePage="policy-validation" onPageChange={(page) => navigate(page)}>
-                <PageWrapper onNavigate={navigate}>
-                  <PolicyValidationScreen agentData={{}} onComplete={() => {}} />
-                </PageWrapper>
-              </MainLayout>
-            )}
-          </NavigationWrapper>
-        } 
-      />
+
       <Route 
         path="/scm" 
         element={
