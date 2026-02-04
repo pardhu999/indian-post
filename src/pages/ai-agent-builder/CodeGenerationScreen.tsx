@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
-import { FileCode2, FolderOpen, ChevronRight, Loader2, CheckCircle2, Eye, XCircle, ChevronLeft } from 'lucide-react';
+import { FileCode2, ChevronRight, CheckCircle2, Eye, ChevronLeft, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { aiAgentApi } from '../../api/services/aiAgentApi';
 
 interface CodeGenerationScreenProps {
   agentData: any;
@@ -11,50 +12,74 @@ interface CodeGenerationScreenProps {
   onBack?: () => void;
 }
 
+interface ApiFile {
+  filename: string;
+  content: string;
+  type?: string;
+}
+
 interface CodeFile {
   path: string;
-  language: string;
-  status: 'generated' | 'rejected';
+  content: string;
+  type: string;
   lines: number;
-  reason?: string;
+  source: 'generated' | 'configuration' | 'deployment';
+}
+
+function buildFilesFromResponse(codegenResponse: any): CodeFile[] {
+  if (!codegenResponse) return [];
+  const files: CodeFile[] = [];
+  const add = (arr: ApiFile[] | undefined, source: CodeFile['source']) => {
+    if (!Array.isArray(arr)) return;
+    for (const f of arr) {
+      const content = typeof f.content === 'string' ? f.content : JSON.stringify(f.content);
+      files.push({
+        path: f.filename || 'unknown',
+        content,
+        type: f.type || 'unknown',
+        lines: content.split('\n').length,
+        source,
+      });
+    }
+  };
+  add(codegenResponse.generated_files, 'generated');
+  add(codegenResponse.configuration_files, 'configuration');
+  add(codegenResponse.deployment_artifacts, 'deployment');
+  return files;
 }
 
 export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGenerationScreenProps) {
-  const [files, setFiles] = useState<CodeFile[]>([]);
-  const [isGenerating, setIsGenerating] = useState(false);
+  const codegenResponse = agentData?.codegenResponse;
+  const files = useMemo(() => buildFilesFromResponse(codegenResponse), [codegenResponse]);
   const [selectedFile, setSelectedFile] = useState<CodeFile | null>(null);
 
-  useEffect(() => {
-    generateCode();
-  }, []);
+  const totalLines = files.reduce((s, f) => s + f.lines, 0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const generateCode = async () => {
-    setIsGenerating(true);
-    toast.info('Generating code...');
-
-    setTimeout(() => {
-      const mockFiles: CodeFile[] = [
-        { path: 'src/services/intent-service.py', language: 'Python', status: 'generated', lines: 245 },
-        { path: 'src/services/query-handler.py', language: 'Python', status: 'generated', lines: 189 },
-        { path: 'src/services/tracking-service.py', language: 'Python', status: 'generated', lines: 156 },
-        { path: 'src/api/routes.py', language: 'Python', status: 'generated', lines: 98 },
-        { path: 'src/models/agent.py', language: 'Python', status: 'generated', lines: 67 },
-        { path: 'src/utils/helpers.py', language: 'Python', status: 'generated', lines: 43 },
-        { path: 'tests/test_intent.py', language: 'Python', status: 'rejected', lines: 0, reason: 'Incomplete test coverage' },
-        { path: 'docker-compose.yml', language: 'YAML', status: 'generated', lines: 54 },
-        { path: 'Dockerfile', language: 'Docker', status: 'generated', lines: 22 },
-        { path: 'requirements.txt', language: 'Text', status: 'generated', lines: 18 }
-      ];
-
-      setFiles(mockFiles);
-      setIsGenerating(false);
-      toast.success('Code generation complete');
-    }, 3000);
-  };
-
-  const handleContinue = () => {
-    const generatedFiles = files.filter(f => f.status === 'generated');
-    onComplete({ codeFiles: generatedFiles });
+  const handleContinue = async () => {
+    const agentId = codegenResponse?.agent_id;
+    const generationId = codegenResponse?.generation_id;
+    if (!agentId || !generationId) {
+      toast.error('Missing agent_id or generation_id. Cannot commit to SCM.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const scmResponse = await aiAgentApi.scmCommit({
+        generation_id: generationId,
+        agent_id: agentId,
+        commit_message: `${agentId} initial codebase`,
+        branch_name: 'main',
+      });
+      toast.success('Code committed to SCM successfully');
+      onComplete({ codeFiles: files, scmResponse });
+    } catch (error) {
+      const err = error as { response?: { data?: { detail?: string } }; message?: string };
+      const msg = typeof err.response?.data?.detail === 'string' ? err.response.data.detail : err.message;
+      toast.error(msg || 'Failed to commit to SCM. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -80,16 +105,11 @@ export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGene
         <div className="lg:w-1/3 border-b lg:border-b-0 lg:border-r border-gray-200 p-3 sm:p-4 md:p-6 overflow-y-auto bg-white max-h-64 lg:max-h-full">
           <div>
             <h3 className="text-gray-900 font-semibold mb-4">Generated Files</h3>
-            
-            {isGenerating ? (
-              <div className="space-y-2">
-                {[...Array(8)].map((_, i) => (
-                  <div key={i} className="h-8 bg-gray-100 rounded animate-pulse" />
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-1">
-                {files.map((file) => (
+            <div className="space-y-1">
+              {files.length === 0 ? (
+                <p className="text-gray-500 text-sm">No files in response</p>
+              ) : (
+                files.map((file) => (
                   <button
                     key={file.path}
                     onClick={() => setSelectedFile(file)}
@@ -99,59 +119,59 @@ export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGene
                         : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
                     }`}
                   >
-                    {file.status === 'generated' ? (
-                      <CheckCircle2 className="w-4 h-4 text-green-500" />
-                    ) : (
-                      <XCircle className="w-4 h-4 text-red-500" />
-                    )}
+                    <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
                     <span className="text-xs font-mono flex-1 truncate">{file.path}</span>
-                    <span className="text-[10px] text-gray-400">{file.lines}L</span>
+                    <span className="text-[10px] text-gray-400 shrink-0">{file.lines}L</span>
                   </button>
-                ))}
-              </div>
-            )}
+                ))
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Right: File Preview */}
-        <div className="flex-1 p-8 overflow-y-auto bg-gray-50">
+        {/* Right: File Preview & Metrics */}
+        <div className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto bg-gray-50">
           <div className="max-w-4xl mx-auto space-y-6">
             <div>
-              <h2 className="text-gray-900 text-2xl font-semibold mb-2">Code Generation</h2>
+              <h2 className="text-gray-900 text-xl sm:text-2xl font-semibold mb-2">Code Generation</h2>
               <p className="text-gray-600 text-sm">
                 AI-generated source code and configuration files
               </p>
             </div>
 
-            {isGenerating ? (
+            {!codegenResponse ? (
               <Card className="bg-white border-gray-200 p-12 shadow-sm">
                 <div className="text-center space-y-4">
-                  <Loader2 className="w-12 h-12 text-[#3B82F6] animate-spin mx-auto" />
+                  <Eye className="w-12 h-12 text-gray-400 mx-auto" />
                   <div>
-                    <p className="text-gray-900 font-medium">Generating Code...</p>
-                    <p className="text-gray-500 text-sm mt-1">This may take a few moments</p>
+                    <p className="text-gray-600">No code generation data available</p>
+                    <p className="text-gray-400 text-sm mt-1">Complete Blueprint Planning and approve to generate code</p>
                   </div>
                 </div>
               </Card>
             ) : (
               <>
-                {/* Summary Stats */}
-                <div className="grid grid-cols-3 gap-4">
+                {/* Header: agent_id, generation_id */}
+                {(codegenResponse.agent_id || codegenResponse.generation_id) && (
+                  <div className="flex flex-wrap gap-4 text-sm text-gray-500">
+                    {codegenResponse.agent_id && (
+                      <span>Agent ID: <span className="font-mono text-gray-700">{codegenResponse.agent_id}</span></span>
+                    )}
+                    {codegenResponse.generation_id && (
+                      <span>Generation ID: <span className="font-mono text-gray-700">{codegenResponse.generation_id}</span></span>
+                    )}
+                  </div>
+                )}
+
+                {/* Summary: Total Files, Total Lines */}
+                <div className="grid grid-cols-2 gap-4">
                   <Card className="bg-white border-gray-200 p-4 shadow-sm">
                     <div className="text-gray-500 text-xs mb-1">Total Files</div>
                     <div className="text-2xl font-bold text-gray-900">{files.length}</div>
                   </Card>
                   <Card className="bg-white border-gray-200 p-4 shadow-sm">
-                    <div className="text-gray-500 text-xs mb-1">Generated</div>
-                    <div className="text-2xl font-bold text-green-600">
-                      {files.filter(f => f.status === 'generated').length}
-                    </div>
-                  </Card>
-                  <Card className="bg-white border-gray-200 p-4 shadow-sm">
                     <div className="text-gray-500 text-xs mb-1">Total Lines</div>
-                    <div className="text-2xl font-bold text-[#3B82F6]">
-                      {files.reduce((sum, f) => sum + f.lines, 0)}
-                    </div>
+                    <div className="text-2xl font-bold text-[#3B82F6]">{totalLines}</div>
                   </Card>
                 </div>
 
@@ -163,56 +183,18 @@ export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGene
                         <FileCode2 className="w-5 h-5 text-[#3B82F6]" />
                         <div>
                           <div className="text-gray-900 font-semibold font-mono text-sm">{selectedFile.path}</div>
-                          <div className="text-xs text-gray-500">{selectedFile.language} • {selectedFile.lines} lines</div>
+                          <div className="text-xs text-gray-500">{selectedFile.type} • {selectedFile.lines} lines</div>
                         </div>
                       </div>
-                      <Badge className={selectedFile.status === 'generated' 
-                        ? 'bg-green-500/20 text-green-600 border-green-500/30'
-                        : 'bg-red-500/20 text-red-600 border-red-500/30'
-                      }>
-                        {selectedFile.status}
+                      <Badge className="bg-green-500/20 text-green-600 border-green-500/30">
+                        {selectedFile.source}
                       </Badge>
                     </div>
-
-                    {selectedFile.status === 'rejected' ? (
-                      <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-                        <p className="text-red-600 text-sm">
-                          <strong>Rejection Reason:</strong> {selectedFile.reason}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="bg-gray-900 rounded-lg p-4 border border-gray-200">
-                        <pre className="text-gray-200 text-xs font-mono overflow-x-auto">
-{`# ${selectedFile.path}
-# Generated by AI Agent Builder Platform
-
-from typing import Optional, Dict, Any
-from pydantic import BaseModel
-from datetime import datetime
-
-class AgentIntent(BaseModel):
-    """Intent understanding model for customer support agent"""
-    
-    intent_id: str
-    query: str
-    classification: str
-    confidence: float
-    timestamp: datetime
-    
-    def process(self) -> Dict[str, Any]:
-        """Process the intent and return structured response"""
-        # Implementation here
-        pass
-    
-    def validate_policy(self) -> bool:
-        """Validate against compliance policies"""
-        # Policy validation logic
-        pass
-
-# Additional code...`}
-                        </pre>
-                      </div>
-                    )}
+                    <div className="bg-gray-900 rounded-lg p-4 border border-gray-200 max-h-80 overflow-auto">
+                      <pre className="text-gray-200 text-xs font-mono whitespace-pre-wrap break-words">
+                        {selectedFile.content}
+                      </pre>
+                    </div>
                   </Card>
                 ) : (
                   <Card className="bg-white border-gray-200 p-12 shadow-sm">
@@ -228,10 +210,20 @@ class AgentIntent(BaseModel):
 
                 <Button
                   onClick={handleContinue}
-                  className="w-full bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white border-0 h-12 font-medium"
+                  disabled={isSubmitting}
+                  className="w-full bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white border-0 h-12 font-medium disabled:opacity-70"
                 >
-                  Commit to SCM
-                  <ChevronRight className="w-4 h-4 ml-2" />
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Committing to SCM...
+                    </>
+                  ) : (
+                    <>
+                      Commit to SCM
+                      <ChevronRight className="w-4 h-4 ml-2" />
+                    </>
+                  )}
                 </Button>
               </>
             )}

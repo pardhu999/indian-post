@@ -6,29 +6,18 @@ import { Badge } from '../../components/ui/badge';
 import { 
   Sparkles, 
   CheckCircle2, 
-  AlertCircle, 
   Database, 
-  FileText, 
-  Globe, 
-  Activity, 
   ArrowRight, 
   Zap,
   Target,
   Shield,
   List,
   Brain,
-  TrendingUp,
-  Check,
-  X,
-  Plus,
-  Search,
-  Filter,
   ChevronLeft,
-  Eye,
-  HelpCircle,
-  Table
+  Eye
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { aiAgentApi, IntentUnderstandingResponse, RecommendedSource } from '../../api/services/aiAgentApi';
 
 interface IntentUnderstandingScreenProps {
   onComplete: (data: any) => void;
@@ -37,13 +26,14 @@ interface IntentUnderstandingScreenProps {
 
 export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUnderstandingScreenProps) {
   const [prompt, setPrompt] = useState('');
-  const [intentResult, setIntentResult] = useState<any>(null);
+  const [intentResult, setIntentResult] = useState<IntentUnderstandingResponse | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
-  const [isDiscoveringInputs, setIsDiscoveringInputs] = useState(false);
-  const [discoveredInputs, setDiscoveredInputs] = useState<any>(null);
+  const [discoveredInputs, setDiscoveredInputs] = useState<RecommendedSource[] | null>(null);
   const [currentView, setCurrentView] = useState<'input' | 'analysis' | 'sources' | 'review'>('input');
-  const [selectedTablePreview, setSelectedTablePreview] = useState<any>(null);
+  const [selectedSourcePreview, setSelectedSourcePreview] = useState<RecommendedSource | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedAgentType, setSelectedAgentType] = useState<'app' | 'static' | 'agent' | 'ai-powered'>('app');
 
   const handleAnalyze = async () => {
     if (!prompt.trim()) {
@@ -55,210 +45,82 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
     setCurrentView('analysis');
     toast.info('Analyzing your requirements...');
 
-    setTimeout(() => {
-      const mockResult = {
-        intent_id: `intent_${Date.now()}`,
-        agent_id: `agent_${Date.now()}`,
-        summary: 'Intelligent customer support agent for India Post services',
-        goals: [
-          'Handle customer queries about postal services',
-          'Track shipment status in real-time',
-          'Provide information on postal rates and timings',
-          'Escalate complex issues to human agents'
-        ],
-        constraints: [
-          'Must comply with India Post data policies',
-          'Response time < 2 seconds',
-          'Support English and Hindi languages'
-        ],
-        tasks: [
-          { name: 'Query Classification', priority: 'high' },
-          { name: 'Shipment Tracking', priority: 'high' },
-          { name: 'Rate Calculation', priority: 'medium' },
-          { name: 'Issue Escalation', priority: 'high' }
-        ],
-        complexity: 'Medium',
-        confidence: 0.94
-      };
-
-      setIntentResult(mockResult);
+    try {
+      const response = await aiAgentApi.understandIntent({
+        natural_language_input: prompt,
+        tenant_id: '23',
+        user_id: '5',
+        app_type: selectedAgentType,
+      });
+      
+      setIntentResult(response);
       setIsProcessing(false);
       toast.success('Analysis complete!');
-      
-      setTimeout(() => {
-        handleDiscoverInputs();
-      }, 800);
-    }, 2500);
+    } catch (error) {
+      console.error('Error analyzing requirements:', error);
+      toast.error('Failed to analyze requirements. Please try again.');
+      setIsProcessing(false);
+      setCurrentView('input');
+    }
   };
 
   const handleDiscoverInputs = () => {
-    setIsDiscoveringInputs(true);
+    const recommended = intentResult?.ai_suggested_inputs?.recommended_sources ?? [];
+    setDiscoveredInputs(recommended.length > 0 ? recommended : null);
+    setSelectedSources([]);
+    setSelectedSourcePreview(null);
     setCurrentView('sources');
-    toast.info('Discovering available data sources...');
-
-    setTimeout(() => {
-      const mockInputs = {
-        databases: [
-          { id: 'db1', name: 'India Post CRM Database', type: 'PostgreSQL', status: 'available', records: '2.4M' },
-          { id: 'db2', name: 'Shipment Tracking DB', type: 'MongoDB', status: 'available', records: '5.1M' }
-        ],
-        apis: [
-          { id: 'api1', name: 'India Post API', type: 'REST', status: 'available', endpoints: 24 },
-          { id: 'api2', name: 'Payment Gateway API', type: 'REST', status: 'available', endpoints: 12 }
-        ],
-        files: [
-          { id: 'file1', name: 'Postal Rates CSV', type: 'CSV', status: 'available', size: '2.4 MB' },
-          { id: 'file2', name: 'Customer Data JSON', type: 'JSON', status: 'available', size: '12.8 MB' }
-        ],
-        knowledge: [
-          { id: 'kb1', name: 'Support Documentation', type: 'Knowledge Base', status: 'available', articles: 342 },
-          { id: 'kb2', name: 'FAQs Repository', type: 'Knowledge Base', status: 'available', articles: 156 }
-        ]
-      };
-
-      setDiscoveredInputs(mockInputs);
-      setIsDiscoveringInputs(false);
-      toast.success('Data sources discovered!');
-    }, 2000);
+    if (recommended.length > 0) toast.success('Select data sources from the analysis');
   };
 
   const toggleSource = (sourceId: string) => {
     const isCurrentlySelected = selectedSources.includes(sourceId);
-    
-    setSelectedSources(prev => 
-      prev.includes(sourceId) 
-        ? prev.filter(id => id !== sourceId)
-        : [...prev, sourceId]
+    setSelectedSources(prev =>
+      prev.includes(sourceId) ? prev.filter(id => id !== sourceId) : [...prev, sourceId]
     );
-    
-    // Load table preview for databases
-    const selectedDb = discoveredInputs?.databases?.find((db: any) => db.id === sourceId);
-    if (selectedDb && !isCurrentlySelected) {
-      // Loading preview when selecting a database
-      loadTablePreview(selectedDb);
-    } else if (isCurrentlySelected) {
-      // Clear preview when deselecting
-      setSelectedTablePreview(null);
-    }
-  };
-
-  const loadTablePreview = (database: any) => {
-    // Simulate loading table preview with column metadata
-    const mockPreview = {
-      tableName: database.name === 'India Post CRM Database' ? 'revenue_transactions' : 'shipment_tracking',
-      columns: database.name === 'India Post CRM Database' ? [
-        {
-          name: 'transaction_id',
-          type: 'integer',
-          icon: '#',
-          description: 'Unique identifier for each revenue transaction. Auto-incremented primary key used for tracking and referencing individual transactions.'
-        },
-        {
-          name: 'customer_id',
-          type: 'integer',
-          icon: '#',
-          description: 'Foreign key linking to the customer table. Identifies which customer initiated this transaction for analytics and customer relationship management.'
-        },
-        {
-          name: 'amount',
-          type: 'decimal',
-          icon: 'T',
-          description: 'Transaction amount in Indian Rupees (INR). Stores the monetary value with precision for accurate financial reporting and calculations.'
-        },
-        {
-          name: 'transaction_date',
-          type: 'timestamp',
-          icon: '📅',
-          description: 'Date and time when the transaction was processed. Used for temporal analysis, reporting, and audit trails of revenue collection.'
-        },
-        {
-          name: 'status',
-          type: 'varchar',
-          icon: 'T',
-          description: 'Current state of the transaction (e.g., completed, pending, failed). Enables filtering and monitoring of transaction lifecycles.'
-        },
-        {
-          name: 'payment_method',
-          type: 'varchar',
-          icon: 'T',
-          description: 'Method used for payment (e.g., card, UPI, cash, online). Helps analyze payment preferences and optimize payment gateway integrations.'
-        }
-      ] : [
-        {
-          name: 'shipment_id',
-          type: 'string',
-          icon: '#',
-          description: 'Unique tracking number for the shipment. Used by customers and agents to track package location and delivery status.'
-        },
-        {
-          name: 'origin',
-          type: 'string',
-          icon: 'T',
-          description: 'Source location where the shipment originated. Critical for route optimization and delivery time estimation.'
-        },
-        {
-          name: 'destination',
-          type: 'string',
-          icon: 'T',
-          description: 'Target delivery location for the shipment. Used for routing, logistics planning, and estimated delivery calculations.'
-        },
-        {
-          name: 'current_status',
-          type: 'string',
-          icon: 'T',
-          description: 'Real-time status of the shipment (e.g., in-transit, delivered, delayed). Provides up-to-date tracking information for customers.'
-        },
-        {
-          name: 'estimated_delivery',
-          type: 'timestamp',
-          icon: '📅',
-          description: 'Predicted delivery date and time. Calculated based on distance, service type, and historical delivery patterns.'
-        },
-        {
-          name: 'weight_kg',
-          type: 'decimal',
-          icon: 'T',
-          description: 'Package weight in kilograms. Used for pricing calculations, capacity planning, and compliance with shipping regulations.'
-        }
-      ],
-      sampleData: database.name === 'India Post CRM Database' ? [
-        { transaction_id: '1001', customer_id: '5432', amount: '₹450.00', transaction_date: '2025-01-28 14:23', status: 'completed', payment_method: 'UPI' },
-        { transaction_id: '1002', customer_id: '5433', amount: '₹1,200.00', transaction_date: '2025-01-28 15:10', status: 'completed', payment_method: 'Card' },
-        { transaction_id: '1003', customer_id: '5434', amount: '₹75.00', transaction_date: '2025-01-29 09:45', status: 'pending', payment_method: 'Cash' },
-        { transaction_id: '1004', customer_id: '5435', amount: '₹3,500.00', transaction_date: '2025-01-29 11:20', status: 'completed', payment_method: 'Online' }
-      ] : [
-        { shipment_id: 'IN2025012801', origin: 'Mumbai', destination: 'Delhi', current_status: 'In Transit', estimated_delivery: '2025-01-31', weight_kg: '2.5' },
-        { shipment_id: 'IN2025012802', origin: 'Bangalore', destination: 'Chennai', current_status: 'Delivered', estimated_delivery: '2025-01-29', weight_kg: '1.2' },
-        { shipment_id: 'IN2025012803', origin: 'Delhi', destination: 'Kolkata', current_status: 'Processing', estimated_delivery: '2025-02-02', weight_kg: '5.0' },
-        { shipment_id: 'IN2025012804', origin: 'Hyderabad', destination: 'Pune', current_status: 'In Transit', estimated_delivery: '2025-01-30', weight_kg: '3.8' }
-      ]
-    };
-    
-    setSelectedTablePreview(mockPreview);
+    const source = discoveredInputs?.find(s => s.id === sourceId);
+    if (source && !isCurrentlySelected) setSelectedSourcePreview(source);
+    else if (isCurrentlySelected) setSelectedSourcePreview(null);
   };
 
   const handleProceed = () => {
-    if (selectedSources.length === 0) {
+    const hasSources = discoveredInputs && discoveredInputs.length > 0;
+    if (hasSources && selectedSources.length === 0) {
       toast.error('Please select at least one data source');
       return;
     }
-
     setCurrentView('review');
   };
 
-  const handleConfirmAndProceed = () => {
-    if (intentResult) {
+  const handleConfirmAndProceed = async () => {
+    if (!intentResult) return;
+    setIsSubmitting(true);
+    try {
+      const user_provided_inputs = (discoveredInputs ?? []).filter((s) => selectedSources.includes(s.id));
+      const planningResponse = await aiAgentApi.generatePlanning({
+        agent_id: intentResult.agent_id,
+        user_provided_inputs,
+        app_type: selectedAgentType,
+      });
       toast.success('Configuration confirmed! Proceeding to Blueprint Planning');
       onComplete({
-        intentId: intentResult.intent_id,
+        intentId: intentResult.agent_id,
         agentId: intentResult.agent_id,
-        summary: intentResult.summary,
-        goals: intentResult.goals,
-        constraints: intentResult.constraints,
-        tasks: intentResult.tasks,
-        complexity: intentResult.complexity,
-        selectedInputs: selectedSources
+        summary: intentResult.description,
+        goals: intentResult.success_criteria || [],
+        constraints: intentResult.constraints || [],
+        tasks: intentResult.requirements || [],
+        complexity: intentResult.estimated_complexity,
+        selectedInputs: selectedSources,
+        planningResponse,
+        app_type: selectedAgentType,
       });
+    } catch (error) {
+      const err = error as { response?: { data?: { detail?: string } }; message?: string };
+      const msg = typeof err.response?.data?.detail === 'string' ? err.response.data.detail : err.message;
+      toast.error(msg || 'Failed to generate planning. Please try again.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -289,10 +151,32 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
                   <h3 className="text-lg font-bold text-slate-900 mb-0.5">Agent Description</h3>
                   <p className="text-xs text-slate-500">Be as detailed as possible for best results</p>
                 </div>
-                <Badge className="bg-blue-50 text-blue-600 border-blue-200 px-3 py-1.5 text-xs">
-                  <Brain className="w-3 h-3 mr-1.5" />
-                  AI-Powered
-                </Badge>
+                <div className="flex items-center gap-2">
+                  {[
+                    { id: 'app' as const, label: 'app', icon: null },
+                    { id: 'static' as const, label: 'static', icon: null },
+                    { id: 'agent' as const, label: 'agent', icon: null },
+                    { id: 'ai-powered' as const, label: 'AI-Powered', icon: Brain },
+                  ].map((opt) => {
+                    const Icon = opt.icon;
+                    const isSelected = selectedAgentType === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setSelectedAgentType(opt.id)}
+                        className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium border-2 transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-blue-50 text-blue-600 border-blue-200'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
+                        }`}
+                      >
+                        {Icon && <Icon className="w-3 h-3 mr-1.5" />}
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <Textarea
@@ -318,7 +202,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
 
                 <Button
                   onClick={handleAnalyze}
-                  disabled={isProcessing || prompt.length < 50}
+                  disabled={isProcessing || prompt.length < 10}
                   className="bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-500 hover:from-blue-600 hover:via-indigo-600 hover:to-violet-600 text-white px-6 py-5 text-sm font-semibold rounded-xl shadow-lg shadow-blue-500/25 transition-all hover:shadow-xl hover:shadow-blue-500/30 disabled:opacity-50"
                 >
                   {isProcessing ? (
@@ -412,19 +296,19 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
               Analysis Complete!
             </h1>
             <p className="text-lg text-slate-600">
-              We've extracted {intentResult.goals.length + intentResult.tasks.length} requirements from your description
+              We've extracted {(intentResult.success_criteria?.length || 0) + (intentResult.requirements?.length || 0)} requirements from your description
             </p>
           </div>
 
           {/* Agent IDs */}
           <div className="grid grid-cols-2 gap-6 mb-8">
             <Card className="border-0 shadow-lg rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 p-6">
-              <div className="text-xs font-semibold text-blue-600 uppercase tracking-wider mb-2">Intent ID</div>
-              <div className="text-blue-900 font-mono text-lg font-bold">{intentResult.intent_id}</div>
+              <div className="text-xs font-semibold text-blue-600 uppercase tracking-wider mb-2">Agent ID</div>
+              <div className="text-blue-900 font-mono text-lg font-bold">{intentResult.agent_id}</div>
             </Card>
             <Card className="border-0 shadow-lg rounded-2xl bg-gradient-to-br from-violet-50 to-purple-50 p-6">
-              <div className="text-xs font-semibold text-violet-600 uppercase tracking-wider mb-2">Agent ID</div>
-              <div className="text-violet-900 font-mono text-lg font-bold">{intentResult.agent_id}</div>
+              <div className="text-xs font-semibold text-violet-600 uppercase tracking-wider mb-2">Intent Type</div>
+              <div className="text-violet-900 font-mono text-lg font-bold">{intentResult.intent_type}</div>
             </Card>
           </div>
 
@@ -437,7 +321,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
               </div>
             </div>
             <div className="p-6">
-              <p className="text-slate-700 text-lg leading-relaxed">{intentResult.summary}</p>
+              <p className="text-slate-700 text-lg leading-relaxed">{intentResult.description}</p>
             </div>
           </Card>
 
@@ -448,22 +332,22 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
               <div className="bg-gradient-to-r from-green-500 to-emerald-500 px-6 py-4">
                 <div className="flex items-center gap-3">
                   <Target className="w-5 h-5 text-white" />
-                  <h3 className="text-white font-bold text-lg">Goals</h3>
+                  <h3 className="text-white font-bold text-lg">Success Criteria</h3>
                   <Badge className="ml-auto bg-white/20 text-white border-white/30">
-                    {intentResult.goals.length}
+                    {intentResult.success_criteria?.length || 0}
                   </Badge>
                 </div>
               </div>
               <div className="p-6">
                 <div className="space-y-3">
-                  {intentResult.goals.map((goal: string, idx: number) => (
+                  {intentResult.success_criteria?.map((criteria: string, idx: number) => (
                     <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-green-50 border border-green-100">
                       <div className="w-6 h-6 rounded-lg bg-green-500 flex items-center justify-center flex-shrink-0 mt-0.5">
                         <CheckCircle2 className="w-4 h-4 text-white" />
                       </div>
-                      <span className="text-slate-700 leading-relaxed">{goal}</span>
+                      <span className="text-slate-700 leading-relaxed">{criteria}</span>
                     </div>
-                  ))}
+                  )) || []}
                 </div>
               </div>
             </Card>
@@ -475,20 +359,20 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
                   <Shield className="w-5 h-5 text-white" />
                   <h3 className="text-white font-bold text-lg">Constraints</h3>
                   <Badge className="ml-auto bg-white/20 text-white border-white/30">
-                    {intentResult.constraints.length}
+                    {intentResult.constraints?.length || 0}
                   </Badge>
                 </div>
               </div>
               <div className="p-6">
                 <div className="space-y-3">
-                  {intentResult.constraints.map((constraint: string, idx: number) => (
+                  {intentResult.constraints?.map((constraint: string, idx: number) => (
                     <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-amber-50 border border-amber-100">
                       <div className="w-6 h-6 rounded-lg bg-amber-500 flex items-center justify-center flex-shrink-0 mt-0.5">
                         <Shield className="w-4 h-4 text-white" />
                       </div>
                       <span className="text-slate-700 leading-relaxed">{constraint}</span>
                     </div>
-                  ))}
+                  )) || []}
                 </div>
               </div>
             </Card>
@@ -499,40 +383,131 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
             <div className="bg-gradient-to-r from-violet-500 to-purple-500 px-6 py-4">
               <div className="flex items-center gap-3">
                 <List className="w-5 h-5 text-white" />
-                <h3 className="text-white font-bold text-lg">Tasks</h3>
+                <h3 className="text-white font-bold text-lg">Requirements</h3>
                 <Badge className="ml-auto bg-white/20 text-white border-white/30">
-                  {intentResult.tasks.length}
+                  {intentResult.requirements?.length || 0}
                 </Badge>
               </div>
             </div>
             <div className="p-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {intentResult.tasks.map((task: any, idx: number) => (
-                  <div key={idx} className="flex items-center justify-between p-4 rounded-xl bg-slate-50 border border-slate-200">
-                    <span className="text-slate-700 font-medium">{task.name}</span>
-                    <Badge className={`${
-                      task.priority === 'high' 
-                        ? 'bg-red-100 text-red-700 border-red-200' 
-                        : 'bg-amber-100 text-amber-700 border-amber-200'
-                    }`}>
-                      {task.priority}
-                    </Badge>
+              <div className="space-y-3">
+                {intentResult.requirements?.map((requirement: string, idx: number) => (
+                  <div key={idx} className="flex items-start gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="w-1.5 h-1.5 bg-purple-400 rounded-full mt-2 flex-shrink-0" />
+                    <span className="text-slate-700 leading-relaxed">{requirement}</span>
                   </div>
-                ))}
+                )) || []}
               </div>
             </div>
           </Card>
 
-          {/* Metrics */}
-          <div className="grid grid-cols-2 gap-6">
+          {/* Metrics & Resource Requirements from API response */}
+          <div className="grid grid-cols-2 gap-6 mb-6">
             <Card className="border-0 shadow-lg rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 p-6">
               <div className="text-sm font-semibold text-blue-600 mb-2">Complexity</div>
-              <div className="text-3xl font-bold text-blue-900">{intentResult.complexity}</div>
+              <div className="text-3xl font-bold text-blue-900">{intentResult.estimated_complexity}</div>
             </Card>
             <Card className="border-0 shadow-lg rounded-2xl bg-gradient-to-br from-green-50 to-emerald-50 p-6">
-              <div className="text-sm font-semibold text-green-600 mb-2">Confidence Score</div>
-              <div className="text-3xl font-bold text-green-900">{(intentResult.confidence * 100).toFixed(0)}%</div>
+              <div className="text-sm font-semibold text-green-600 mb-2">Validation Status</div>
+              <div className="text-3xl font-bold text-green-900">{intentResult.validation_status}</div>
             </Card>
+          </div>
+          {intentResult.resource_requirements && (
+            <Card className="border-0 shadow-lg rounded-2xl bg-slate-50 border border-slate-200 p-6 mb-6">
+              <div className="text-sm font-semibold text-slate-700 mb-3">Resource Requirements</div>
+              <div className="grid grid-cols-3 gap-4 text-sm">
+                <div><span className="text-slate-500">CPU:</span> <span className="font-semibold text-slate-900">{intentResult.resource_requirements.cpu_cores} cores</span></div>
+                <div><span className="text-slate-500">Memory:</span> <span className="font-semibold text-slate-900">{intentResult.resource_requirements.memory_gb} GB</span></div>
+                <div><span className="text-slate-500">Storage:</span> <span className="font-semibold text-slate-900">{intentResult.resource_requirements.storage_gb} GB</span></div>
+              </div>
+            </Card>
+          )}
+          {intentResult.gaps_identified && intentResult.gaps_identified.length > 0 && (
+            <Card className="border-0 shadow-lg rounded-2xl bg-amber-50 border border-amber-200 p-6 mb-6">
+              <div className="text-sm font-semibold text-amber-800 mb-2">Gaps Identified</div>
+              <ul className="list-disc list-inside text-slate-700 text-sm space-y-1">
+                {intentResult.gaps_identified.map((gap: string, idx: number) => (
+                  <li key={idx}>{gap}</li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          {/* AI Suggested Inputs from API response */}
+          {intentResult.ai_suggested_inputs && (
+            <Card className="border-0 shadow-xl rounded-3xl bg-white overflow-hidden mb-6">
+              <div className="bg-gradient-to-r from-indigo-500 to-violet-500 px-6 py-4">
+                <div className="flex items-center gap-3">
+                  <Brain className="w-5 h-5 text-white" />
+                  <h3 className="text-white font-bold text-lg">AI Suggested Inputs</h3>
+                  {intentResult.ai_suggested_inputs.recommended_sources?.length > 0 && (
+                    <Badge className="ml-auto bg-white/20 text-white border-white/30">
+                      {intentResult.ai_suggested_inputs.recommended_sources.length} sources
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              <div className="p-6">
+                {intentResult.ai_suggested_inputs.reasoning && (
+                  <div className="mb-6">
+                    <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Reasoning</h4>
+                    <p className="text-slate-700 text-sm leading-relaxed">{intentResult.ai_suggested_inputs.reasoning}</p>
+                  </div>
+                )}
+                {intentResult.ai_suggested_inputs.recommended_sources && intentResult.ai_suggested_inputs.recommended_sources.length > 0 ? (
+                  <div className="space-y-4">
+                    <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Recommended Sources</h4>
+                    <div className="grid gap-4">
+                      {intentResult.ai_suggested_inputs.recommended_sources.map((source: RecommendedSource) => (
+                        <div
+                          key={source.id}
+                          className="p-4 rounded-xl border-2 border-slate-200 bg-slate-50/50 hover:border-indigo-200 hover:bg-indigo-50/30 transition-all"
+                        >
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-2">
+                                <span className="text-xs font-mono text-slate-500">ID: {source.id}</span>
+                                <Badge variant="secondary" className="text-xs">
+                                  Relevance: {Math.round((source.relevance_score ?? 0) * 100)}%
+                                </Badge>
+                              </div>
+                              <div className="font-semibold text-slate-900 mb-1">{source.title}</div>
+                              <p className="text-sm text-slate-600 leading-relaxed mb-3">{source.description}</p>
+                              {source.use_cases && source.use_cases.length > 0 && (
+                                <div className="mb-2">
+                                  <span className="text-xs font-semibold text-slate-500 uppercase">Use cases: </span>
+                                  <span className="text-sm text-slate-700">{source.use_cases.join(', ')}</span>
+                                </div>
+                              )}
+                              {source.technical_requirements && source.technical_requirements.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {source.technical_requirements.map((req: string, idx: number) => (
+                                    <Badge key={idx} variant="outline" className="text-xs">{req}</Badge>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-500">No recommended sources from analysis.</p>
+                )}
+              </div>
+            </Card>
+          )}
+
+          {/* Continue to Select Data Sources */}
+          <div className="flex justify-center">
+            <Button
+              onClick={handleDiscoverInputs}
+              className="bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-500 hover:from-blue-600 hover:via-indigo-600 hover:to-violet-600 text-white px-8 py-6 text-base font-semibold rounded-xl shadow-lg shadow-blue-500/25 transition-all hover:shadow-xl"
+            >
+              Continue
+              <ArrowRight className="w-5 h-5 ml-2" />
+            </Button>
           </div>
         </div>
       </div>
@@ -557,20 +532,22 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
             </p>
           </div>
 
-          {isDiscoveringInputs ? (
+          {!discoveredInputs || discoveredInputs.length === 0 ? (
             <div className="text-center py-12">
-              <div className="relative w-16 h-16 mx-auto mb-4">
-                <div className="absolute inset-0 rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 animate-ping opacity-20" />
-                <div className="relative w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-500 flex items-center justify-center">
-                  <Search className="w-8 h-8 text-white animate-pulse" />
-                </div>
-              </div>
-              <h3 className="text-xl font-bold text-slate-900 mb-2">Discovering Data Sources</h3>
-              <p className="text-sm text-slate-600">Scanning available databases, APIs, and files...</p>
+              <Database className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+              <h3 className="text-xl font-bold text-slate-900 mb-2">No recommended sources</h3>
+              <p className="text-sm text-slate-600">The analysis did not return any data sources. You can still continue to the next step.</p>
+              <Button
+                onClick={handleProceed}
+                className="mt-6 bg-gradient-to-r from-blue-500 to-indigo-500 text-white"
+              >
+                Continue without sources
+                <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
             </div>
-          ) : discoveredInputs ? (
+          ) : (
             <>
-              {/* Selection Summary */}
+              {/* Selection Summary - from API recommended_sources */}
               <div className="mb-6">
                 <Card className="border-0 shadow-lg rounded-xl bg-gradient-to-r from-blue-500 to-indigo-500 p-4">
                   <div className="flex items-center justify-between text-white">
@@ -580,12 +557,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
                       </div>
                       <div>
                         <div className="text-xs opacity-90">Selected Sources</div>
-                        <div className="text-xl font-bold">{selectedSources.length} / {
-                          (discoveredInputs.databases?.length || 0) + 
-                          (discoveredInputs.apis?.length || 0) + 
-                          (discoveredInputs.files?.length || 0) +
-                          (discoveredInputs.knowledge?.length || 0)
-                        }</div>
+                        <div className="text-xl font-bold">{selectedSources.length} / {discoveredInputs.length}</div>
                       </div>
                     </div>
                     <Button
@@ -600,337 +572,106 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
                 </Card>
               </div>
 
-              {/* Source Categories */}
-              <div className="space-y-4">
-                {/* Databases */}
-                {discoveredInputs.databases?.length > 0 && (
-                  <Card className="border-0 shadow-lg rounded-2xl bg-white overflow-hidden">
-                    <div className="bg-gradient-to-r from-blue-500 to-indigo-500 px-4 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <Database className="w-4 h-4 text-white" />
-                        <h3 className="text-white font-bold text-sm">Databases</h3>
-                        <Badge className="ml-auto bg-white/20 text-white border-white/30 text-xs">
-                          {discoveredInputs.databases.length}
-                        </Badge>
-                      </div>
-                    </div>
-                    <div className="p-4">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {discoveredInputs.databases.map((db: any) => (
-                          <button
-                            key={db.id}
-                            onClick={() => toggleSource(db.id)}
-                            className={`p-3 rounded-xl border-2 transition-all text-left ${
-                              selectedSources.includes(db.id)
-                                ? 'border-blue-500 bg-blue-50 shadow-md shadow-blue-500/10'
-                                : 'border-slate-200 hover:border-slate-300 bg-white hover:shadow-sm'
-                            }`}
-                          >
-                            <div className="flex items-start justify-between mb-2">
-                              <div className="flex items-center gap-2">
-                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                                  selectedSources.includes(db.id) 
-                                    ? 'bg-blue-500' 
-                                    : 'bg-slate-100'
-                                }`}>
-                                  <Database className={`w-4 h-4 ${
-                                    selectedSources.includes(db.id) ? 'text-white' : 'text-slate-600'
-                                  }`} />
-                                </div>
-                                <div>
-                                  <div className="font-semibold text-slate-900 text-sm">{db.name}</div>
-                                  <div className="text-[10px] text-slate-500">{db.type}</div>
-                                </div>
-                              </div>
-                              {selectedSources.includes(db.id) && (
-                                <CheckCircle2 className="w-5 h-5 text-blue-500" />
-                              )}
+              {/* Recommended sources from API response */}
+              <Card className="border-0 shadow-lg rounded-2xl bg-white overflow-hidden mb-6">
+                <div className="bg-gradient-to-r from-blue-500 to-indigo-500 px-4 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <Database className="w-4 h-4 text-white" />
+                    <h3 className="text-white font-bold text-sm">Recommended Data Sources</h3>
+                    <Badge className="ml-auto bg-white/20 text-white border-white/30 text-xs">
+                      {discoveredInputs.length}
+                    </Badge>
+                  </div>
+                </div>
+                <div className="p-4">
+                  <div className="space-y-3">
+                    {discoveredInputs.map((source) => (
+                      <button
+                        key={source.id}
+                        onClick={() => toggleSource(source.id)}
+                        className={`w-full p-4 rounded-xl border-2 transition-all text-left ${
+                          selectedSources.includes(source.id)
+                            ? 'border-blue-500 bg-blue-50 shadow-md shadow-blue-500/10'
+                            : 'border-slate-200 hover:border-slate-300 bg-white hover:shadow-sm'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 flex-1 min-w-0">
+                            <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                              selectedSources.includes(source.id) ? 'bg-blue-500' : 'bg-slate-100'
+                            }`}>
+                              <Database className={`w-5 h-5 ${
+                                selectedSources.includes(source.id) ? 'text-white' : 'text-slate-600'
+                              }`} />
                             </div>
-                            <div className="flex items-center gap-1.5 text-[10px] text-slate-600">
-                              <TrendingUp className="w-3 h-3" />
-                              <span>{db.records} records</span>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </Card>
-                )}
-
-                {/* APIs */}
-                {discoveredInputs.apis?.length > 0 && (
-                  <Card className="border-0 shadow-lg rounded-2xl bg-white overflow-hidden">
-                    <div className="bg-gradient-to-r from-green-500 to-emerald-500 px-4 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <Globe className="w-4 h-4 text-white" />
-                        <h3 className="text-white font-bold text-sm">APIs</h3>
-                        <Badge className="ml-auto bg-white/20 text-white border-white/30 text-xs">
-                          {discoveredInputs.apis.length}
-                        </Badge>
-                      </div>
-                    </div>
-                    <div className="p-4">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {discoveredInputs.apis.map((api: any) => (
-                          <button
-                            key={api.id}
-                            onClick={() => toggleSource(api.id)}
-                            className={`p-3 rounded-xl border-2 transition-all text-left ${
-                              selectedSources.includes(api.id)
-                                ? 'border-green-500 bg-green-50 shadow-md shadow-green-500/10'
-                                : 'border-slate-200 hover:border-slate-300 bg-white hover:shadow-sm'
-                            }`}
-                          >
-                            <div className="flex items-start justify-between mb-2">
-                              <div className="flex items-center gap-2">
-                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                                  selectedSources.includes(api.id) 
-                                    ? 'bg-green-500' 
-                                    : 'bg-slate-100'
-                                }`}>
-                                  <Globe className={`w-4 h-4 ${
-                                    selectedSources.includes(api.id) ? 'text-white' : 'text-slate-600'
-                                  }`} />
-                                </div>
-                                <div>
-                                  <div className="font-semibold text-slate-900 text-sm">{api.name}</div>
-                                  <div className="text-[10px] text-slate-500">{api.type}</div>
-                                </div>
-                              </div>
-                              {selectedSources.includes(api.id) && (
-                                <CheckCircle2 className="w-5 h-5 text-green-500" />
-                              )}
-                            </div>
-                            <div className="flex items-center gap-1.5 text-[10px] text-slate-600">
-                              <Zap className="w-3 h-3" />
-                              <span>{api.endpoints} endpoints</span>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </Card>
-                )}
-
-                {/* Files */}
-                {discoveredInputs.files?.length > 0 && (
-                  <Card className="border-0 shadow-lg rounded-2xl bg-white overflow-hidden">
-                    <div className="bg-gradient-to-r from-violet-500 to-purple-500 px-4 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-white" />
-                        <h3 className="text-white font-bold text-sm">Files</h3>
-                        <Badge className="ml-auto bg-white/20 text-white border-white/30 text-xs">
-                          {discoveredInputs.files.length}
-                        </Badge>
-                      </div>
-                    </div>
-                    <div className="p-4">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {discoveredInputs.files.map((file: any) => (
-                          <button
-                            key={file.id}
-                            onClick={() => toggleSource(file.id)}
-                            className={`p-3 rounded-xl border-2 transition-all text-left ${
-                              selectedSources.includes(file.id)
-                                ? 'border-violet-500 bg-violet-50 shadow-md shadow-violet-500/10'
-                                : 'border-slate-200 hover:border-slate-300 bg-white hover:shadow-sm'
-                            }`}
-                          >
-                            <div className="flex items-start justify-between mb-2">
-                              <div className="flex items-center gap-2">
-                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                                  selectedSources.includes(file.id) 
-                                    ? 'bg-violet-500' 
-                                    : 'bg-slate-100'
-                                }`}>
-                                  <FileText className={`w-4 h-4 ${
-                                    selectedSources.includes(file.id) ? 'text-white' : 'text-slate-600'
-                                  }`} />
-                                </div>
-                                <div>
-                                  <div className="font-semibold text-slate-900 text-sm">{file.name}</div>
-                                  <div className="text-[10px] text-slate-500">{file.type}</div>
-                                </div>
-                              </div>
-                              {selectedSources.includes(file.id) && (
-                                <CheckCircle2 className="w-5 h-5 text-violet-500" />
-                              )}
-                            </div>
-                            <div className="flex items-center gap-1.5 text-[10px] text-slate-600">
-                              <Activity className="w-3 h-3" />
-                              <span>{file.size}</span>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </Card>
-                )}
-
-                {/* Knowledge Bases */}
-                {discoveredInputs.knowledge?.length > 0 && (
-                  <Card className="border-0 shadow-lg rounded-2xl bg-white overflow-hidden">
-                    <div className="bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <Brain className="w-4 h-4 text-white" />
-                        <h3 className="text-white font-bold text-sm">Knowledge Bases</h3>
-                        <Badge className="ml-auto bg-white/20 text-white border-white/30 text-xs">
-                          {discoveredInputs.knowledge.length}
-                        </Badge>
-                      </div>
-                    </div>
-                    <div className="p-4">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {discoveredInputs.knowledge.map((kb: any) => (
-                          <button
-                            key={kb.id}
-                            onClick={() => toggleSource(kb.id)}
-                            className={`p-3 rounded-xl border-2 transition-all text-left ${
-                              selectedSources.includes(kb.id)
-                                ? 'border-amber-500 bg-amber-50 shadow-md shadow-amber-500/10'
-                                : 'border-slate-200 hover:border-slate-300 bg-white hover:shadow-sm'
-                            }`}
-                          >
-                            <div className="flex items-start justify-between mb-2">
-                              <div className="flex items-center gap-2">
-                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                                  selectedSources.includes(kb.id) 
-                                    ? 'bg-amber-500' 
-                                    : 'bg-slate-100'
-                                }`}>
-                                  <Brain className={`w-4 h-4 ${
-                                    selectedSources.includes(kb.id) ? 'text-white' : 'text-slate-600'
-                                  }`} />
-                                </div>
-                                <div>
-                                  <div className="font-semibold text-slate-900 text-sm">{kb.name}</div>
-                                  <div className="text-[10px] text-slate-500">{kb.type}</div>
-                                </div>
-                              </div>
-                              {selectedSources.includes(kb.id) && (
-                                <CheckCircle2 className="w-5 h-5 text-amber-500" />
-                              )}
-                            </div>
-                            <div className="flex items-center gap-1.5 text-[10px] text-slate-600">
-                              <FileText className="w-3 h-3" />
-                              <span>{kb.articles} articles</span>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </Card>
-                )}
-
-                {/* Live Preview Section */}
-                {selectedTablePreview && (
-                  <div className="mt-6">
-                    <Card className="border-0 shadow-lg rounded-2xl bg-white overflow-hidden border border-slate-200">
-                      {/* Live Preview Header */}
-                      <div className="px-6 py-4 border-b border-slate-200 bg-white">
-                        <div className="flex items-center gap-2.5">
-                          <Eye className="w-5 h-5 text-slate-700" />
-                          <h3 className="text-slate-900 font-bold text-base">Live Preview</h3>
-                        </div>
-                      </div>
-
-                      {/* Table Name */}
-                      <div className="px-6 py-3 bg-slate-50/50 border-b border-slate-200">
-                        <div className="flex items-center gap-2">
-                          <Table className="w-4 h-4 text-slate-500" />
-                          <span className="text-slate-700 font-mono text-sm">
-                            {selectedTablePreview.tableName}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Column Metadata */}
-                      <div className="px-6 py-6">
-                        <h4 className="text-slate-400 font-semibold text-xs uppercase tracking-wider mb-4">
-                          Column Metadata
-                        </h4>
-                        <div className="space-y-3">
-                          {selectedTablePreview.columns.map((column: any, idx: number) => (
-                            <div 
-                              key={idx} 
-                              className="group p-4 rounded-xl border border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm transition-all"
-                            >
-                              <div className="flex items-start gap-3">
-                                {/* Icon */}
-                                <div className="w-9 h-9 rounded-lg bg-slate-50 group-hover:bg-slate-100 flex items-center justify-center flex-shrink-0 transition-colors">
-                                  <span className="text-slate-700 font-mono text-base font-bold">
-                                    {column.icon}
+                            <div className="flex-1 min-w-0">
+                              <div className="font-semibold text-slate-900 text-sm">{source.title}</div>
+                              <div className="text-xs text-slate-600 mt-1 line-clamp-2">{source.description}</div>
+                              <div className="flex items-center gap-2 mt-2">
+                                <Badge variant="secondary" className="text-[10px]">
+                                  Relevance: {Math.round((source.relevance_score ?? 0) * 100)}%
+                                </Badge>
+                                {source.use_cases?.length > 0 && (
+                                  <span className="text-[10px] text-slate-500">
+                                    Use cases: {source.use_cases.join(', ')}
                                   </span>
-                                </div>
-                                
-                                {/* Column Info */}
-                                <div className="flex-1 min-w-0">
-                                  <div className="font-mono text-sm font-semibold text-slate-900 mb-1">
-                                    {column.name}
-                                  </div>
-                                  <div className="text-xs text-slate-500 mb-3">
-                                    {column.type}
-                                  </div>
-                                  
-                                  {/* AI-Generated Description */}
-                                  <div className="text-xs text-slate-600 leading-relaxed bg-slate-50 rounded-lg px-3 py-2.5 border border-slate-100">
-                                    <div className="flex items-start gap-2">
-                                      <HelpCircle className="w-3.5 h-3.5 text-blue-500 flex-shrink-0 mt-0.5" />
-                                      <p>{column.description}</p>
-                                    </div>
-                                  </div>
-                                </div>
+                                )}
                               </div>
                             </div>
+                            {selectedSources.includes(source.id) && (
+                              <CheckCircle2 className="w-5 h-5 text-blue-500 flex-shrink-0" />
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </Card>
+
+              {/* Preview: selected source details from API response */}
+              {selectedSourcePreview && (
+                <Card className="border-0 shadow-lg rounded-2xl bg-white overflow-hidden border border-slate-200">
+                  <div className="px-6 py-4 border-b border-slate-200 bg-white">
+                    <div className="flex items-center gap-2.5">
+                      <Eye className="w-5 h-5 text-slate-700" />
+                      <h3 className="text-slate-900 font-bold text-base">Source Details</h3>
+                    </div>
+                  </div>
+                  <div className="px-6 py-4 bg-slate-50/50 border-b border-slate-200">
+                    <div className="font-semibold text-slate-900">{selectedSourcePreview.title}</div>
+                    <div className="text-xs text-slate-500 mt-1">ID: {selectedSourcePreview.id}</div>
+                  </div>
+                  <div className="p-6 space-y-4">
+                    <div>
+                      <h4 className="text-slate-500 font-semibold text-xs uppercase tracking-wider mb-2">Description</h4>
+                      <p className="text-sm text-slate-700 leading-relaxed">{selectedSourcePreview.description}</p>
+                    </div>
+                    {selectedSourcePreview.use_cases && selectedSourcePreview.use_cases.length > 0 && (
+                      <div>
+                        <h4 className="text-slate-500 font-semibold text-xs uppercase tracking-wider mb-2">Use Cases</h4>
+                        <div className="flex flex-wrap gap-2">
+                          {selectedSourcePreview.use_cases.map((uc: string, idx: number) => (
+                            <Badge key={idx} variant="secondary" className="text-xs">{uc}</Badge>
                           ))}
                         </div>
                       </div>
-
-                      {/* Sample Data */}
-                      <div className="px-6 pb-6">
-                        <h4 className="text-slate-400 font-semibold text-xs uppercase tracking-wider mb-4">
-                          Sample Data ({selectedTablePreview.sampleData.length} rows)
-                        </h4>
-                        <div className="overflow-x-auto rounded-xl border border-slate-200">
-                          <table className="w-full text-xs">
-                            <thead>
-                              <tr className="bg-slate-50 border-b border-slate-200">
-                                {selectedTablePreview.columns.map((column: any, idx: number) => (
-                                  <th 
-                                    key={idx} 
-                                    className="px-4 py-3 text-left font-semibold text-slate-700 font-mono text-xs whitespace-nowrap"
-                                  >
-                                    {column.name}
-                                  </th>
-                                ))}
-                              </tr>
-                            </thead>
-                            <tbody className="bg-white">
-                              {selectedTablePreview.sampleData.map((row: any, rowIdx: number) => (
-                                <tr 
-                                  key={rowIdx} 
-                                  className="border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors"
-                                >
-                                  {selectedTablePreview.columns.map((column: any, colIdx: number) => (
-                                    <td 
-                                      key={colIdx} 
-                                      className="px-4 py-3 text-slate-700 font-mono text-xs whitespace-nowrap"
-                                    >
-                                      {row[column.name]}
-                                    </td>
-                                  ))}
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                    )}
+                    {selectedSourcePreview.technical_requirements && selectedSourcePreview.technical_requirements.length > 0 && (
+                      <div>
+                        <h4 className="text-slate-500 font-semibold text-xs uppercase tracking-wider mb-2">Technical Requirements</h4>
+                        <div className="flex flex-wrap gap-2">
+                          {selectedSourcePreview.technical_requirements.map((req: string, idx: number) => (
+                            <Badge key={idx} variant="outline" className="text-xs">{req}</Badge>
+                          ))}
                         </div>
                       </div>
-                    </Card>
+                    )}
                   </div>
-                )}
-              </div>
+                </Card>
+              )}
             </>
-          ) : null}
+          )}
         </div>
       </div>
     );
@@ -959,15 +700,15 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
             <div className="grid grid-cols-3 gap-6">
               <div>
                 <div className="text-sm opacity-80 mb-2">Goals</div>
-                <div className="text-4xl font-bold">{intentResult.goals.length}</div>
+                <div className="text-4xl font-bold">{intentResult?.success_criteria?.length || 0}</div>
               </div>
               <div>
                 <div className="text-sm opacity-80 mb-2">Data Sources</div>
                 <div className="text-4xl font-bold">{selectedSources.length}</div>
               </div>
               <div>
-                <div className="text-sm opacity-80 mb-2">Confidence</div>
-                <div className="text-4xl font-bold">{(intentResult.confidence * 100).toFixed(0)}%</div>
+                <div className="text-sm opacity-80 mb-2">Complexity</div>
+                <div className="text-4xl font-bold">{intentResult?.estimated_complexity || 'N/A'}</div>
               </div>
             </div>
           </Card>
@@ -975,46 +716,61 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
           {/* Quick Summary */}
           <Card className="border-0 shadow-xl rounded-3xl bg-white p-8 mb-8">
             <h3 className="text-xl font-bold text-slate-900 mb-4">Agent Summary</h3>
-            <p className="text-slate-700 text-lg leading-relaxed">{intentResult.summary}</p>
+            <p className="text-slate-700 text-lg leading-relaxed">{intentResult?.description || 'No description available'}</p>
           </Card>
 
           {/* Goals Preview */}
           <Card className="border-0 shadow-xl rounded-3xl bg-white p-8 mb-8">
             <h3 className="text-xl font-bold text-slate-900 mb-6">Key Goals</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {intentResult.goals.slice(0, 4).map((goal: string, idx: number) => (
+              {(intentResult?.success_criteria || []).slice(0, 4).map((goal: string, idx: number) => (
                 <div key={idx} className="flex items-start gap-3 p-4 rounded-xl bg-green-50 border border-green-100">
                   <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                   <span className="text-slate-700">{goal}</span>
                 </div>
               ))}
             </div>
-            {intentResult.goals.length > 4 && (
+            {(intentResult?.success_criteria?.length || 0) > 4 && (
               <p className="text-sm text-slate-500 mt-4 text-center">
-                +{intentResult.goals.length - 4} more goals
+                +{(intentResult?.success_criteria?.length || 0) - 4} more goals
               </p>
             )}
           </Card>
 
-          {/* Selected Sources */}
+          {/* Selected Sources - full card details from API recommended_sources */}
           <Card className="border-0 shadow-xl rounded-3xl bg-white p-8 mb-8">
             <h3 className="text-xl font-bold text-slate-900 mb-6">Selected Data Sources</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="space-y-6">
               {selectedSources.map((sourceId: string) => {
-                const allSources = [
-                  ...(discoveredInputs?.databases || []),
-                  ...(discoveredInputs?.apis || []),
-                  ...(discoveredInputs?.files || []),
-                  ...(discoveredInputs?.knowledge || [])
-                ];
-                const source = allSources.find((s: any) => s.id === sourceId);
-                
+                const source = discoveredInputs?.find((s) => s.id === sourceId);
                 return source ? (
-                  <div key={sourceId} className="flex items-center gap-3 p-4 rounded-xl bg-blue-50 border border-blue-100">
-                    <CheckCircle2 className="w-5 h-5 text-blue-600 flex-shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <div className="font-semibold text-slate-900 truncate">{source.name}</div>
-                      <div className="text-xs text-slate-500">{source.type}</div>
+                  <div key={sourceId} className="p-5 rounded-xl border-2 border-blue-200 bg-blue-50/50 hover:border-blue-300 transition-all">
+                    <div className="flex items-start gap-3">
+                      <CheckCircle2 className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="text-xs font-mono text-slate-500">ID: {source.id}</span>
+                          <Badge variant="secondary" className="text-xs">
+                            Relevance: {Math.round((source.relevance_score ?? 0) * 100)}%
+                          </Badge>
+                        </div>
+                        <div className="font-semibold text-slate-900 mb-2">{source.title}</div>
+                        <p className="text-sm text-slate-600 leading-relaxed mb-3">{source.description}</p>
+                        {source.use_cases && source.use_cases.length > 0 && (
+                          <div className="mb-2">
+                            <span className="text-xs font-semibold text-slate-500 uppercase">Use cases: </span>
+                            <span className="text-sm text-slate-700">{source.use_cases.join(', ')}</span>
+                          </div>
+                        )}
+                        {source.technical_requirements && source.technical_requirements.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            <span className="text-xs font-semibold text-slate-500 uppercase self-center mr-1">Technical: </span>
+                            {source.technical_requirements.map((req: string, idx: number) => (
+                              <Badge key={idx} variant="outline" className="text-xs">{req}</Badge>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ) : null;
@@ -1035,11 +791,21 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
 
             <Button
               onClick={handleConfirmAndProceed}
-              className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white px-12 py-6 text-base font-bold rounded-xl shadow-2xl shadow-green-500/30 transition-all hover:shadow-3xl hover:scale-105"
+              disabled={isSubmitting}
+              className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white px-12 py-6 text-base font-bold rounded-xl shadow-2xl shadow-green-500/30 transition-all hover:shadow-3xl hover:scale-105 disabled:opacity-70"
             >
-              <CheckCircle2 className="w-5 h-5 mr-2" />
-              Confirm & Proceed
-              <ArrowRight className="w-5 h-5 ml-2" />
+              {isSubmitting ? (
+                <>
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
+                  Generating...
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-5 h-5 mr-2" />
+                  Confirm & Proceed
+                  <ArrowRight className="w-5 h-5 ml-2" />
+                </>
+              )}
             </Button>
           </div>
         </div>
