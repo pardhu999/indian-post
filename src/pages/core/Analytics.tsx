@@ -59,7 +59,7 @@ import {
 } from 'recharts';
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import analyticsApi, { MetadataExtractRequest, MetadataExtractResponse, NlpToSqlRequest } from '../../api/services/analyticsapi';
+import analyticsApi, { DatabasesResponse } from '../../api/services/analyticsapi';
 import AnalyticsStudio from '../analytics-studio/AnalyticsStudio';
 
 // Database configuration constants
