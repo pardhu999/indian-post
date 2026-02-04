@@ -275,15 +275,12 @@ export default function Integrations() {
     const fetchIntegrationData = async () => {
       setIsLoadingCredentials(true);
       try {
-        // Fetch integration redirects from the API
-        const redirects = await integrationApi.getIntegrationRedirects();
+        // Integration API removed - using placeholder data
+        const redirects: IntegrationRedirect[] = [];
         setIntegrationRedirects(redirects);
         
-        // Fetch credentials from the API
-        const credentialsResponse = await integrationApi.getCredentials();
-        
-        // Extract credentials array from response
-        const credentials = credentialsResponse.credentials || [];
+        // Integration API removed - using placeholder data
+        const credentials: BackendCredential[] = [];
         
         // API calls removed - integration service unavailable for other endpoints
         const [urls, googleCredentials] = await Promise.all([
