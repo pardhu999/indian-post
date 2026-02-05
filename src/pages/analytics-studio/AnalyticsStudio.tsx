@@ -28,24 +28,25 @@ export default function AnalyticsStudio({ onNavigate }: AnalyticsStudioProps = {
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
   const [selectedTables, setSelectedTables] = useState<string[]>([]);
   const [selectedDatabase, setSelectedDatabase] = useState<string>('');
+  const [selectedDbId, setSelectedDbId] = useState<string>('');
+  const [metadataTableName, setMetadataTableName] = useState<string>('');
 
   const handleModeSelect = (mode: StudioMode) => {
     setSelectedMode(mode);
     setWorkflowStep('data-source');
   };
 
-  const handleDataSourceSelected = (databaseName?: string) => {
-    if (databaseName) {
-      setSelectedDatabase(databaseName);
-    }
+  const handleDataSourceSelected = (databaseName?: string, dbId?: string) => {
+    if (databaseName) setSelectedDatabase(databaseName);
+    if (dbId) setSelectedDbId(dbId);
     setWorkflowStep('table-selection');
   };
 
-  const handleTableSelectionComplete = (tables?: string[]) => {
-    if (tables) {
-      setSelectedTables(tables.filter(t => t !== null) as string[]);
-    }
-    setWorkflowStep('studio');
+  const handleTableSelectionComplete = (tables?: string[], metaTableName?: string, dbId?: string) => {
+    if (tables) setSelectedTables(tables.filter(t => t !== null) as string[]);
+    if (metaTableName) setMetadataTableName(metaTableName);
+    if (dbId) setSelectedDbId(dbId);
+    setWorkflowStep(selectedMode === 'modeling' ? 'analytics' : 'studio');
   };
 
   // Step 1: Mode Selection
@@ -59,6 +60,7 @@ export default function AnalyticsStudio({ onNavigate }: AnalyticsStudioProps = {
       <DataSourceManager
         onSourceSelected={handleDataSourceSelected}
         onBack={() => setWorkflowStep('mode-selection')}
+        mode={selectedMode === 'quick' ? 'quick' : 'modeling'}
       />
     );
   }
@@ -70,14 +72,20 @@ export default function AnalyticsStudio({ onNavigate }: AnalyticsStudioProps = {
         onComplete={handleTableSelectionComplete}
         onBack={() => setWorkflowStep('data-source')}
         mode={selectedMode === 'quick' ? 'quick' : 'modeling'}
+        selectedDbId={selectedMode === 'quick' ? selectedDbId : undefined}
       />
     );
   }
 
-  // Step 4: Studio Interface
-  // If Quick mode, go directly to analytics workspace
+  // Step 4: Studio Interface – Quick mode: analytics workspace with API context
   if (selectedMode === 'quick' && workflowStep === 'studio') {
-    return <QuickInsightsWorkspace onNavigate={onNavigate} />;
+    return (
+      <QuickInsightsWorkspace
+        onNavigate={onNavigate}
+        selectedDbId={selectedDbId}
+        metadataTableName={metadataTableName}
+      />
+    );
   }
 
   // If Modeling mode - Step 4a: Show transformation workspace
@@ -94,7 +102,7 @@ export default function AnalyticsStudio({ onNavigate }: AnalyticsStudioProps = {
     );
   }
 
-  // If Modeling mode - Step 5: Show analytics generation after transformations
+  // If Modeling mode - Step 5: Show analytics generation after transformations (no API context)
   if (selectedMode === 'modeling' && workflowStep === 'analytics') {
     return <QuickInsightsWorkspace onNavigate={onNavigate} />;
   }

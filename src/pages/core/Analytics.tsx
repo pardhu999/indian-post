@@ -59,7 +59,7 @@ import {
 } from 'recharts';
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import analyticsApi, { DatabasesResponse } from '../../api/services/analyticsapi';
+import quickInsightsApi, { DatabasesResponse } from '../../api/analytics/quickInsightsApi';
 import AnalyticsStudio from '../analytics-studio/AnalyticsStudio';
 
 // Database configuration constants
@@ -331,37 +331,8 @@ export function Analytics() {
   const [selectedTableNames, setSelectedTableNames] = useState<string[]>([]);
   const [metadataTableName, setMetadataTableName] = useState<string>('');
   
-  // Load databases on component mount
-  useEffect(() => {
-    const loadDatabases = async () => {
-      try {
-        const dbResponse = await analyticsApi.getDatabases();
-        setDatabases(dbResponse);
-        if (dbResponse.databases.length > 0) {
-          setSelectedDbId(dbResponse.databases[0].dbId);
-        }
-      } catch (error) {
-        console.error('Failed to load databases:', error);
-      }
-    };
-    loadDatabases();
-  }, []);
-  
-  // Load tables when database changes
-  useEffect(() => {
-    const loadTables = async () => {
-      if (!selectedDbId) return;
-      try {
-        const tablesResponse = await analyticsApi.getTables(selectedDbId);
-        setAvailableTables(tablesResponse.tables);
-      } catch (error) {
-        console.error('Failed to load tables:', error);
-      }
-    };
-    if (selectedDbId) {
-      loadTables();
-    }
-  }, [selectedDbId]);
+  // APIs (getDatabases, getTables) run only after user clicks "Start Quick Analysis"
+  // and reach DataSourceManager / TableSelection — not on analytics page load.
 
   const renderChart = () => {
     if (!chartConfig || chartConfig.data.length === 0) {
@@ -525,9 +496,8 @@ export function Analytics() {
 
     setIsLoading(true);
     try {
-      const response = await analyticsApi.nlpToSqlQuery(
+      const response = await quickInsightsApi.nlpQueryByDbId(
         selectedDbId,
-        selectedTableNames,
         metadataTableName,
         searchQuery
       );
@@ -703,7 +673,7 @@ export function Analytics() {
 
     setIsETLRunning(true);
     try {
-      const response = await analyticsApi.extractMetadata(selectedDbId, selectedTableNames);
+      const response = await quickInsightsApi.extractMetadataByDbId(selectedDbId);
       
       setEtlResponse({
         metadata_table_name: response.metadata_table_name,

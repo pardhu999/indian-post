@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { toast } from 'sonner';
 import { 
   Sparkles,
   Send,
@@ -22,6 +23,7 @@ import {
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
+import { quickInsightsApi } from '../../api/analytics/quickInsightsApi';
 import { ExplainabilityPanel } from './ExplainabilityPanel';
 import { PinToDashboardModal } from './PinToDashboardModal';
 import { DownloadModal } from './DownloadModal';
@@ -49,6 +51,8 @@ interface ResultCard {
   title: string;
   data?: any;
   chartType?: 'bar' | 'line' | 'pie';
+  xKey?: string;
+  yKey?: string;
 }
 
 interface Message {
@@ -61,59 +65,21 @@ interface Message {
 
 interface QuickInsightsWorkspaceProps {
   onNavigate?: (page: string, params?: any) => void;
+  selectedDbId?: string;
+  metadataTableName?: string;
 }
 
-export function QuickInsightsWorkspace({ onNavigate }: QuickInsightsWorkspaceProps = {}) {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: '1',
-      type: 'assistant',
-      content: "Hi! I'm your AI analytics assistant. Ask me anything about your data and I'll create visualizations and insights instantly.",
-      timestamp: new Date(Date.now() - 300000),
-      results: []
-    },
-    {
-      id: '2',
-      type: 'user',
-      content: 'Show me revenue trends by region for the last 6 months',
-      timestamp: new Date(Date.now() - 240000),
-      results: []
-    },
-    {
-      id: '3',
-      type: 'assistant',
-      content: "Here's the revenue breakdown by region over the last 6 months. I've noticed strong growth in the South region (+34%) while North has declined slightly.",
-      timestamp: new Date(Date.now() - 180000),
-      results: [
-        {
-          id: 'r1',
-          type: 'chart',
-          title: 'Revenue by Region (6 Months)',
-          chartType: 'bar',
-          data: [
-            { month: 'Aug', North: 2400, South: 2100, East: 1800, West: 2200 },
-            { month: 'Sep', North: 2200, South: 2400, East: 1900, West: 2300 },
-            { month: 'Oct', North: 2100, South: 2800, East: 2100, West: 2400 },
-            { month: 'Nov', North: 2000, South: 3100, East: 2200, West: 2500 },
-            { month: 'Dec', North: 1950, South: 3400, East: 2300, West: 2600 },
-            { month: 'Jan', North: 1900, South: 3600, East: 2400, West: 2700 },
-          ]
-        },
-        {
-          id: 'r2',
-          type: 'kpi',
-          title: 'Total Revenue',
-          data: { value: '₹48.2M', change: '+12.5%', trend: 'up' }
-        },
-        {
-          id: 'r3',
-          type: 'kpi',
-          title: 'Best Performing Region',
-          data: { value: 'South', change: '+34%', trend: 'up' }
-        }
-      ]
-    }
-  ]);
+const WELCOME_MESSAGE: Message = {
+  id: 'welcome',
+  type: 'assistant',
+  content: "Hi! I'm your AI analytics assistant. Ask me anything about your data and I'll create visualizations and insights instantly.",
+  timestamp: new Date(),
+  results: []
+};
+
+export function QuickInsightsWorkspace({ onNavigate, selectedDbId, metadataTableName }: QuickInsightsWorkspaceProps = {}) {
+  const hasApiContext = Boolean(selectedDbId && metadataTableName);
+  const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
 
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
@@ -121,27 +87,22 @@ export function QuickInsightsWorkspace({ onNavigate }: QuickInsightsWorkspacePro
   const [selectedResultId, setSelectedResultId] = useState<string | null>(null);
   const [selectedResultTitle, setSelectedResultTitle] = useState<string>('');
 
-  const queryHistory = [
-    { query: 'Show me revenue trends by region', time: '2 mins ago', pinned: true },
-    { query: 'Top 5 products by sales', time: '15 mins ago', pinned: false },
-    { query: 'Customer growth this quarter', time: '1 hour ago', pinned: true },
-    { query: 'Delivery performance metrics', time: '2 hours ago', pinned: false },
-  ];
+  const queryHistory = messages
+    .filter((m) => m.type === 'user')
+    .slice(-10)
+    .reverse()
+    .map((m) => ({ query: m.content, time: m.timestamp.toLocaleString(), pinned: false }));
 
-  const savedQuestions = [
-    'What are my top revenue sources?',
-    'Show customer retention rate',
-    'Compare Q4 vs Q3 performance',
-    'Which products have declining sales?',
-  ];
+  const savedQuestions: string[] = [];
 
-  const handleSendMessage = () => {
-    if (!inputValue.trim()) return;
+  const handleSendMessage = async () => {
+    const question = inputValue.trim();
+    if (!question) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
       type: 'user',
-      content: inputValue,
+      content: question,
       timestamp: new Date(),
       results: []
     };
@@ -150,32 +111,64 @@ export function QuickInsightsWorkspace({ onNavigate }: QuickInsightsWorkspacePro
     setInputValue('');
     setIsTyping(true);
 
-    // Simulate AI response
-    setTimeout(() => {
-      const assistantMessage: Message = {
+    if (hasApiContext && selectedDbId && metadataTableName) {
+      try {
+        const response = await quickInsightsApi.nlpQueryByDbId(selectedDbId, metadataTableName, question);
+        const content = response.answer ?? '';
+        const results: ResultCard[] = [];
+        const rawResults = response.results || [];
+        const xKey = response.x_axis || (rawResults[0] ? Object.keys(rawResults[0])[0] : '');
+        const yKey = response.y_axis || (rawResults[0] && Object.keys(rawResults[0]).length > 1 ? Object.keys(rawResults[0])[1] : '');
+        if (rawResults.length > 0 && xKey && yKey) {
+          results.push({
+            id: `result-${Date.now()}`,
+            type: 'chart',
+            title: 'Result',
+            chartType: 'bar',
+            data: rawResults as Record<string, unknown>[],
+            xKey,
+            yKey
+          });
+        } else if (rawResults.length > 0) {
+          results.push({
+            id: `result-${Date.now()}`,
+            type: 'table',
+            title: 'Result',
+            data: rawResults
+          });
+        }
+        const assistantMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          type: 'assistant',
+          content,
+          timestamp: new Date(),
+          results
+        };
+        setMessages(prev => [...prev, assistantMessage]);
+        toast.success('Query processed successfully');
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'Query failed';
+        setMessages(prev => [...prev, {
+          id: (Date.now() + 1).toString(),
+          type: 'assistant',
+          content: `Sorry, I couldn't run that query: ${errorMessage}`,
+          timestamp: new Date(),
+          results: []
+        }]);
+        toast.error(errorMessage);
+      } finally {
+        setIsTyping(false);
+      }
+    } else {
+      setMessages(prev => [...prev, {
         id: (Date.now() + 1).toString(),
         type: 'assistant',
-        content: "I've analyzed your request. Here are the insights based on your data.",
+        content: 'Please go to Quick Insights and select a database and tables first. Then you can ask questions here.',
         timestamp: new Date(),
-        results: [
-          {
-            id: 'new-r1',
-            type: 'chart',
-            title: 'Analysis Result',
-            chartType: 'line',
-            data: [
-              { day: 'Mon', value: 4000 },
-              { day: 'Tue', value: 3000 },
-              { day: 'Wed', value: 5000 },
-              { day: 'Thu', value: 2780 },
-              { day: 'Fri', value: 1890 },
-            ]
-          }
-        ]
-      };
-      setMessages(prev => [...prev, assistantMessage]);
+        results: []
+      }]);
       setIsTyping(false);
-    }, 2000);
+    }
   };
 
   return (
@@ -435,8 +428,8 @@ export function QuickInsightsWorkspace({ onNavigate }: QuickInsightsWorkspacePro
             {/* Helper Text */}
             <div className="mt-3 flex items-center justify-center gap-4 text-xs text-[#9CA3AF]">
               <div className="flex items-center gap-1.5">
-                <div className="w-2 h-2 rounded-full bg-[#10B981]" />
-                <span>Connected to 3 data sources</span>
+                <div className={`w-2 h-2 rounded-full ${hasApiContext ? 'bg-[#10B981]' : 'bg-[#9CA3AF]'}`} />
+                <span>{hasApiContext ? 'Connected' : 'Select a database to get started'}</span>
               </div>
               <div className="w-px h-3 bg-[#E5E9F0]" />
               <span>Press Enter to send</span>
@@ -507,7 +500,41 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
     );
   }
 
+  if (result.type === 'table' && Array.isArray(result.data) && result.data.length > 0) {
+    const keys = Object.keys(result.data[0] as object);
+    return (
+      <Card className="p-5 bg-white border-[#E5E9F0] hover:border-[#D0DFFF] transition-all group">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-semibold text-[#111827]">{result.title}</h3>
+        </div>
+        <div className="overflow-x-auto max-h-64 overflow-y-auto">
+          <table className="w-full text-sm border-collapse">
+            <thead>
+              <tr className="bg-[#F9FAFB] border-b border-[#E5E9F0]">
+                {keys.map((k) => (
+                  <th key={k} className="px-3 py-2 text-left font-semibold text-[#6B7280]">{k}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(result.data as Record<string, unknown>[]).map((row, i) => (
+                <tr key={i} className="border-b border-[#F3F5F9] hover:bg-[#FAFBFC]">
+                  {keys.map((k) => (
+                    <td key={k} className="px-3 py-2 text-[#374151]">{String(row[k] ?? '')}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    );
+  }
+
   if (result.type === 'chart') {
+    const xKey = result.xKey || (result.chartType === 'bar' ? 'month' : 'day');
+    const yKey = result.yKey || (result.chartType === 'bar' ? 'North' : 'value');
+    const dataKeys = result.data?.[0] ? Object.keys(result.data[0] as object).filter((k) => k !== xKey) : [yKey];
     return (
       <Card
         className="p-5 bg-white border-[#E5E9F0] hover:border-[#D0DFFF] hover:shadow-lg transition-all group"
@@ -516,87 +543,36 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
       >
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-sm font-semibold text-[#111827]">{result.title}</h3>
-          
           <AnimatePresence>
             {showActions && (
-              <motion.div
-                initial={{ opacity: 0, x: 10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 10 }}
-                className="flex items-center gap-1"
-              >
-                <ActionButtons
-                  resultId={result.id}
-                  resultTitle={result.title}
-                  setExplainPanelOpen={setExplainPanelOpen}
-                  setSelectedResultId={setSelectedResultId}
-                  setSelectedResultTitle={setSelectedResultTitle}
-                />
+              <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} className="flex items-center gap-1">
+                <ActionButtons resultId={result.id} resultTitle={result.title} setExplainPanelOpen={setExplainPanelOpen} setSelectedResultId={setSelectedResultId} setSelectedResultTitle={setSelectedResultTitle} />
               </motion.div>
             )}
           </AnimatePresence>
         </div>
-
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             {result.chartType === 'bar' ? (
               <BarChart data={result.data}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
-                <XAxis 
-                  dataKey="month" 
-                  tick={{ fill: '#9CA3AF', fontSize: 12 }}
-                  axisLine={{ stroke: '#E5E9F0' }}
-                  tickLine={false}
-                />
-                <YAxis 
-                  tick={{ fill: '#9CA3AF', fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip 
-                  contentStyle={{
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid #E5E9F0',
-                    borderRadius: '8px',
-                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
-                  }}
-                  cursor={{ fill: '#F3F5F9' }}
-                />
+                <XAxis dataKey={xKey} tick={{ fill: '#9CA3AF', fontSize: 12 }} axisLine={{ stroke: '#E5E9F0' }} tickLine={false} />
+                <YAxis tick={{ fill: '#9CA3AF', fontSize: 12 }} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #E5E9F0', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} cursor={{ fill: '#F3F5F9' }} />
                 <Legend iconType="circle" />
-                <Bar dataKey="North" fill="#0052FF" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="South" fill="#10B981" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="East" fill="#F59E0B" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="West" fill="#8B5CF6" radius={[4, 4, 0, 0]} />
+                {dataKeys.map((dk, i) => (
+                  <Bar key={dk} dataKey={dk} fill={['#0052FF', '#10B981', '#F59E0B', '#8B5CF6'][i % 4]} radius={[4, 4, 0, 0]} />
+                ))}
               </BarChart>
             ) : (
               <LineChart data={result.data}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
-                <XAxis 
-                  dataKey="day" 
-                  tick={{ fill: '#9CA3AF', fontSize: 12 }}
-                  axisLine={{ stroke: '#E5E9F0' }}
-                  tickLine={false}
-                />
-                <YAxis 
-                  tick={{ fill: '#9CA3AF', fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip 
-                  contentStyle={{
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid #E5E9F0',
-                    borderRadius: '8px',
-                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
-                  }}
-                />
-                <Line 
-                  type="monotone" 
-                  dataKey="value" 
-                  stroke="#0052FF" 
-                  strokeWidth={2}
-                  dot={{ fill: '#0052FF', r: 4 }}
-                />
+                <XAxis dataKey={xKey} tick={{ fill: '#9CA3AF', fontSize: 12 }} axisLine={{ stroke: '#E5E9F0' }} tickLine={false} />
+                <YAxis tick={{ fill: '#9CA3AF', fontSize: 12 }} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #E5E9F0', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
+                {dataKeys.map((dk) => (
+                  <Line key={dk} type="monotone" dataKey={dk} stroke="#0052FF" strokeWidth={2} dot={{ fill: '#0052FF', r: 4 }} />
+                ))}
               </LineChart>
             )}
           </ResponsiveContainer>

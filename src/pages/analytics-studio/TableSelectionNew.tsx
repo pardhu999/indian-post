@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { 
   ChevronRight,
@@ -24,55 +24,107 @@ import {
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
+import { quickInsightsApi } from '../../api/analytics/quickInsightsApi';
 
 interface TableSelectionProps {
-  onComplete: (selectedTables?: string[]) => void;
+  onComplete: (selectedTables?: string[], metadataTableName?: string, dbId?: string) => void;
   transformedTables?: string[];
   onBack?: () => void;
   mode?: 'quick' | 'modeling';
+  selectedDbId?: string;
 }
+
+type PreviewColumn = { name: string; type: string; sample: string; description: string; category: string };
+
+const MOCK_DATABASES = [
+  {
+    name: 'PostgreSQL',
+    schemas: [
+      { name: 'public', tables: [{ name: 'revenue_transactions', rows: '456K', columns: 12 }, { name: 'customer_profiles', rows: '125K', columns: 8 }, { name: 'product_catalog', rows: '2.4K', columns: 15 }, { name: 'orders', rows: '892K', columns: 18 }] },
+      { name: 'analytics', tables: [{ name: 'daily_metrics', rows: '1.2K', columns: 25 }, { name: 'user_sessions', rows: '3.4M', columns: 10 }] },
+    ],
+  },
+];
+
+const DEFAULT_PREVIEW_COLUMNS: PreviewColumn[] = [];
+const DEFAULT_PREVIEW_ROWS: string[][] = [];
 
 export function TableSelection({ 
   onComplete, 
   transformedTables = ['revenue_transactions'], 
   onBack,
-  mode = 'quick'
+  mode = 'quick',
+  selectedDbId = '',
 }: TableSelectionProps) {
-  const [expandedSchemas, setExpandedSchemas] = useState<string[]>(['public', 'analytics']); 
+  const [expandedSchemas, setExpandedSchemas] = useState<string[]>(['public', 'analytics']);
   const [selectedTable, setSelectedTable] = useState<string | null>(null);
-  const [selectedTables, setSelectedTables] = useState<string[]>(
-    mode === 'quick' ? ['revenue_transactions'] : ['revenue_transactions']
-  );
+  const [selectedTables, setSelectedTables] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [editingColumnIndex, setEditingColumnIndex] = useState<number | null>(null);
   const [editedDescriptions, setEditedDescriptions] = useState<{ [key: number]: string }>({});
 
-  const databases = [
-    {
-      name: 'PostgreSQL',
-      schemas: [
-        {
-          name: 'public',
-          tables: [
-            { name: 'revenue_transactions', rows: '456K', columns: 12 },
-            { name: 'customer_profiles', rows: '125K', columns: 8 },
-            { name: 'product_catalog', rows: '2.4K', columns: 15 },
-            { name: 'orders', rows: '892K', columns: 18 },
-          ]
-        },
-        {
-          name: 'analytics',
-          tables: [
-            { name: 'daily_metrics', rows: '1.2K', columns: 25 },
-            { name: 'user_sessions', rows: '3.4M', columns: 10 },
-          ]
-        }
-      ]
-    }
-  ];
+  const [apiTables, setApiTables] = useState<string[]>([]);
+  const [apiTablesLoading, setApiTablesLoading] = useState(false);
+  const [previewTableName, setPreviewTableName] = useState<string>('');
+  const [previewColumns, setPreviewColumns] = useState<PreviewColumn[]>(DEFAULT_PREVIEW_COLUMNS);
+  const [previewRows, setPreviewRows] = useState<string[][]>(DEFAULT_PREVIEW_ROWS);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [extracting, setExtracting] = useState(false);
 
-  const previewData = {
+  const databases = mode === 'quick' && selectedDbId
+    ? [{ name: 'PostgreSQL', schemas: [{ name: 'public', tables: apiTables.map((name) => ({ name, rows: '—', columns: 0 })) }] }]
+    : MOCK_DATABASES;
+
+  useEffect(() => {
+    if (mode !== 'quick' || !selectedDbId) return;
+    setApiTablesLoading(true);
+    quickInsightsApi.getTables(selectedDbId)
+      .then((res) => setApiTables(res.tables || []))
+      .catch(() => setApiTables([]))
+      .finally(() => setApiTablesLoading(false));
+  }, [mode, selectedDbId]);
+
+  useEffect(() => {
+    if (mode !== 'quick' || !selectedDbId || selectedTables.length === 0) {
+      setPreviewTableName('');
+      setPreviewColumns(DEFAULT_PREVIEW_COLUMNS);
+      setPreviewRows(DEFAULT_PREVIEW_ROWS);
+      return;
+    }
+    const tableForPreview = selectedTables[0];
+    setPreviewTableName(tableForPreview);
+    setPreviewLoading(true);
+    Promise.all([
+      quickInsightsApi.getMetadataColumns(selectedDbId, tableForPreview),
+      quickInsightsApi.getSampleData({ db_id: selectedDbId, table_names: tableForPreview, limit: 4 }),
+    ])
+      .then(([colsRes, sampleRes]) => {
+        const first = Array.isArray(colsRes) ? colsRes[0] : colsRes;
+        const colList = first?.columns ?? [];
+        setPreviewColumns(
+          colList.map((c: { column_name: string; description?: string }) => ({
+            name: c.column_name,
+            type: 'text',
+            sample: '',
+            description: c.description || '',
+            category: 'Metadata',
+          }))
+        );
+        const sample = Array.isArray(sampleRes) ? sampleRes[0] : null;
+        const rows: string[][] = (sample?.rows || []).map((r: Record<string, unknown>) =>
+          Object.values(r).map((v) => (v != null ? String(v) : ''))
+        );
+        setPreviewRows(rows);
+      })
+      .catch(() => {
+        setPreviewColumns(DEFAULT_PREVIEW_COLUMNS);
+        setPreviewRows(DEFAULT_PREVIEW_ROWS);
+      })
+      .finally(() => setPreviewLoading(false));
+  }, [mode, selectedDbId, selectedTables.length > 0 ? selectedTables[0] : '']);
+
+  const MOCK_PREVIEW_DATA = {
     table: 'revenue_transactions',
     columns: [
       { 
@@ -476,6 +528,10 @@ export function TableSelection({
     ]
   };
 
+  const previewData = mode === 'quick' && selectedDbId
+    ? { table: previewTableName, columns: previewColumns, rows: previewRows }
+    : MOCK_PREVIEW_DATA;
+
   const toggleSchema = (schema: string) => {
     setExpandedSchemas(prev =>
       prev.includes(schema) ? prev.filter(s => s !== schema) : [...prev, schema]
@@ -500,6 +556,18 @@ export function TableSelection({
           return [...prev, table];
         }
       });
+    }
+  };
+
+  const handleContinue = () => {
+    if (mode === 'quick' && selectedDbId) {
+      setExtracting(true);
+      quickInsightsApi.extractMetadataByDbId(selectedDbId)
+        .then((res) => onComplete(selectedTables, res.metadata_table_name, selectedDbId))
+        .catch(() => onComplete(selectedTables, undefined, selectedDbId))
+        .finally(() => setExtracting(false));
+    } else {
+      onComplete(selectedTables);
     }
   };
 
@@ -555,7 +623,10 @@ export function TableSelection({
 
         {/* Schema Tree */}
         <div className="flex-1 overflow-y-auto p-4">
-          {databases[0].schemas.map((schema) => (
+          {mode === 'quick' && apiTablesLoading && (
+            <div className="px-2 py-2 text-xs text-[#6B7280]">Loading tables...</div>
+          )}
+          {databases[0]?.schemas?.map((schema) => (
             <div key={schema.name} className="mb-2">
               {/* Schema Header */}
               <button
@@ -671,12 +742,12 @@ export function TableSelection({
                   <div className="flex-1">
                     <div className="text-sm font-semibold text-[#111827]">{table}</div>
                     <div className="text-xs text-[#9CA3AF]">
-                      {databases[0].schemas
-                        .flatMap(s => s.tables)
-                        .find(t => t.name === table)?.columns} columns • 
-                      {databases[0].schemas
-                        .flatMap(s => s.tables)
-                        .find(t => t.name === table)?.rows} rows
+                      {databases[0]?.schemas
+                        ?.flatMap(s => s.tables)
+                        ?.find(t => t.name === table)?.columns} columns •
+                      {databases[0]?.schemas
+                        ?.flatMap(s => s.tables)
+                        ?.find(t => t.name === table)?.rows} rows
                     </div>
                   </div>
                   <button
@@ -712,11 +783,11 @@ export function TableSelection({
           )}
           <div className="ml-auto flex items-center gap-3">
             <Button
-              onClick={() => onComplete(selectedTables)}
-              disabled={selectedTables.length === 0}
+              onClick={handleContinue}
+              disabled={selectedTables.length === 0 || (mode === 'quick' && extracting)}
               className="h-10 px-6 bg-gradient-to-r from-[#0052FF] to-[#00A3FF] hover:from-[#0041CC] hover:to-[#0082CC] text-white font-semibold shadow-lg shadow-blue-500/30 disabled:opacity-40"
             >
-              {mode === 'modeling' ? 'Continue to Transformation' : 'Continue to Analysis'}
+              {mode === 'quick' && extracting ? 'Extracting metadata...' : (mode === 'modeling' ? 'Continue to Analysis' : 'Continue to Analysis')}
               <ArrowRight className="w-4 h-4 ml-2" />
             </Button>
           </div>
@@ -932,7 +1003,7 @@ export function TableSelection({
                 </table>
               </div>
               <div className="mt-3 text-xs text-[#9CA3AF] text-center">
-                Showing {previewData.rows.length} of 456K rows
+                Showing {previewData.rows.length} rows
               </div>
             </div>
           </Card>

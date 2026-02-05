@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Database, 
@@ -23,18 +23,68 @@ import {
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
+import { quickInsightsApi } from '../../api/analytics/quickInsightsApi';
 
 interface DataSourceManagerProps {
-  onSourceSelected: (databaseName?: string) => void;
+  onSourceSelected: (databaseName?: string, dbId?: string) => void;
   onBack?: () => void;
+  mode?: 'quick' | 'modeling';
 }
 
 type DataSourceType = 'postgresql' | 'mysql' | 'mongodb' | 'snowflake' | 'bigquery' | 'redshift' | 'csv' | null;
 
-export function DataSourceManager({ onSourceSelected, onBack }: DataSourceManagerProps) {
+type ConnectedSourceItem = {
+  id: string;
+  name: string;
+  type: string;
+  status: string;
+  icon: typeof Database;
+  color: string;
+  lastSync: string;
+  tables: number | string;
+  latency: string;
+  rows: string;
+};
+
+const MOCK_CONNECTED_SOURCES: ConnectedSourceItem[] = [
+  { id: 'postgres', name: 'PostgreSQL', type: 'SQL Database', status: 'connected', icon: Database, color: '#0052FF', lastSync: '2 mins ago', tables: 47, latency: '12ms', rows: '2.4M' },
+  { id: 'mongo', name: 'MongoDB', type: 'NoSQL Database', status: 'connected', icon: Database, color: '#10B981', lastSync: '5 mins ago', tables: 23, latency: '8ms', rows: '892K' },
+  { id: 'snowflake', name: 'Snowflake', type: 'Data Warehouse', status: 'syncing', icon: Cloud, color: '#8B5CF6', lastSync: 'Syncing...', tables: 156, latency: '45ms', rows: '18.2M' },
+];
+
+export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling' }: DataSourceManagerProps) {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [selectedSourceType, setSelectedSourceType] = useState<DataSourceType>(null);
   const [isConnecting, setIsConnecting] = useState(false);
+  const [quickSources, setQuickSources] = useState<ConnectedSourceItem[]>([]);
+  const [quickLoading, setQuickLoading] = useState(false);
+  const [quickError, setQuickError] = useState<string | null>(null);
+
+  const connectedSources = mode === 'quick' ? quickSources : MOCK_CONNECTED_SOURCES;
+
+  useEffect(() => {
+    if (mode !== 'quick') return;
+    setQuickLoading(true);
+    setQuickError(null);
+    quickInsightsApi.getDatabases()
+      .then((res) => {
+        const list: ConnectedSourceItem[] = res.databases.map((db) => ({
+          id: db.dbId,
+          name: db.displayName,
+          type: db.dbType || 'Database',
+          status: db.status || 'connected',
+          icon: Database,
+          color: '#0052FF',
+          lastSync: '—',
+          tables: '—',
+          latency: '—',
+          rows: '—',
+        }));
+        setQuickSources(list);
+      })
+      .catch((err) => setQuickError(err instanceof Error ? err.message : 'Failed to load databases'))
+      .finally(() => setQuickLoading(false));
+  }, [mode]);
 
   // Form states
   const [connectionName, setConnectionName] = useState('');
@@ -45,45 +95,6 @@ export function DataSourceManager({ onSourceSelected, onBack }: DataSourceManage
   const [password, setPassword] = useState('');
   const [connectionString, setConnectionString] = useState('');
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-
-  const connectedSources = [
-    {
-      id: 'postgres',
-      name: 'PostgreSQL',
-      type: 'SQL Database',
-      status: 'connected',
-      icon: Database,
-      color: '#0052FF',
-      lastSync: '2 mins ago',
-      tables: 47,
-      latency: '12ms',
-      rows: '2.4M'
-    },
-    {
-      id: 'mongo',
-      name: 'MongoDB',
-      type: 'NoSQL Database',
-      status: 'connected',
-      icon: Database,
-      color: '#10B981',
-      lastSync: '5 mins ago',
-      tables: 23,
-      latency: '8ms',
-      rows: '892K'
-    },
-    {
-      id: 'snowflake',
-      name: 'Snowflake',
-      type: 'Data Warehouse',
-      status: 'syncing',
-      icon: Cloud,
-      color: '#8B5CF6',
-      lastSync: 'Syncing...',
-      tables: 156,
-      latency: '45ms',
-      rows: '18.2M'
-    },
-  ];
 
   const availableSources = [
     {
@@ -240,14 +251,20 @@ export function DataSourceManager({ onSourceSelected, onBack }: DataSourceManage
           <div className="text-[10px] font-semibold text-[#9CA3AF] uppercase tracking-wider px-2 mb-2">
             Connected ({connectedSources.length})
           </div>
-          
+          {mode === 'quick' && quickLoading && (
+            <div className="px-2 py-4 text-xs text-[#6B7280]">Loading databases...</div>
+          )}
+          {mode === 'quick' && quickError && (
+            <div className="px-2 py-2 text-xs text-[#DC2626]">{quickError}</div>
+          )}
           {connectedSources.map((source) => {
             const Icon = source.icon;
             return (
               <button
                 key={source.id}
-                onClick={() => onSourceSelected(source.name)}
+                onClick={() => onSourceSelected(source.name, mode === 'quick' ? source.id : undefined)}
                 className="w-full group"
+                disabled={mode === 'quick' && quickLoading}
               >
                 <Card className="p-3 border-[#E5E9F0] hover:border-[#0052FF] hover:shadow-md transition-all">
                   <div className="flex items-start gap-3 mb-3">
