@@ -1,12 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Database, 
   Plus,
   CheckCircle2,
-  AlertCircle,
   Clock,
-  FileUp,
   Cloud,
   Server,
   ArrowRight,
@@ -17,21 +15,24 @@ import {
   X,
   Lock,
   Upload,
-  Link,
   Sparkles
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
-import { quickInsightsApi } from '../../api/analytics/quickInsightsApi';
+import { connectionsService, CreateConnectionRequest } from '../../api/services/database/connections.service';
+import { quickInsightsApi, type ConnectDatabaseRequest } from '../../api/analytics/quickInsightsApi';
+import { DATABASE_SOURCES, FILE_UPLOAD_SOURCE, getInputClassName } from '../../config/databaseSources';
 
 interface DataSourceManagerProps {
-  onSourceSelected: (databaseName?: string, dbId?: string) => void;
+  onSourceSelected: (databaseName?: string, dbId?: string, sessionId?: string | null) => void;
   onBack?: () => void;
   mode?: 'quick' | 'modeling';
+  sessionId?: string | null;
 }
 
-type DataSourceType = 'postgresql' | 'mysql' | 'mongodb' | 'snowflake' | 'bigquery' | 'redshift' | 'csv' | null;
+type DataSourceType = (typeof DATABASE_SOURCES)[number]['id'] | 'csv' | null;
 
 type ConnectedSourceItem = {
   id: string;
@@ -46,13 +47,7 @@ type ConnectedSourceItem = {
   rows: string;
 };
 
-const MOCK_CONNECTED_SOURCES: ConnectedSourceItem[] = [
-  { id: 'postgres', name: 'PostgreSQL', type: 'SQL Database', status: 'connected', icon: Database, color: '#0052FF', lastSync: '2 mins ago', tables: 47, latency: '12ms', rows: '2.4M' },
-  { id: 'mongo', name: 'MongoDB', type: 'NoSQL Database', status: 'connected', icon: Database, color: '#10B981', lastSync: '5 mins ago', tables: 23, latency: '8ms', rows: '892K' },
-  { id: 'snowflake', name: 'Snowflake', type: 'Data Warehouse', status: 'syncing', icon: Cloud, color: '#8B5CF6', lastSync: 'Syncing...', tables: 156, latency: '45ms', rows: '18.2M' },
-];
-
-export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling' }: DataSourceManagerProps) {
+export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling', sessionId }: DataSourceManagerProps) {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [selectedSourceType, setSelectedSourceType] = useState<DataSourceType>(null);
   const [isConnecting, setIsConnecting] = useState(false);
@@ -60,105 +55,89 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling' 
   const [quickLoading, setQuickLoading] = useState(false);
   const [quickError, setQuickError] = useState<string | null>(null);
 
-  const connectedSources = mode === 'quick' ? quickSources : MOCK_CONNECTED_SOURCES;
+  const connectedSources = quickSources;
 
-  useEffect(() => {
-    if (mode !== 'quick') return;
+  const loadConnectedSources = useCallback(() => {
     setQuickLoading(true);
     setQuickError(null);
-    quickInsightsApi.getDatabases()
-      .then((res) => {
-        const list: ConnectedSourceItem[] = res.databases.map((db) => ({
-          id: db.dbId,
-          name: db.displayName,
-          type: db.dbType || 'Database',
-          status: db.status || 'connected',
-          icon: Database,
-          color: '#0052FF',
-          lastSync: '—',
-          tables: '—',
-          latency: '—',
-          rows: '—',
-        }));
-        setQuickSources(list);
-      })
-      .catch((err) => setQuickError(err instanceof Error ? err.message : 'Failed to load databases'))
-      .finally(() => setQuickLoading(false));
-  }, [mode]);
+    if (mode === 'quick') {
+      if (!sessionId || !String(sessionId).trim()) {
+        setQuickSources([]);
+        setQuickLoading(false);
+        setQuickError(null);
+        return;
+      }
+      quickInsightsApi
+        .getDatabases(sessionId)
+        .then((res) => {
+          const items: ConnectedSourceItem[] = (res.databases || []).map((db) => ({
+            id: db.dbId,
+            name: db.displayName ?? db.dbId,
+            type: db.dbType ?? '',
+            status: db.status ?? '',
+            icon: Database,
+            color: '#0052FF',
+            lastSync: '—',
+            tables: '—',
+            latency: '—',
+            rows: '—',
+          }));
+          setQuickSources(items);
+        })
+        .catch((err) => {
+          setQuickError(err instanceof Error ? err.message : 'Failed to load ETL databases');
+          setQuickSources([]);
+        })
+        .finally(() => setQuickLoading(false));
+    } else {
+      connectionsService
+        .getAll()
+        .then((list) => {
+          const items: ConnectedSourceItem[] = list.map((db) => ({
+            id: db.id,
+            name: db.name,
+            type: db.db_type ?? '',
+            status: db.status ?? '',
+            icon: Database,
+            color: '#0052FF',
+            lastSync: '—',
+            tables: '—',
+            latency: '—',
+            rows: '—',
+          }));
+          setQuickSources(items);
+        })
+        .catch((err) => setQuickError(err instanceof Error ? err.message : 'Failed to load databases'))
+        .finally(() => setQuickLoading(false));
+    }
+  }, [mode, sessionId]);
 
-  // Form states
-  const [connectionName, setConnectionName] = useState('');
-  const [host, setHost] = useState('');
-  const [port, setPort] = useState('');
-  const [database, setDatabase] = useState('');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [connectionString, setConnectionString] = useState('');
+  useEffect(() => {
+    loadConnectedSources();
+  }, [loadConnectedSources]);
+
+  // Form states - dynamic fields per database (no Connection Name)
+  const [formFields, setFormFields] = useState<Record<string, string>>({});
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
 
   const availableSources = [
+    ...DATABASE_SOURCES.map((s) => ({
+      id: s.id,
+      name: s.name,
+      type: s.type,
+      icon: s.icon,
+      color: s.color,
+      description: s.description,
+      popular: s.popular,
+    })),
     {
-      id: 'postgresql',
-      name: 'PostgreSQL',
-      type: 'SQL Database',
-      icon: Database,
-      color: '#0052FF',
-      description: 'Open-source relational database',
-      popular: true
-    },
-    {
-      id: 'mysql',
-      name: 'MySQL',
-      type: 'SQL Database',
-      icon: Database,
-      color: '#F59E0B',
-      description: 'World\'s most popular database',
-      popular: true
-    },
-    {
-      id: 'mongodb',
-      name: 'MongoDB',
-      type: 'NoSQL Database',
-      icon: Database,
-      color: '#10B981',
-      description: 'Document-oriented NoSQL database',
-      popular: true
-    },
-    {
-      id: 'snowflake',
-      name: 'Snowflake',
-      type: 'Cloud Warehouse',
-      icon: Cloud,
-      color: '#8B5CF6',
-      description: 'Cloud data warehouse platform',
-      popular: false
-    },
-    {
-      id: 'bigquery',
-      name: 'Google BigQuery',
-      type: 'Cloud Warehouse',
-      icon: Cloud,
-      color: '#EF4444',
-      description: 'Google Cloud analytics warehouse',
-      popular: false
-    },
-    {
-      id: 'redshift',
-      name: 'Amazon Redshift',
-      type: 'Cloud Warehouse',
-      icon: Cloud,
-      color: '#FF9900',
-      description: 'AWS data warehouse service',
-      popular: false
-    },
-    {
-      id: 'csv',
-      name: 'CSV / Excel Upload',
-      type: 'File Upload',
-      icon: FileUp,
-      color: '#6B7280',
-      description: 'Upload CSV, Excel, or JSON files',
-      popular: true
+      id: FILE_UPLOAD_SOURCE.id,
+      name: FILE_UPLOAD_SOURCE.name,
+      type: FILE_UPLOAD_SOURCE.type,
+      icon: FILE_UPLOAD_SOURCE.icon,
+      color: FILE_UPLOAD_SOURCE.color,
+      description: FILE_UPLOAD_SOURCE.description,
+      popular: FILE_UPLOAD_SOURCE.popular,
     },
   ];
 
@@ -174,61 +153,148 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling' 
   };
 
   const resetForm = () => {
-    setConnectionName('');
-    setHost('');
-    setPort('');
-    setDatabase('');
-    setUsername('');
-    setPassword('');
-    setConnectionString('');
+    setFormFields({});
     setUploadedFile(null);
+  };
+
+  const setFormField = (key: string, value: string) => {
+    setFormFields((prev) => ({ ...prev, [key]: value }));
   };
 
   const handleSelectSourceType = (type: DataSourceType) => {
     setSelectedSourceType(type);
     resetForm();
-    
-    // Set default ports
-    if (type === 'postgresql') setPort('5432');
-    if (type === 'mysql') setPort('3306');
-    if (type === 'mongodb') setPort('27017');
+    if (type && type !== 'csv') {
+      const config = DATABASE_SOURCES.find((s) => s.id === type);
+      if (config) {
+        const defaults: Record<string, string> = {};
+        config.fields.forEach((f) => {
+          if (f.defaultValue) defaults[f.key] = f.defaultValue;
+          if (f.key === 'port') defaults[f.key] = config.defaultPort;
+        });
+        setFormFields(defaults);
+      }
+    }
   };
 
-  const handleConnect = () => {
+  const buildConnectionPayload = (): CreateConnectionRequest | null => {
+    if (!selectedSourceType || selectedSourceType === 'csv') return null;
+    const dbType = selectedSourceType === 'firebase' ? 'firestore' : selectedSourceType;
+    const payload: Record<string, unknown> = { db_type: dbType };
+    const keyMap: Record<string, string> = {
+      host: 'host',
+      port: 'port',
+      database: 'database',
+      username: 'username',
+      password: 'password',
+      region: 'region',
+      access_key_id: 'access_key_id',
+      secret_access_key: 'secret_access_key',
+      endpoint_url: 'endpoint_url',
+      project_id: 'project_id',
+      credentials_json: 'credentials_json',
+      dataset: 'dataset',
+      location: 'location',
+      account: 'account',
+      warehouse: 'warehouse',
+      role: 'role',
+      api_key: 'api_key',
+      service_name: 'service_name',
+      keyspace: 'keyspace',
+      datacenter: 'datacenter',
+      file_path: 'file_path',
+      cloud_id: 'cloud_id',
+      organization: 'org',
+      bucket: 'bucket',
+      token: 'token',
+      collection: 'collection',
+      index: 'index',
+      connection_string: 'connection_string',
+    };
+    const getApiKey = (formKey: string): string | undefined => {
+      if (selectedSourceType === 'influxdb' && formKey === 'host') return 'uri';
+      return keyMap[formKey];
+    };
+    Object.entries(formFields).forEach(([k, v]) => {
+      if (v === undefined || v === null || String(v).trim() === '') return;
+      const apiKey = getApiKey(k);
+      if (!apiKey) return;
+      if (apiKey === 'port') payload[apiKey] = parseInt(String(v), 10) || 0;
+      else payload[apiKey] = v;
+    });
+    if (['postgresql', 'mysql', 'mariadb', 'sqlserver', 'timescaledb'].includes(selectedSourceType)) {
+      payload.ssl = true;
+      payload.encrypt = true;
+      payload.encrypted = true;
+    }
+    return payload as unknown as CreateConnectionRequest;
+  };
+
+  const handleConnect = async () => {
     setIsConnecting(true);
-    
-    // Simulate connection
-    setTimeout(() => {
+    if (selectedSourceType === 'csv') {
+      setTimeout(() => {
+        setIsConnecting(false);
+        handleCloseDialog();
+        toast.success('File uploaded successfully');
+      }, 1500);
+      return;
+    }
+    const payload = buildConnectionPayload();
+    if (!payload) {
       setIsConnecting(false);
-      handleCloseDialog();
-      // Show success message (could add toast notification here)
-    }, 2000);
+      return;
+    }
+    try {
+      if (mode === 'quick') {
+        const response = await quickInsightsApi.connectDatabase(payload as unknown as ConnectDatabaseRequest);
+        handleCloseDialog();
+        if (response.session_id && response.dbId) {
+          const displayName = formFields.database
+            ? `${formFields.database}`
+            : response.dbId;
+          toast.success(response.message ?? 'Database connected successfully');
+          onSourceSelected(displayName, response.dbId, response.session_id);
+        } else {
+          toast.success(response.message ?? 'Database connected successfully');
+          if (response.session_id) setQuickError(null);
+          loadConnectedSources();
+        }
+      } else {
+        await connectionsService.create(payload);
+        handleCloseDialog();
+        toast.success('Database connected successfully');
+        loadConnectedSources();
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to connect database');
+    } finally {
+      setIsConnecting(false);
+    }
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setUploadedFile(file);
-      setConnectionName(file.name.replace(/\.[^/.]+$/, '')); // Remove extension
-    }
+    if (file) setUploadedFile(file);
   };
 
+  const getSelectedConfig = () =>
+    selectedSourceType && selectedSourceType !== 'csv'
+      ? DATABASE_SOURCES.find((s) => s.id === selectedSourceType)
+      : null;
+
   const isFormValid = () => {
-    if (selectedSourceType === 'csv') {
-      return uploadedFile !== null;
+    if (selectedSourceType === 'csv') return uploadedFile !== null;
+    const config = getSelectedConfig();
+    if (!config) return false;
+    for (const f of config.fields) {
+      if (f.required) {
+        const v = formFields[f.key] ?? '';
+        if (f.key === 'ssl') continue; // SSL is optional
+        if (!v.trim()) return false;
+      }
     }
-    
-    if (selectedSourceType === 'bigquery' || selectedSourceType === 'snowflake') {
-      return connectionString.trim() !== '' && connectionName.trim() !== '';
-    }
-    
-    return (
-      connectionName.trim() !== '' &&
-      host.trim() !== '' &&
-      port.trim() !== '' &&
-      database.trim() !== '' &&
-      username.trim() !== ''
-    );
+    return true;
   };
 
   return (
@@ -251,6 +317,11 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling' 
           <div className="text-[10px] font-semibold text-[#9CA3AF] uppercase tracking-wider px-2 mb-2">
             Connected ({connectedSources.length})
           </div>
+          {mode === 'quick' && !sessionId && !quickLoading && (
+            <div className="px-2 py-3 text-xs text-[#6B7280]">
+              Connect a database below to get started. You will receive a session and can then select tables.
+            </div>
+          )}
           {mode === 'quick' && quickLoading && (
             <div className="px-2 py-4 text-xs text-[#6B7280]">Loading databases...</div>
           )}
@@ -262,7 +333,7 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling' 
             return (
               <button
                 key={source.id}
-                onClick={() => onSourceSelected(source.name, mode === 'quick' ? source.id : undefined)}
+                onClick={() => onSourceSelected(source.name, mode === 'quick' ? source.id : undefined, sessionId ?? undefined)}
                 className="w-full group"
                 disabled={mode === 'quick' && quickLoading}
               >
@@ -502,8 +573,8 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling' 
               {/* Dialog Content */}
               <div className="flex-1 overflow-y-auto p-6">
                 {!selectedSourceType ? (
-                  // Source Selection Grid
-                  <div className="space-y-6">
+                  // Source Selection Grid - 21 Databases + CSV
+                  <div className="space-y-6 max-h-[60vh] overflow-y-auto pr-2">
                     {/* Popular Sources */}
                     <div>
                       <div className="flex items-center gap-2 mb-4">
@@ -511,7 +582,7 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling' 
                         <h3 className="text-sm font-semibold text-[#111827]">Popular Sources</h3>
                       </div>
                       <div className="grid grid-cols-2 gap-3">
-                        {availableSources.filter(s => s.popular).map((source) => {
+                        {availableSources.filter((s) => s.popular).map((source) => {
                           const Icon = source.icon;
                           return (
                             <Card
@@ -520,7 +591,7 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling' 
                               className="p-4 border-[#E5E9F0] hover:border-[#0052FF] hover:shadow-md transition-all cursor-pointer group"
                             >
                               <div className="flex items-start gap-3">
-                                <div 
+                                <div
                                   className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform"
                                   style={{ backgroundColor: `${source.color}15` }}
                                 >
@@ -545,41 +616,43 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling' 
                       </div>
                     </div>
 
-                    {/* Other Sources */}
+                    {/* Other Databases - non-popular */}
                     <div>
-                      <h3 className="text-sm font-semibold text-[#111827] mb-4">Cloud Warehouses</h3>
+                      <h3 className="text-sm font-semibold text-[#111827] mb-4">Other Databases</h3>
                       <div className="grid grid-cols-2 gap-3">
-                        {availableSources.filter(s => !s.popular).map((source) => {
-                          const Icon = source.icon;
-                          return (
-                            <Card
-                              key={source.id}
-                              onClick={() => handleSelectSourceType(source.id as DataSourceType)}
-                              className="p-4 border-[#E5E9F0] hover:border-[#0052FF] hover:shadow-md transition-all cursor-pointer group"
-                            >
-                              <div className="flex items-start gap-3">
-                                <div 
-                                  className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform"
-                                  style={{ backgroundColor: `${source.color}15` }}
-                                >
-                                  <Icon className="w-6 h-6" style={{ color: source.color }} />
+                        {availableSources
+                          .filter((s) => s.id !== 'csv' && !s.popular)
+                          .map((source) => {
+                            const Icon = source.icon;
+                            return (
+                              <Card
+                                key={source.id}
+                                onClick={() => handleSelectSourceType(source.id as DataSourceType)}
+                                className="p-4 border-[#E5E9F0] hover:border-[#0052FF] hover:shadow-md transition-all cursor-pointer group"
+                              >
+                                <div className="flex items-start gap-3">
+                                  <div
+                                    className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform"
+                                    style={{ backgroundColor: `${source.color}15` }}
+                                  >
+                                    <Icon className="w-6 h-6" style={{ color: source.color }} />
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <h4 className="text-sm font-semibold text-[#111827] mb-1">
+                                      {source.name}
+                                    </h4>
+                                    <p className="text-xs text-[#9CA3AF] leading-relaxed line-clamp-2">
+                                      {source.description}
+                                    </p>
+                                    <Badge className="mt-2 bg-[#F9FAFB] text-[#6B7280] border-[#E5E9F0] text-[10px]">
+                                      {source.type}
+                                    </Badge>
+                                  </div>
+                                  <ArrowRight className="w-4 h-4 text-[#D1D5DB] group-hover:text-[#0052FF] group-hover:translate-x-1 transition-all flex-shrink-0" />
                                 </div>
-                                <div className="flex-1 min-w-0">
-                                  <h4 className="text-sm font-semibold text-[#111827] mb-1">
-                                    {source.name}
-                                  </h4>
-                                  <p className="text-xs text-[#9CA3AF] leading-relaxed">
-                                    {source.description}
-                                  </p>
-                                  <Badge className="mt-2 bg-[#F9FAFB] text-[#6B7280] border-[#E5E9F0] text-[10px]">
-                                    {source.type}
-                                  </Badge>
-                                </div>
-                                <ArrowRight className="w-4 h-4 text-[#D1D5DB] group-hover:text-[#0052FF] group-hover:translate-x-1 transition-all flex-shrink-0" />
-                              </div>
-                            </Card>
-                          );
-                        })}
+                              </Card>
+                            );
+                          })}
                       </div>
                     </div>
                   </div>
@@ -640,166 +713,71 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling' 
                             </label>
                             <input
                               type="text"
-                              value={connectionName}
-                              onChange={(e) => setConnectionName(e.target.value)}
+                              value={formFields.datasetName ?? ''}
+                              onChange={(e) => setFormField('datasetName', e.target.value)}
                               placeholder="e.g., Sales Data Q4"
-                              className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E9F0] rounded-xl text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0052FF] focus:border-transparent"
+                              className={getInputClassName()}
                             />
                           </div>
                         )}
                       </div>
                     )}
 
-                    {/* Database Connection Form */}
-                    {(selectedSourceType === 'postgresql' || 
-                      selectedSourceType === 'mysql' || 
-                      selectedSourceType === 'mongodb') && (
-                      <div className="space-y-4">
-                        <div>
-                          <label className="block text-sm font-semibold text-[#374151] mb-2">
-                            Connection Name
-                          </label>
-                          <input
-                            type="text"
-                            value={connectionName}
-                            onChange={(e) => setConnectionName(e.target.value)}
-                            placeholder="e.g., Production Database"
-                            className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E9F0] rounded-xl text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0052FF] focus:border-transparent"
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <label className="block text-sm font-semibold text-[#374151] mb-2">
-                              Host
-                            </label>
-                            <input
-                              type="text"
-                              value={host}
-                              onChange={(e) => setHost(e.target.value)}
-                              placeholder="localhost or IP address"
-                              className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E9F0] rounded-xl text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0052FF] focus:border-transparent"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-sm font-semibold text-[#374151] mb-2">
-                              Port
-                            </label>
-                            <input
-                              type="text"
-                              value={port}
-                              onChange={(e) => setPort(e.target.value)}
-                              placeholder="5432"
-                              className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E9F0] rounded-xl text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0052FF] focus:border-transparent"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="block text-sm font-semibold text-[#374151] mb-2">
-                            Database Name
-                          </label>
-                          <input
-                            type="text"
-                            value={database}
-                            onChange={(e) => setDatabase(e.target.value)}
-                            placeholder="database_name"
-                            className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E9F0] rounded-xl text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0052FF] focus:border-transparent"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-sm font-semibold text-[#374151] mb-2">
-                            Username
-                          </label>
-                          <input
-                            type="text"
-                            value={username}
-                            onChange={(e) => setUsername(e.target.value)}
-                            placeholder="username"
-                            className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E9F0] rounded-xl text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0052FF] focus:border-transparent"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-sm font-semibold text-[#374151] mb-2">
-                            Password
-                          </label>
-                          <div className="relative">
-                            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]" />
-                            <input
-                              type="password"
-                              value={password}
-                              onChange={(e) => setPassword(e.target.value)}
-                              placeholder="••••••••"
-                              className="w-full pl-10 pr-4 py-3 bg-[#F9FAFB] border border-[#E5E9F0] rounded-xl text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0052FF] focus:border-transparent"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="p-4 bg-[#F0F4FF] rounded-xl border border-[#D0DFFF]">
-                          <div className="flex items-start gap-3">
-                            <Shield className="w-5 h-5 text-[#0052FF] flex-shrink-0 mt-0.5" />
-                            <div>
-                              <div className="text-xs font-semibold text-[#111827] mb-1">
-                                Secure Connection
-                              </div>
-                              <div className="text-xs text-[#6B7280] leading-relaxed">
-                                Your credentials are encrypted end-to-end and never stored in plain text. We use SSL/TLS for all database connections.
+                    {/* Database Connection Form - Dynamic per DB type */}
+                    {selectedSourceType && selectedSourceType !== 'csv' && (() => {
+                      const config = getSelectedConfig();
+                      if (!config) return null;
+                      const isPasswordField = (k: string) => k === 'password' || k === 'secret_access_key' || k === 'token' || k === 'api_key';
+                      const isTextarea = (k: string) => k === 'credentials_json' || k === 'connection_string';
+                      const skipFields = ['ssl'];
+                      return (
+                        <div className="space-y-4">
+                          {config.fields.filter((f) => !skipFields.includes(f.key)).map((field) => (
+                            <div key={field.key}>
+                              <label className="block text-sm font-semibold text-[#374151] mb-2">
+                                {field.label}
+                                {field.required && <span className="text-[#EF4444] ml-1">*</span>}
+                              </label>
+                              {isTextarea(field.key) ? (
+                                <textarea
+                                  value={formFields[field.key] ?? ''}
+                                  onChange={(e) => setFormField(field.key, e.target.value)}
+                                  placeholder={field.placeholder}
+                                  rows={4}
+                                  className={`${getInputClassName()} resize-none font-mono`}
+                                />
+                              ) : (
+                                <div className="relative">
+                                  {isPasswordField(field.key) && (
+                                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#9CA3AF]" />
+                                  )}
+                                  <input
+                                    type={isPasswordField(field.key) ? 'password' : field.type === 'number' ? 'number' : 'text'}
+                                    value={formFields[field.key] ?? ''}
+                                    onChange={(e) => setFormField(field.key, e.target.value)}
+                                    placeholder={field.placeholder}
+                                    className={`${getInputClassName()} ${isPasswordField(field.key) ? 'pl-10' : ''}`}
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                          <div className="p-4 bg-[#F0F4FF] rounded-xl border border-[#D0DFFF]">
+                            <div className="flex items-start gap-3">
+                              <Shield className="w-5 h-5 text-[#0052FF] flex-shrink-0 mt-0.5" />
+                              <div>
+                                <div className="text-xs font-semibold text-[#111827] mb-1">
+                                  Secure Connection
+                                </div>
+                                <div className="text-xs text-[#6B7280] leading-relaxed">
+                                  Your credentials and API keys are encrypted end-to-end and never stored in plain text. We use SSL/TLS for database connections.
+                                </div>
                               </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    )}
-
-                    {/* Cloud Warehouse Connection */}
-                    {(selectedSourceType === 'snowflake' || 
-                      selectedSourceType === 'bigquery' || 
-                      selectedSourceType === 'redshift') && (
-                      <div className="space-y-4">
-                        <div>
-                          <label className="block text-sm font-semibold text-[#374151] mb-2">
-                            Connection Name
-                          </label>
-                          <input
-                            type="text"
-                            value={connectionName}
-                            onChange={(e) => setConnectionName(e.target.value)}
-                            placeholder="e.g., Production Warehouse"
-                            className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E9F0] rounded-xl text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0052FF] focus:border-transparent"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-sm font-semibold text-[#374151] mb-2">
-                            Connection String / Configuration
-                          </label>
-                          <textarea
-                            value={connectionString}
-                            onChange={(e) => setConnectionString(e.target.value)}
-                            placeholder="Paste your connection string or JSON configuration..."
-                            rows={6}
-                            className="w-full px-4 py-3 bg-[#F9FAFB] border border-[#E5E9F0] rounded-xl text-sm text-[#111827] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0052FF] focus:border-transparent resize-none font-mono"
-                          />
-                        </div>
-
-                        <div className="p-4 bg-[#FEF3C7] rounded-xl border border-[#FDE68A]">
-                          <div className="flex items-start gap-3">
-                            <Link className="w-5 h-5 text-[#F59E0B] flex-shrink-0 mt-0.5" />
-                            <div>
-                              <div className="text-xs font-semibold text-[#111827] mb-1">
-                                Need help?
-                              </div>
-                              <div className="text-xs text-[#6B7280] leading-relaxed">
-                                Check your {availableSources.find(s => s.id === selectedSourceType)?.name} documentation for connection details and authentication setup.
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
+                      );
+                    })()}
                   </div>
                 )}
               </div>

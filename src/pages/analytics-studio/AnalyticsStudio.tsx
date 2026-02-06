@@ -30,22 +30,24 @@ export default function AnalyticsStudio({ onNavigate }: AnalyticsStudioProps = {
   const [selectedDatabase, setSelectedDatabase] = useState<string>('');
   const [selectedDbId, setSelectedDbId] = useState<string>('');
   const [metadataTableName, setMetadataTableName] = useState<string>('');
+  const [sessionId, setSessionId] = useState<string | null>(null);
 
   const handleModeSelect = (mode: StudioMode) => {
     setSelectedMode(mode);
     setWorkflowStep('data-source');
   };
 
-  const handleDataSourceSelected = (databaseName?: string, dbId?: string) => {
+  const handleDataSourceSelected = (databaseName?: string, dbId?: string, newSessionId?: string | null) => {
     if (databaseName) setSelectedDatabase(databaseName);
     if (dbId) setSelectedDbId(dbId);
+    if (newSessionId != null) setSessionId(newSessionId);
     setWorkflowStep('table-selection');
   };
 
   const handleTableSelectionComplete = (tables?: string[], metaTableName?: string, dbId?: string) => {
     if (tables) setSelectedTables(tables.filter(t => t !== null) as string[]);
-    if (metaTableName) setMetadataTableName(metaTableName);
-    if (dbId) setSelectedDbId(dbId);
+    if (metaTableName != null && metaTableName !== '') setMetadataTableName(metaTableName);
+    if (dbId != null && dbId !== '') setSelectedDbId(dbId);
     setWorkflowStep(selectedMode === 'modeling' ? 'analytics' : 'studio');
   };
 
@@ -61,6 +63,7 @@ export default function AnalyticsStudio({ onNavigate }: AnalyticsStudioProps = {
         onSourceSelected={handleDataSourceSelected}
         onBack={() => setWorkflowStep('mode-selection')}
         mode={selectedMode === 'quick' ? 'quick' : 'modeling'}
+        sessionId={sessionId}
       />
     );
   }
@@ -73,6 +76,7 @@ export default function AnalyticsStudio({ onNavigate }: AnalyticsStudioProps = {
         onBack={() => setWorkflowStep('data-source')}
         mode={selectedMode === 'quick' ? 'quick' : 'modeling'}
         selectedDbId={selectedMode === 'quick' ? selectedDbId : undefined}
+        sessionId={sessionId}
       />
     );
   }
@@ -84,6 +88,7 @@ export default function AnalyticsStudio({ onNavigate }: AnalyticsStudioProps = {
         onNavigate={onNavigate}
         selectedDbId={selectedDbId}
         metadataTableName={metadataTableName}
+        sessionId={sessionId}
       />
     );
   }

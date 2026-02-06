@@ -1,6 +1,7 @@
 /**
  * Quick Insights API
- * Endpoints: /etl/api/v1/nlp-sql/*, /etl/api/v1/metadata/*
+ * Uses gateway URL + /etl/api/v1/nlp-sql/* (databases, tables, extract-metadata-by-db-id, nlp-query-by-db-id)
+ * Response fields: status, sql, output_type, db_type, answer, x_axis, y_axis, results
  */
 
 import { BASE_API_URL } from '../config/constants';
@@ -113,59 +114,60 @@ export interface SampleDataRequest {
   limit?: number;
 }
 
-/* ========== Parse NLP answer string to results array ========== */
-function parseAnswerToResults(answer: string): Record<string, unknown>[] {
-  if (!answer || typeof answer !== 'string') return [];
-  const match = answer.match(/Found\s+\d+\s+results?:\s*(.+)/s);
-  if (!match) return [];
-  let rest = match[1].trim();
-  const results: Record<string, unknown>[] = [];
-  while (rest.length) {
-    const open = rest.indexOf('{');
-    if (open === -1) break;
-    let depth = 0;
-    let end = -1;
-    for (let i = open; i < rest.length; i++) {
-      if (rest[i] === '{') depth++;
-      if (rest[i] === '}') {
-        depth--;
-        if (depth === 0) {
-          end = i;
-          break;
-        }
-      }
-    }
-    if (end === -1) break;
-    const chunk = rest.slice(open, end + 1);
-    rest = rest.slice(end + 1).replace(/^[\s,]+/, '');
-    try {
-      const jsonStr = chunk.replace(/'/g, '"');
-      const obj = JSON.parse(jsonStr) as Record<string, unknown>;
-      results.push(obj);
-    } catch {
-      // skip malformed object
-    }
-  }
-  return results;
+/**
+ * Request payload for connecting a database from Analytics / Data Source page.
+ * Used by ETL/analytics backend (e.g. POST connect or register database).
+ */
+export interface ConnectDatabaseRequest {
+  db_type: string;
+  host?: string;
+  port?: number;
+  database?: string;
+  username?: string;
+  password?: string;
+  connection_string?: string;
+  region?: string;
+  access_key_id?: string;
+  secret_access_key?: string;
+  endpoint_url?: string;
+  project_id?: string;
+  credentials_json?: string;
+  dataset?: string;
+  location?: string;
+  org?: string;
+  bucket?: string;
+  token?: string;
+  keyspace?: string;
+  datacenter?: string;
+  account?: string;
+  role?: string;
+  collection?: string;
+  api_key?: string;
+  service_name?: string;
+  warehouse?: string;
+  file_path?: string;
+  cloud_id?: string;
+  organization?: string;
+}
+
+export interface ConnectDatabaseResponse {
+  message?: string;
+  success?: boolean;
+  dbId?: string;
+  session_id?: string;
 }
 
 /* ========== API ========== */
 
-export const quickInsightsApi = {
-  async getDatabases(): Promise<DatabasesResponse> {
-    const response = await fetch(`${BASE}${API_PREFIX}/nlp-sql/databases`, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-    });
-    if (!response.ok) {
-      const text = await response.text();
-      throw new Error(text || `HTTP ${response.status}: ${response.statusText}`);
-    }
-    return parseJsonSafe<DatabasesResponse>(response);
-  },
+function appendSessionId(url: string, sessionId?: string | null): string {
+  if (!sessionId || !String(sessionId).trim()) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}session_id=${encodeURIComponent(sessionId.trim())}`;
+}
 
-  async getTables(dbId: string): Promise<TablesResponse> {
-    const url = `${BASE}${API_PREFIX}/nlp-sql/databases/${encodeURIComponent(dbId)}/tables`;
+export const quickInsightsApi = {
+  async getDatabases(sessionId?: string | null): Promise<DatabasesResponse> {
+    const url = appendSessionId(`${BASE}${API_PREFIX}/nlp-sql/databases`, sessionId);
     const response = await fetch(url, {
       method: 'GET',
       headers: { Accept: 'application/json' },
@@ -174,11 +176,35 @@ export const quickInsightsApi = {
       const text = await response.text();
       throw new Error(text || `HTTP ${response.status}: ${response.statusText}`);
     }
-    return parseJsonSafe<TablesResponse>(response);
+    const raw = await parseJsonSafe<{ databases?: Array<Record<string, unknown>> }>(response);
+    const list = raw.databases ?? [];
+    const databases = list.map((db) => ({
+      dbId: (db.dbId ?? db.db_id) as string,
+      dbType: (db.dbType ?? db.db_type) as string,
+      displayName: (db.displayName ?? db.display_name ?? db.dbId ?? db.db_id) as string,
+      status: (db.status) as string,
+    }));
+    return { databases };
   },
 
-  async extractMetadataByDbId(dbId: string): Promise<MetadataExtractResponse> {
-    const url = `${BASE}${API_PREFIX}/nlp-sql/extract-metadata-by-db-id?db_id=${encodeURIComponent(dbId)}`;
+  async getTables(dbId: string, sessionId?: string | null): Promise<TablesResponse> {
+    const baseUrl = `${BASE}${API_PREFIX}/nlp-sql/databases/${encodeURIComponent(dbId)}/tables`;
+    const url = appendSessionId(baseUrl, sessionId);
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(text || `HTTP ${response.status}: ${response.statusText}`);
+    }
+    const raw = await parseJsonSafe<{ tables?: string[] }>(response);
+    return { tables: raw.tables ?? [] };
+  },
+
+  async extractMetadataByDbId(dbId: string, sessionId?: string | null): Promise<MetadataExtractResponse> {
+    const baseUrl = `${BASE}${API_PREFIX}/nlp-sql/extract-metadata-by-db-id?db_id=${encodeURIComponent(dbId)}`;
+    const url = appendSessionId(baseUrl, sessionId);
     const response = await fetch(url, {
       method: 'POST',
       headers: { Accept: 'application/json' },
@@ -194,9 +220,11 @@ export const quickInsightsApi = {
   async nlpQueryByDbId(
     dbId: string,
     metadataTableName: string,
-    question: string
+    question: string,
+    sessionId?: string | null
   ): Promise<NlpToSqlResponse> {
-    const url = `${BASE}${API_PREFIX}/nlp-sql/nlp-query-by-db-id?db_id=${encodeURIComponent(dbId)}&metadata_table_name=${encodeURIComponent(metadataTableName)}&question=${encodeURIComponent(question)}`;
+    const baseUrl = `${BASE}${API_PREFIX}/nlp-sql/nlp-query-by-db-id?db_id=${encodeURIComponent(dbId)}&metadata_table_name=${encodeURIComponent(metadataTableName)}&question=${encodeURIComponent(question)}`;
+    const url = appendSessionId(baseUrl, sessionId);
     const response = await fetch(url, {
       method: 'POST',
       headers: { Accept: 'application/json' },
@@ -207,27 +235,38 @@ export const quickInsightsApi = {
       throw new Error(text || `HTTP ${response.status}: ${response.statusText}`);
     }
     const raw = await parseJsonSafe<Record<string, unknown>>(response);
-    const answer = (raw.answer as string) || '';
-    const results = parseAnswerToResults(answer);
-    const xAxis = (raw.x_axis as string) || null;
-    const yAxis = (raw.y_axis as string) || null;
+    const answer = (raw.answer as string) ?? '';
+    const xAxis = (raw.x_axis as string) ?? null;
+    const yAxis = (raw.y_axis as string) ?? null;
+    const outputType =
+      (raw.output_type as string) ??
+      (raw.chart_type as string) ??
+      (raw.visualization_type as string) ??
+      (raw.chartType as string) ??
+      '';
+    const rawResults = raw.results ?? raw.data ?? raw.rows;
+    const results: Record<string, unknown>[] | undefined =
+      Array.isArray(rawResults) && rawResults.length > 0
+        ? (rawResults as Record<string, unknown>[])
+        : undefined;
     return {
-      status: (raw.status as string) || 'success',
-      sql: (raw.sql as string) || '',
-      output_type: (raw.output_type as string) || 'table',
-      db_type: (raw.db_type as string) || 'postgresql',
+      status: (raw.status as string) ?? '',
+      sql: (raw.sql as string) ?? '',
+      output_type: outputType,
+      db_type: (raw.db_type as string) ?? '',
       answer,
       x_axis: xAxis,
       y_axis: yAxis,
       success: raw.status === 'success',
-      results: results.length > 0 ? results : undefined,
-      query: raw.sql as string,
+      results,
+      query: (raw.sql as string) ?? '',
     };
   },
 
-  async getMetadataColumns(dbId: string, tableNames: string | string[]): Promise<MetadataColumnItem[]> {
+  async getMetadataColumns(dbId: string, tableNames: string | string[], sessionId?: string | null): Promise<MetadataColumnItem[]> {
     const names = Array.isArray(tableNames) ? tableNames.join(',') : tableNames;
-    const url = `${BASE}${API_PREFIX}/metadata/columns?db_id=${encodeURIComponent(dbId)}&table_names=${encodeURIComponent(names)}`;
+    const baseUrl = `${BASE}${API_PREFIX}/metadata/columns?db_id=${encodeURIComponent(dbId)}&table_names=${encodeURIComponent(names)}`;
+    const url = appendSessionId(baseUrl, sessionId);
     const response = await fetch(url, {
       method: 'GET',
       headers: { Accept: 'application/json' },
@@ -239,8 +278,10 @@ export const quickInsightsApi = {
     return parseJsonSafe<MetadataColumnItem[]>(response);
   },
 
-  async updateColumnDescription(payload: UpdateColumnDescriptionPayload): Promise<UpdateColumnDescriptionResponse> {
-    const response = await fetch(`${BASE}${API_PREFIX}/metadata/column-description/single`, {
+  async updateColumnDescription(payload: UpdateColumnDescriptionPayload, sessionId?: string | null): Promise<UpdateColumnDescriptionResponse> {
+    const baseUrl = `${BASE}${API_PREFIX}/metadata/column-description/single`;
+    const url = appendSessionId(baseUrl, sessionId);
+    const response = await fetch(url, {
       method: 'PUT',
       headers: {
         Accept: 'application/json',
@@ -252,17 +293,26 @@ export const quickInsightsApi = {
       const text = await response.text();
       throw new Error(text || `HTTP ${response.status}: ${response.statusText}`);
     }
-    return parseJsonSafe<UpdateColumnDescriptionResponse>(response);
+    const raw = await parseJsonSafe<Record<string, unknown>>(response);
+    return {
+      status: (raw.status as string) ?? '',
+      message: (raw.message as string) ?? '',
+      db_id: (raw.db_id as string) ?? '',
+      table_name: (raw.table_name as string) ?? '',
+      updated_columns: Array.isArray(raw.updated_columns) ? (raw.updated_columns as string[]) : [],
+    };
   },
 
-  async getSampleData(payload: SampleDataRequest): Promise<SampleDataRow[]> {
+  async getSampleData(payload: SampleDataRequest, sessionId?: string | null): Promise<SampleDataRow[]> {
     const tableNames = Array.isArray(payload.table_names) ? payload.table_names : [payload.table_names];
     const body = {
       db_id: payload.db_id,
       table_names: tableNames.length === 1 ? tableNames[0] : tableNames.join(','),
       limit: payload.limit ?? 4,
     };
-    const response = await fetch(`${BASE}${API_PREFIX}/metadata/sample-data`, {
+    const baseUrl = `${BASE}${API_PREFIX}/metadata/sample-data`;
+    const url = appendSessionId(baseUrl, sessionId);
+    const response = await fetch(url, {
       method: 'POST',
       headers: {
         Accept: 'application/json',
@@ -274,7 +324,40 @@ export const quickInsightsApi = {
       const text = await response.text();
       throw new Error(text || `HTTP ${response.status}: ${response.statusText}`);
     }
-    return parseJsonSafe<SampleDataRow[]>(response);
+    const raw = await parseJsonSafe<Array<Record<string, unknown>>>(response);
+    const list = Array.isArray(raw) ? raw : [];
+    return list.map((row) => ({
+      table_name: (row.table_name as string) ?? '',
+      rows: Array.isArray(row.rows) ? (row.rows as Record<string, unknown>[]) : [],
+      row_count: typeof row.row_count === 'number' ? row.row_count : 0,
+      db_id: row.db_id != null ? (row.db_id as string | null) : undefined,
+    }));
+  },
+
+  /**
+   * Connect / register a database for Analytics (Data Source page).
+   * Returns session_id from backend; use it for subsequent getDatabases, getTables, nlp-query, etc.
+   */
+  async connectDatabase(payload: ConnectDatabaseRequest): Promise<ConnectDatabaseResponse> {
+    const response = await fetch(`${BASE}${API_PREFIX}/nlp-sql/connect`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(text || `HTTP ${response.status}: ${response.statusText}`);
+    }
+    const raw = await parseJsonSafe<Record<string, unknown>>(response);
+    return {
+      message: (raw.message as string) ?? undefined,
+      success: raw.success === true,
+      dbId: (raw.dbId ?? raw.db_id) as string | undefined,
+      session_id: (raw.session_id as string) ?? undefined,
+    };
   },
 };
 

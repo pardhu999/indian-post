@@ -34,23 +34,206 @@ import {
   Bar,
   LineChart,
   Line,
+  AreaChart,
+  Area,
   PieChart,
   Pie,
   Cell,
   XAxis,
   YAxis,
+  ZAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Legend
+  Legend,
+  ScatterChart,
+  Scatter,
+  RadialBarChart,
+  RadialBar
 } from 'recharts';
+
+/** Bar chart colors matching reference: North (blue), South (green), East (orange), West (purple) */
+const CHART_BAR_COLORS = ['#0052FF', '#10B981', '#F59E0B', '#8B5CF6'] as const;
+
+/** Format number for tooltip display */
+function formatTooltipValue(value: unknown): string {
+  if (value == null) return '—';
+  if (typeof value === 'number') return Number.isInteger(value) ? value.toLocaleString() : value.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  return String(value);
+}
+
+/** Human-readable label for axis/key (e.g. "month" → "Month") */
+function formatAxisLabel(key: string): string {
+  if (!key) return 'Category';
+  const s = key.replace(/_/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+}
+
+/**
+ * Parse backend answer string when it contains Python-style list of dicts
+ * (e.g. "Found 3 results: {'breakdown_type': 'abc', 'is_active': True}, ...").
+ * Returns array of objects for table display, or null if not parseable.
+ * Data comes only from the backend answer string — no mock data.
+ */
+function parseAnswerToTable(answer: string): Record<string, unknown>[] | null {
+  if (!answer || typeof answer !== 'string') return null;
+  const trimmed = answer.trim();
+  const match = trimmed.match(/\b(?:found\s+)?\d*\s*results?\s*:?\s*(.+)/i);
+  const body = match ? match[1].trim() : trimmed;
+  if (!body || body.startsWith('{') === false && !body.includes('{')) return null;
+  const objStrings: string[] = [];
+  let start = body.indexOf('{');
+  if (start === -1) return null;
+  let depth = 0;
+  let currentStart = start;
+  for (let i = start; i < body.length; i++) {
+    const ch = body[i];
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        objStrings.push(body.slice(currentStart, i + 1));
+        const next = body.indexOf('{', i + 1);
+        currentStart = next === -1 ? -1 : next;
+        if (currentStart === -1) break;
+        i = currentStart - 1;
+      }
+    }
+  }
+  if (objStrings.length === 0) return null;
+  const out: Record<string, unknown>[] = [];
+  for (const s of objStrings) {
+    const normalized = s
+      .replace(/\bTrue\b/g, 'true')
+      .replace(/\bFalse\b/g, 'false')
+      .replace(/\bNone\b/g, 'null')
+      .replace(/'/g, '"');
+    try {
+      const obj = JSON.parse(normalized) as Record<string, unknown>;
+      out.push(obj);
+    } catch {
+      return null;
+    }
+  }
+  return out.length > 0 ? out : null;
+}
+
+/** Build a short user-friendly summary when we have parsed table (e.g. "Found 3 results.") */
+function friendlySummaryFromAnswer(answer: string, parsedCount: number): string {
+  const match = answer.trim().match(/\b(?:found\s+)?(\d+)\s*results?\b/i);
+  if (match) return `Found ${parsedCount} result${parsedCount === 1 ? '' : 's'}.`;
+  return `Showing ${parsedCount} result${parsedCount === 1 ? '' : 's'}.`;
+}
+
+/** Custom tooltip for bar/line charts: clear category + aligned metric rows when user hovers over a bar/point */
+function AnalyticsChartTooltip({
+  active,
+  payload,
+  label,
+  xKeyLabel = 'Category'
+}: {
+  active?: boolean;
+  payload?: Array<{ name: string; value: unknown; color: string; dataKey: string }>;
+  label?: string;
+  xKeyLabel?: string;
+}) {
+  if (!active || !payload?.length || label == null) return null;
+  const categoryLabel = formatAxisLabel(xKeyLabel);
+  return (
+    <div className="rounded-lg border border-[#E5E9F0] bg-white px-4 py-3 shadow-lg shadow-black/8 min-w-[180px]">
+      <div className="border-b border-[#E5E9F0] pb-2 mb-2">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-[#9CA3AF]">{categoryLabel}</div>
+        <div className="text-sm font-semibold text-[#111827] mt-0.5">{formatTooltipValue(label)}</div>
+      </div>
+      <div className="space-y-1.5">
+        {payload.map((entry) => (
+          <div key={entry.dataKey} className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-2 min-w-0">
+              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
+              <span className="text-xs text-[#6B7280] truncate">{entry.name}</span>
+            </span>
+            <span className="text-xs font-semibold text-[#111827] tabular-nums">{formatTooltipValue(entry.value)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Backend output_type → supported chart kind for UI */
+export type ChartKind =
+  | 'line'
+  | 'area'
+  | 'bar'
+  | 'horizontal_bar'
+  | 'stacked_bar'
+  | 'grouped_bar'
+  | 'histogram'
+  | 'pie'
+  | 'donut'
+  | 'scatter'
+  | 'bubble'
+  | 'gauge'
+  | 'kpi'
+  | 'table';
+
+/** Map backend output_type (any format) → ChartKind. Backend may send e.g. "Bar Chart", "bar", "line_chart". */
+const BACKEND_OUTPUT_TO_CHART: Record<string, ChartKind> = {
+  line: 'line',
+  area: 'area',
+  bar: 'bar',
+  horizontal_bar: 'horizontal_bar',
+  stacked_bar: 'stacked_bar',
+  grouped_bar: 'grouped_bar',
+  histogram: 'histogram',
+  pie: 'pie',
+  donut: 'donut',
+  table: 'table',
+  scatter: 'scatter',
+  bubble: 'bubble',
+  gauge: 'gauge',
+  kpi: 'kpi',
+  treemap: 'bar',
+  box: 'bar',
+  funnel: 'bar',
+  waterfall: 'bar',
+  heatmap: 'bar',
+  // Human-readable / API variants (e.g. "Bar Chart", "Line Chart", "KPI Cards")
+  'line chart': 'line',
+  'bar chart': 'bar',
+  'pie chart': 'pie',
+  'donut chart': 'donut',
+  'scatter plot': 'scatter',
+  'stacked bar chart': 'stacked_bar',
+  'horizontal bar chart': 'horizontal_bar',
+  'grouped bar chart': 'grouped_bar',
+  'kpi cards': 'kpi',
+  'kpi card': 'kpi',
+  line_chart: 'line',
+  bar_chart: 'bar',
+  pie_chart: 'pie',
+  donut_chart: 'donut',
+  scatter_plot: 'scatter',
+  stacked_bar_chart: 'stacked_bar',
+  horizontal_bar_chart: 'horizontal_bar',
+  kpi_cards: 'kpi',
+};
+
+function normalizeOutputType(outputType: string | undefined): ChartKind {
+  if (!outputType || !outputType.trim()) return 'table';
+  const key = outputType.toLowerCase().trim();
+  const normalized = BACKEND_OUTPUT_TO_CHART[key];
+  if (normalized) return normalized;
+  const withUnderscore = key.replace(/\s+/g, '_');
+  return BACKEND_OUTPUT_TO_CHART[withUnderscore] ?? 'table';
+}
 
 interface ResultCard {
   id: string;
   type: 'chart' | 'table' | 'kpi';
   title: string;
   data?: any;
-  chartType?: 'bar' | 'line' | 'pie';
+  chartType?: ChartKind;
   xKey?: string;
   yKey?: string;
 }
@@ -67,6 +250,7 @@ interface QuickInsightsWorkspaceProps {
   onNavigate?: (page: string, params?: any) => void;
   selectedDbId?: string;
   metadataTableName?: string;
+  sessionId?: string | null;
 }
 
 const WELCOME_MESSAGE: Message = {
@@ -77,7 +261,7 @@ const WELCOME_MESSAGE: Message = {
   results: []
 };
 
-export function QuickInsightsWorkspace({ onNavigate, selectedDbId, metadataTableName }: QuickInsightsWorkspaceProps = {}) {
+export function QuickInsightsWorkspace({ onNavigate, selectedDbId, metadataTableName, sessionId }: QuickInsightsWorkspaceProps = {}) {
   const hasApiContext = Boolean(selectedDbId && metadataTableName);
   const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
 
@@ -113,21 +297,65 @@ export function QuickInsightsWorkspace({ onNavigate, selectedDbId, metadataTable
 
     if (hasApiContext && selectedDbId && metadataTableName) {
       try {
-        const response = await quickInsightsApi.nlpQueryByDbId(selectedDbId, metadataTableName, question);
-        const content = response.answer ?? '';
+        const response = await quickInsightsApi.nlpQueryByDbId(selectedDbId, metadataTableName, question, sessionId ?? undefined);
+        let rawResults = response.results || [];
+        const parsedFromAnswer = rawResults.length === 0 && response.answer ? parseAnswerToTable(response.answer) : null;
+        if (parsedFromAnswer && parsedFromAnswer.length > 0) rawResults = parsedFromAnswer;
+        const content =
+          parsedFromAnswer && parsedFromAnswer.length > 0
+            ? friendlySummaryFromAnswer(response.answer ?? '', rawResults.length)
+            : (response.answer ?? '');
         const results: ResultCard[] = [];
-        const rawResults = response.results || [];
-        const xKey = response.x_axis || (rawResults[0] ? Object.keys(rawResults[0])[0] : '');
-        const yKey = response.y_axis || (rawResults[0] && Object.keys(rawResults[0]).length > 1 ? Object.keys(rawResults[0])[1] : '');
-        if (rawResults.length > 0 && xKey && yKey) {
+        const keys0 = rawResults[0] ? Object.keys(rawResults[0]) : [];
+        const xKey = response.x_axis || keys0[0] || '';
+        const yKey = response.y_axis || (keys0.length > 1 ? keys0[1] : '');
+        const chartKind = normalizeOutputType(response.output_type);
+        const hasTwoKeys = xKey && yKey && xKey !== yKey;
+
+        if (chartKind === 'kpi' && rawResults.length > 0) {
+          const row = rawResults[0] as Record<string, unknown>;
+          const value = row.value ?? row.total ?? row.count ?? row.amount ?? keys0[0] ? row[keys0[0]] : '';
+          results.push({
+            id: `result-${Date.now()}`,
+            type: 'kpi',
+            title: 'Result',
+            data: {
+              value: String(value ?? ''),
+              change: String(row.change ?? row.delta ?? '—'),
+              trend: (row.trend as string) === 'down' ? 'down' : 'up'
+            }
+          });
+        } else if (chartKind === 'table' && rawResults.length > 0) {
+          results.push({
+            id: `result-${Date.now()}`,
+            type: 'table',
+            title: 'Result',
+            data: rawResults
+          });
+        } else if (rawResults.length > 0 && hasTwoKeys) {
           results.push({
             id: `result-${Date.now()}`,
             type: 'chart',
             title: 'Result',
-            chartType: 'bar',
+            chartType: chartKind,
             data: rawResults as Record<string, unknown>[],
             xKey,
             yKey
+          });
+        } else if (rawResults.length > 0 && keys0.length === 1) {
+          const singleKey = keys0[0];
+          const chartData = (rawResults as Record<string, unknown>[]).map((row) => ({
+            name: String(row[singleKey] ?? ''),
+            count: 1
+          }));
+          results.push({
+            id: `result-${Date.now()}`,
+            type: 'chart',
+            title: 'Result',
+            chartType: (chartKind === 'pie' || chartKind === 'donut') ? chartKind : 'bar',
+            data: chartData,
+            xKey: 'name',
+            yKey: 'count'
           });
         } else if (rawResults.length > 0) {
           results.push({
@@ -255,6 +483,10 @@ export function QuickInsightsWorkspace({ onNavigate, selectedDbId, metadataTable
           <Button
             variant="outline"
             className="w-full h-9 text-xs"
+            onClick={() => {
+              setMessages([WELCOME_MESSAGE]);
+              toast.success('History cleared');
+            }}
           >
             <Trash2 className="w-3.5 h-3.5 mr-2" />
             Clear History
@@ -317,9 +549,13 @@ export function QuickInsightsWorkspace({ onNavigate, selectedDbId, metadataTable
                           </div>
                         </div>
 
-                        {/* Result Cards */}
+                        {/* Analytics: charts and tables */}
                         {message.results && message.results.length > 0 && (
-                          <div className="ml-11 space-y-4">
+                          <div className="ml-11 space-y-4 mt-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <BarChart3 className="w-4 h-4 text-[#0052FF]" />
+                              <span className="text-xs font-semibold text-[#6B7280] uppercase tracking-wider">Analytics</span>
+                            </div>
                             {message.results.map((result, resultIndex) => (
                               <motion.div
                                 key={result.id}
@@ -532,9 +768,167 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
   }
 
   if (result.type === 'chart') {
-    const xKey = result.xKey || (result.chartType === 'bar' ? 'month' : 'day');
-    const yKey = result.yKey || (result.chartType === 'bar' ? 'North' : 'value');
+    const xKey = result.xKey || 'month';
+    const yKey = result.yKey || 'value';
     const dataKeys = result.data?.[0] ? Object.keys(result.data[0] as object).filter((k) => k !== xKey) : [yKey];
+    const kind = result.chartType || 'bar';
+    const barColors = CHART_BAR_COLORS;
+    const axisProps = { tick: { fill: '#9CA3AF', fontSize: 12 }, axisLine: { stroke: '#E5E9F0' }, tickLine: false };
+    const yAxisProps = { ...axisProps, axisLine: false };
+    const tooltipProps = {
+      content: <AnalyticsChartTooltip xKeyLabel={xKey} />,
+      contentStyle: { backgroundColor: '#FFFFFF', border: '1px solid #E5E9F0', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' },
+      wrapperStyle: { outline: 'none' as const }
+    };
+
+    const renderChart = () => {
+      if (kind === 'line') {
+        return (
+          <LineChart data={result.data}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
+            <XAxis dataKey={xKey} {...axisProps} />
+            <YAxis {...yAxisProps} tickFormatter={(v) => (typeof v === 'number' ? v.toLocaleString() : v)} />
+            <Tooltip {...tooltipProps} />
+            <Legend iconType="circle" />
+            {dataKeys.map((dk, i) => (
+              <Line key={dk} type="monotone" dataKey={dk} name={dk === 'count' ? 'Count' : dk} stroke={barColors[i % barColors.length]} strokeWidth={2} dot={{ fill: barColors[i % barColors.length], r: 4 }} />
+            ))}
+          </LineChart>
+        );
+      }
+      if (kind === 'area') {
+        return (
+          <AreaChart data={result.data}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
+            <XAxis dataKey={xKey} {...axisProps} />
+            <YAxis {...yAxisProps} tickFormatter={(v) => (typeof v === 'number' ? v.toLocaleString() : v)} />
+            <Tooltip {...tooltipProps} />
+            <Legend iconType="circle" />
+            {dataKeys.map((dk, i) => (
+              <Area key={dk} type="monotone" dataKey={dk} name={dk === 'count' ? 'Count' : dk} stroke={barColors[i % barColors.length]} fill={barColors[i % barColors.length]} fillOpacity={0.4} />
+            ))}
+          </AreaChart>
+        );
+      }
+      if (kind === 'horizontal_bar') {
+        return (
+          <BarChart data={result.data} layout="vertical" margin={{ left: 40 }} barCategoryGap="20%" barGap={8} barSize={24}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" horizontal={false} />
+            <XAxis type="number" {...axisProps} tickFormatter={(v) => (typeof v === 'number' ? v.toLocaleString() : v)} />
+            <YAxis type="category" dataKey={xKey} width={80} {...axisProps} />
+            <Tooltip {...tooltipProps} cursor={{ fill: '#F3F5F9' }} />
+            <Legend iconType="circle" />
+            {dataKeys.map((dk, i) => (
+              <Bar key={dk} dataKey={dk} name={dk === 'count' ? 'Count' : dk} fill={barColors[i % barColors.length]} radius={[0, 4, 4, 0]}>
+                {dataKeys.length === 1 && result.data
+                  ? (result.data as Record<string, unknown>[]).map((_, idx) => <Cell key={idx} fill={barColors[idx % barColors.length]} />)
+                  : null}
+              </Bar>
+            ))}
+          </BarChart>
+        );
+      }
+      if (kind === 'stacked_bar') {
+        return (
+          <BarChart data={result.data} barCategoryGap="20%" barGap={4} barSize={32}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
+            <XAxis dataKey={xKey} {...axisProps} />
+            <YAxis {...yAxisProps} tickFormatter={(v) => (typeof v === 'number' ? v.toLocaleString() : v)} />
+            <Tooltip {...tooltipProps} cursor={{ fill: '#F3F5F9' }} />
+            <Legend iconType="circle" />
+            {dataKeys.map((dk, i) => (
+              <Bar key={dk} dataKey={dk} name={dk === 'count' ? 'Count' : dk} stackId="stack" fill={barColors[i % barColors.length]} radius={[0, 0, 0, 0]} />
+            ))}
+          </BarChart>
+        );
+      }
+      if (kind === 'pie' || kind === 'donut') {
+        const pieData = (result.data as { name: string; count: number }[] | undefined) ?? [];
+        return (
+          <PieChart>
+            <Pie
+              data={pieData}
+              dataKey="count"
+              nameKey="name"
+              cx="50%"
+              cy="50%"
+              innerRadius={kind === 'donut' ? 50 : 0}
+              outerRadius={80}
+              paddingAngle={2}
+              label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+            >
+              {pieData.map((_, idx) => (
+                <Cell key={idx} fill={barColors[idx % barColors.length]} />
+              ))}
+            </Pie>
+            <Tooltip {...tooltipProps} formatter={(v: number) => [v, '']} />
+            <Legend iconType="circle" />
+          </PieChart>
+        );
+      }
+      if (kind === 'scatter' || kind === 'bubble') {
+        const thirdKey = result.data?.[0] && Object.keys(result.data[0] as object).length > 2
+          ? Object.keys(result.data[0] as object).find((k) => k !== xKey && k !== yKey)
+          : null;
+        return (
+          <ScatterChart margin={{ top: 12, right: 12, bottom: 0, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" />
+            <XAxis dataKey={xKey} name={xKey} {...axisProps} />
+            <YAxis dataKey={yKey} name={yKey} {...yAxisProps} />
+            {kind === 'bubble' && thirdKey && <ZAxis dataKey={thirdKey} range={[50, 400]} name={thirdKey} />}
+            <Tooltip {...tooltipProps} cursor={{ strokeDasharray: '3 3' }} />
+            <Scatter name="Result" data={result.data} fill={barColors[0]} fillOpacity={0.7}>
+              {kind === 'bubble' && (result.data as Record<string, unknown>[]).map((_, idx) => <Cell key={idx} fill={barColors[idx % barColors.length]} />)}
+            </Scatter>
+          </ScatterChart>
+        );
+      }
+      if (kind === 'gauge') {
+        const gaugeData = (result.data as { name: string; count: number }[] | undefined)?.slice(0, 1);
+        const value = gaugeData?.[0]?.count ?? (result.data as Record<string, unknown>[])?.[0]?.[yKey];
+        const num = typeof value === 'number' ? value : Number(value) || 0;
+        const max = Math.max(num * 1.5, 100);
+        const gaugePct = Math.min(100, (num / max) * 100);
+        return (
+          <RadialBarChart innerRadius="60%" outerRadius="100%" data={[{ name: 'Value', value: gaugePct, fill: barColors[0] }]} startAngle={180} endAngle={0}>
+            <RadialBar background dataKey="value" cornerRadius={8} />
+            <Tooltip content={<AnalyticsChartTooltip xKeyLabel="Value" />} contentStyle={tooltipProps.contentStyle} />
+            <Legend content={() => <text x="50%" y="50%" textAnchor="middle" dominantBaseline="middle" fill="#111827" fontSize={20} fontWeight="bold">{String(num)}</text>} />
+          </RadialBarChart>
+        );
+      }
+      if (kind === 'bar' || kind === 'grouped_bar' || kind === 'histogram') {
+        return (
+          <BarChart data={result.data} barCategoryGap="20%" barGap={8} barSize={32}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
+            <XAxis dataKey={xKey} {...axisProps} />
+            <YAxis {...yAxisProps} tickFormatter={(v) => (typeof v === 'number' ? v.toLocaleString() : v)} />
+            <Tooltip {...tooltipProps} cursor={{ fill: '#F3F5F9' }} />
+            <Legend iconType="circle" />
+            {dataKeys.map((dk, i) => (
+              <Bar key={dk} dataKey={dk} name={dk === 'count' ? 'Count' : dk} fill={barColors[i % barColors.length]} radius={[4, 4, 0, 0]}>
+                {dataKeys.length === 1 && result.data
+                  ? (result.data as Record<string, unknown>[]).map((_, idx) => <Cell key={idx} fill={barColors[idx % barColors.length]} />)
+                  : null}
+              </Bar>
+            ))}
+          </BarChart>
+        );
+      }
+      return (
+        <BarChart data={result.data} barCategoryGap="20%" barGap={8} barSize={32}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
+          <XAxis dataKey={xKey} {...axisProps} />
+          <YAxis {...yAxisProps} tickFormatter={(v) => (typeof v === 'number' ? v.toLocaleString() : v)} />
+          <Tooltip {...tooltipProps} cursor={{ fill: '#F3F5F9' }} />
+          <Legend iconType="circle" />
+          {dataKeys.map((dk, i) => (
+            <Bar key={dk} dataKey={dk} name={dk === 'count' ? 'Count' : dk} fill={barColors[i % barColors.length]} radius={[4, 4, 0, 0]} />
+          ))}
+        </BarChart>
+      );
+    };
+
     return (
       <Card
         className="p-5 bg-white border-[#E5E9F0] hover:border-[#D0DFFF] hover:shadow-lg transition-all group"
@@ -553,28 +947,7 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
         </div>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
-            {result.chartType === 'bar' ? (
-              <BarChart data={result.data}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
-                <XAxis dataKey={xKey} tick={{ fill: '#9CA3AF', fontSize: 12 }} axisLine={{ stroke: '#E5E9F0' }} tickLine={false} />
-                <YAxis tick={{ fill: '#9CA3AF', fontSize: 12 }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #E5E9F0', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} cursor={{ fill: '#F3F5F9' }} />
-                <Legend iconType="circle" />
-                {dataKeys.map((dk, i) => (
-                  <Bar key={dk} dataKey={dk} fill={['#0052FF', '#10B981', '#F59E0B', '#8B5CF6'][i % 4]} radius={[4, 4, 0, 0]} />
-                ))}
-              </BarChart>
-            ) : (
-              <LineChart data={result.data}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
-                <XAxis dataKey={xKey} tick={{ fill: '#9CA3AF', fontSize: 12 }} axisLine={{ stroke: '#E5E9F0' }} tickLine={false} />
-                <YAxis tick={{ fill: '#9CA3AF', fontSize: 12 }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #E5E9F0', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
-                {dataKeys.map((dk) => (
-                  <Line key={dk} type="monotone" dataKey={dk} stroke="#0052FF" strokeWidth={2} dot={{ fill: '#0052FF', r: 4 }} />
-                ))}
-              </LineChart>
-            )}
+            {renderChart()}
           </ResponsiveContainer>
         </div>
       </Card>

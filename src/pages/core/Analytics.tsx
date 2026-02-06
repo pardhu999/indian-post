@@ -499,7 +499,8 @@ export function Analytics() {
       const response = await quickInsightsApi.nlpQueryByDbId(
         selectedDbId,
         metadataTableName,
-        searchQuery
+        searchQuery,
+        undefined
       );
 
       // Map response to AnalyticsQueryResponse format
@@ -673,7 +674,7 @@ export function Analytics() {
 
     setIsETLRunning(true);
     try {
-      const response = await quickInsightsApi.extractMetadataByDbId(selectedDbId);
+      const response = await quickInsightsApi.extractMetadataByDbId(selectedDbId, undefined);
       
       setEtlResponse({
         metadata_table_name: response.metadata_table_name,
