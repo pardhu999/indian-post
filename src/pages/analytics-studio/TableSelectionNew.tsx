@@ -58,11 +58,19 @@ export function TableSelection({
 
   const [apiTables, setApiTables] = useState<string[]>([]);
   const [apiTablesLoading, setApiTablesLoading] = useState(false);
+  const [extractMetadataLoading, setExtractMetadataLoading] = useState(false);
   const [previewTableName, setPreviewTableName] = useState<string>('');
   const [previewColumns, setPreviewColumns] = useState<PreviewColumn[]>(DEFAULT_PREVIEW_COLUMNS);
   const [previewRows, setPreviewRows] = useState<string[][]>(DEFAULT_PREVIEW_ROWS);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [extractedMetadataTableName, setExtractedMetadataTableName] = useState<string | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
+  /** Per-table metadata from API (columns/row counts) after Confirm - no fallback data */
+  const [tableMeta, setTableMeta] = useState<Record<string, { columnCount: number; rowCount: number }>>({});
+  /** Per-table preview data (columns + sample rows) for Live Preview - all selected tables */
+  const [previewByTable, setPreviewByTable] = useState<Record<string, { columns: PreviewColumn[]; rows: string[][] }>>({});
+  /** Which table is currently shown in Live Preview - user can click to switch */
+  const [activePreviewTable, setActivePreviewTable] = useState<string>('');
 
   const databases = selectedDbId
     ? [{ name: 'public', schemas: [{ name: 'public', tables: apiTables.map((name) => ({ name, rows: '—', columns: 0 })) }] }]
@@ -77,56 +85,31 @@ export function TableSelection({
       .finally(() => setApiTablesLoading(false));
   }, [selectedDbId, sessionId]);
 
+  // Hit extract-metadata-by-db-id when page opens (with tables API)
   useEffect(() => {
     if (!selectedDbId) return;
-    setExtractedMetadataTableName(null);
+    setExtractMetadataLoading(true);
     quickInsightsApi
       .extractMetadataByDbId(selectedDbId, sessionId ?? undefined)
       .then((res) => setExtractedMetadataTableName(res.metadata_table_name ?? null))
-      .catch(() => setExtractedMetadataTableName(null));
+      .catch(() => setExtractedMetadataTableName(null))
+      .finally(() => setExtractMetadataLoading(false));
   }, [selectedDbId, sessionId]);
 
+  // Clear preview and per-table meta when user changes selection so they must Confirm again
   useEffect(() => {
-    if (!selectedDbId || selectedTables.length === 0) {
-      setPreviewTableName('');
-      setPreviewColumns(DEFAULT_PREVIEW_COLUMNS);
-      setPreviewRows(DEFAULT_PREVIEW_ROWS);
-      return;
-    }
-    const tableForPreview = selectedTables[0];
-    setPreviewTableName(tableForPreview);
-    setPreviewLoading(true);
-    Promise.all([
-      quickInsightsApi.getMetadataColumns(selectedDbId, tableForPreview, sessionId ?? undefined),
-      quickInsightsApi.getSampleData({ db_id: selectedDbId, table_names: tableForPreview, limit: 4 }, sessionId ?? undefined),
-    ])
-      .then(([colsRes, sampleRes]) => {
-        const first = Array.isArray(colsRes) ? colsRes[0] : colsRes;
-        const colList = first?.columns ?? [];
-        setPreviewColumns(
-          colList.map((c: { column_name: string; description?: string }) => ({
-            name: c.column_name,
-            type: 'text',
-            sample: '',
-            description: c.description || '',
-            category: 'Metadata',
-          }))
-        );
-        const sample = Array.isArray(sampleRes) ? sampleRes[0] : null;
-        const rows: string[][] = (sample?.rows || []).map((r: Record<string, unknown>) =>
-          Object.values(r).map((v) => (v != null ? String(v) : ''))
-        );
-        setPreviewRows(rows);
-      })
-      .catch(() => {
-        setPreviewColumns(DEFAULT_PREVIEW_COLUMNS);
-        setPreviewRows(DEFAULT_PREVIEW_ROWS);
-      })
-      .finally(() => setPreviewLoading(false));
-  }, [selectedDbId, sessionId, selectedTables.length > 0 ? selectedTables[0] : '']);
+    setPreviewTableName('');
+    setPreviewColumns(DEFAULT_PREVIEW_COLUMNS);
+    setPreviewRows(DEFAULT_PREVIEW_ROWS);
+    setTableMeta({});
+    setPreviewByTable({});
+    setActivePreviewTable('');
+  }, [selectedTables.join(',')]);
 
   const previewData = selectedDbId
-    ? { table: previewTableName, columns: previewColumns, rows: previewRows }
+    ? (activePreviewTable && previewByTable[activePreviewTable]
+        ? { table: activePreviewTable, columns: previewByTable[activePreviewTable].columns, rows: previewByTable[activePreviewTable].rows }
+        : { table: previewTableName, columns: previewColumns, rows: previewRows })
     : { table: '', columns: DEFAULT_PREVIEW_COLUMNS, rows: DEFAULT_PREVIEW_ROWS };
 
   const toggleSchema = (schema: string) => {
@@ -154,6 +137,69 @@ export function TableSelection({
         }
       });
     }
+  };
+
+  const handleConfirm = () => {
+    if (!selectedDbId || selectedTables.length === 0) return;
+    setConfirmLoading(true);
+    setPreviewLoading(true);
+    Promise.all([
+      quickInsightsApi.getMetadataColumns(selectedDbId, selectedTables, sessionId ?? undefined),
+      quickInsightsApi.getSampleData({ db_id: selectedDbId, table_names: selectedTables, limit: 4 }, sessionId ?? undefined),
+    ])
+      .then(([colsRes, sampleRes]) => {
+        const columnsArray = Array.isArray(colsRes) ? colsRes : [];
+        const sampleArray = Array.isArray(sampleRes) ? sampleRes : [];
+        const meta: Record<string, { columnCount: number; rowCount: number }> = {};
+        const byTable: Record<string, { columns: PreviewColumn[]; rows: string[][] }> = {};
+        columnsArray.forEach((item: { table_name: string; columns?: Array<{ column_name: string; description?: string }> }) => {
+          const count = Array.isArray(item.columns) ? item.columns.length : 0;
+          meta[item.table_name] = { columnCount: count, rowCount: meta[item.table_name]?.rowCount ?? 0 };
+          const colList = item.columns ?? [];
+          byTable[item.table_name] = {
+            columns: colList.map((c: { column_name: string; description?: string }) => ({
+              name: c.column_name,
+              type: 'text',
+              sample: '',
+              description: c.description || '',
+              category: 'Metadata',
+            })),
+            rows: byTable[item.table_name]?.rows ?? [],
+          };
+        });
+        sampleArray.forEach((item: { table_name: string; row_count?: number; rows?: unknown[] }) => {
+          const rowCount = typeof item.row_count === 'number' ? item.row_count : (Array.isArray(item.rows) ? item.rows.length : 0);
+          if (meta[item.table_name]) meta[item.table_name].rowCount = rowCount;
+          else meta[item.table_name] = { columnCount: 0, rowCount };
+          const rows: string[][] = Array.isArray(item.rows)
+            ? (item.rows as Record<string, unknown>[]).map((r) =>
+                Object.values(r).map((v) => (v != null ? String(v) : ''))
+              )
+            : [];
+          if (byTable[item.table_name]) byTable[item.table_name].rows = rows;
+          else byTable[item.table_name] = { columns: [], rows };
+        });
+        setTableMeta(meta);
+        setPreviewByTable(byTable);
+        const firstTableName = selectedTables[0];
+        setActivePreviewTable(firstTableName);
+        setPreviewTableName(firstTableName);
+        const firstCols = byTable[firstTableName]?.columns ?? [];
+        const firstRows = byTable[firstTableName]?.rows ?? [];
+        setPreviewColumns(firstCols);
+        setPreviewRows(firstRows);
+      })
+      .catch(() => {
+        setPreviewColumns(DEFAULT_PREVIEW_COLUMNS);
+        setPreviewRows(DEFAULT_PREVIEW_ROWS);
+        setTableMeta({});
+        setPreviewByTable({});
+        setActivePreviewTable('');
+      })
+      .finally(() => {
+        setPreviewLoading(false);
+        setConfirmLoading(false);
+      });
   };
 
   const handleContinue = () => {
@@ -317,11 +363,33 @@ export function TableSelection({
 
         {/* Selected Tables */}
         <Card className="p-5 mb-6 border-[#E5E9F0]">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold text-[#111827]">{mode === 'quick' ? 'Selected Tables' : 'Selected Tables'}</h3>
-            <Badge className="bg-[#F0F4FF] text-[#0052FF] border-[#D0DFFF]">
-              {selectedTables.length} selected
-            </Badge>
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div className="flex items-center gap-2 min-w-0">
+              <h3 className="text-sm font-semibold text-[#111827]">{mode === 'quick' ? 'Selected Tables' : 'Selected Tables'}</h3>
+              <Badge className="bg-[#F0F4FF] text-[#0052FF] border-[#D0DFFF] shrink-0">
+                {selectedTables.length} selected
+              </Badge>
+            </div>
+            {selectedTables.length > 0 && (
+              <Button
+                onClick={handleConfirm}
+                disabled={confirmLoading || apiTablesLoading || extractMetadataLoading}
+                size="sm"
+                className="h-9 px-4 bg-gradient-to-r from-[#0052FF] to-[#00A3FF] hover:from-[#0041CC] hover:to-[#0082CC] text-white font-semibold shadow-md shadow-blue-500/20 disabled:opacity-40 shrink-0"
+              >
+                {confirmLoading ? (
+                  <>
+                    <span className="inline-block w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin mr-1.5" />
+                    Confirming…
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
+                    Confirm
+                  </>
+                )}
+              </Button>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -335,12 +403,9 @@ export function TableSelection({
                   <div className="flex-1">
                     <div className="text-sm font-semibold text-[#111827]">{table}</div>
                     <div className="text-xs text-[#9CA3AF]">
-                      {databases[0]?.schemas
-                        ?.flatMap(s => s.tables)
-                        ?.find(t => t.name === table)?.columns} columns •
-                      {databases[0]?.schemas
-                        ?.flatMap(s => s.tables)
-                        ?.find(t => t.name === table)?.rows} rows
+                      {tableMeta[table]
+                        ? `${tableMeta[table].columnCount} columns • ${tableMeta[table].rowCount} rows`
+                        : '— columns • — rows'}
                     </div>
                   </div>
                   <button
@@ -379,7 +444,11 @@ export function TableSelection({
               onClick={handleContinue}
               disabled={
                 selectedTables.length === 0 ||
-                (mode === 'quick' && !extractedMetadataTableName)
+                (mode === 'quick' && !extractedMetadataTableName) ||
+                apiTablesLoading ||
+                extractMetadataLoading ||
+                confirmLoading ||
+                Object.keys(previewByTable).length === 0
               }
               className="h-10 px-6 bg-gradient-to-r from-[#0052FF] to-[#00A3FF] hover:from-[#0041CC] hover:to-[#0082CC] text-white font-semibold shadow-lg shadow-blue-500/30 disabled:opacity-40"
             >
@@ -392,17 +461,57 @@ export function TableSelection({
         {/* Column Metadata - Live Preview */}
         {selectedTables.length > 0 && (
           <Card className="mt-6 p-6 border-[#E5E9F0]">
-            <div className="flex items-center gap-2.5 mb-5">
-              <Eye className="w-5 h-5 text-[#0052FF]" />
-              <h3 className="text-base font-bold text-[#111827]">Live Preview</h3>
-              <div className="ml-auto flex items-center gap-2">
-                <Table2 className="w-4 h-4 text-[#9CA3AF]" />
-                <span className="text-xs font-mono text-[#6B7280]">{previewData.table}</span>
+            <div className="flex flex-col gap-4 mb-5">
+              <div className="flex items-center gap-2.5">
+                <Eye className="w-5 h-5 text-[#0052FF] shrink-0" />
+                <h3 className="text-base font-bold text-[#111827]">Live Preview</h3>
+                <div className="ml-auto flex items-center gap-2 shrink-0">
+                  <Table2 className="w-4 h-4 text-[#9CA3AF]" />
+                  <span className="text-xs font-mono text-[#6B7280]">{previewData.table || 'Select a table'}</span>
+                </div>
+              </div>
+              {/* Selected tables: click to view columns, description & sample data for that table */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-[#6B7280] uppercase tracking-wider shrink-0">Selected tables</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedTables.map((tableName) => {
+                    const isActive = activePreviewTable === tableName;
+                    const hasData = Boolean(previewByTable[tableName]);
+                    return (
+                      <button
+                        key={tableName}
+                        type="button"
+                        onClick={() => {
+                          setActivePreviewTable(tableName);
+                          setEditingColumnIndex(null);
+                          setSearchQuery('');
+                          setSelectedCategory('All');
+                        }}
+                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all border ${
+                          isActive
+                            ? 'bg-[#0052FF] text-white border-[#0052FF] shadow-md shadow-blue-500/20'
+                            : 'bg-white text-[#6B7280] border-[#E5E9F0] hover:border-[#D0DFFF] hover:bg-[#F9FAFB]'
+                        }`}
+                      >
+                        <Table2 className="w-4 h-4 shrink-0" />
+                        {tableName}
+                        {hasData && (
+                          <span className={`text-xs ${isActive ? 'text-white/90' : 'text-[#9CA3AF]'}`}>
+                            ({tableMeta[tableName]?.columnCount ?? 0} cols · {tableMeta[tableName]?.rowCount ?? 0} rows)
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
             {/* Column Metadata */}
             <div className="mb-6">
+              {!previewData.table && selectedTables.length > 0 && (
+                <p className="text-sm text-[#9CA3AF] mb-4">Click Confirm above to load column metadata and sample data for all selected tables, then choose a table to view.</p>
+              )}
               <div className="flex items-center justify-between mb-4">
                 <div className="text-xs font-semibold text-[#9CA3AF] uppercase tracking-wider">
                   Column Metadata ({filteredColumns.length} of {previewData.columns.length})
@@ -561,7 +670,7 @@ export function TableSelection({
             </div>
 
             {/* Sample Data */}
-            <div>
+            <div className="pt-6 border-t border-[#E5E9F0]">
               <div className="text-xs font-semibold text-[#9CA3AF] uppercase tracking-wider mb-4">
                 Sample Data ({previewData.rows.length} rows)
               </div>

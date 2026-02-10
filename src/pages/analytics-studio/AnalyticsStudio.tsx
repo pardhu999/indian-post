@@ -86,6 +86,7 @@ export default function AnalyticsStudio({ onNavigate }: AnalyticsStudioProps = {
     return (
       <QuickInsightsWorkspace
         onNavigate={onNavigate}
+        onBack={() => setWorkflowStep('table-selection')}
         selectedDbId={selectedDbId}
         metadataTableName={metadataTableName}
         sessionId={sessionId}
@@ -109,7 +110,12 @@ export default function AnalyticsStudio({ onNavigate }: AnalyticsStudioProps = {
 
   // If Modeling mode - Step 5: Show analytics generation after transformations (no API context)
   if (selectedMode === 'modeling' && workflowStep === 'analytics') {
-    return <QuickInsightsWorkspace onNavigate={onNavigate} />;
+    return (
+      <QuickInsightsWorkspace
+        onNavigate={onNavigate}
+        onBack={() => setWorkflowStep('studio')}
+      />
+    );
   }
 
   // Fallback (should not reach here)

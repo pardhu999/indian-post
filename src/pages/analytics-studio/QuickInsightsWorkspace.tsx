@@ -15,6 +15,7 @@ import {
   Share2,
   BarChart3,
   ChevronRight,
+  ChevronLeft,
   Trash2,
   Info,
   LayoutDashboard,
@@ -52,8 +53,12 @@ import {
   RadialBar
 } from 'recharts';
 
-/** Bar chart colors matching reference: North (blue), South (green), East (orange), West (purple) */
-const CHART_BAR_COLORS = ['#0052FF', '#10B981', '#F59E0B', '#8B5CF6'] as const;
+/** Multicolor palette for analytics (bar, pie, etc.): blue, green, orange, purple, teal, pink, indigo, amber */
+const CHART_COLORS = [
+  '#0052FF', '#10B981', '#F59E0B', '#8B5CF6',
+  '#06B6D4', '#EC4899', '#6366F1', '#EAB308'
+] as const;
+const CHART_BAR_COLORS = CHART_COLORS;
 
 /** Format number for tooltip display */
 function formatTooltipValue(value: unknown): string {
@@ -67,6 +72,45 @@ function formatAxisLabel(key: string): string {
   if (!key) return 'Category';
   const s = key.replace(/_/g, ' ');
   return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+}
+
+/** User-friendly label for a key (e.g. total_distance_km → Total distance (km), vehicle_no → Vehicle number) */
+function formatKeyForDisplay(key: string): string {
+  if (!key) return '';
+  const withSpaces = key.replace(/_/g, ' ');
+  const title = withSpaces.charAt(0).toUpperCase() + withSpaces.slice(1).toLowerCase();
+  if (key.toLowerCase().endsWith('_km')) return title.replace(/\s*km$/i, '') + ' (km)';
+  if (key.toLowerCase().endsWith('_id')) return title.replace(/\s*id$/i, '') + ' (ID)';
+  if (key.toLowerCase().endsWith('_no')) return title.replace(/\s*no$/i, '') + ' number';
+  return title;
+}
+
+/** Format a value for display (numbers with locale, etc.) */
+function formatValueForDisplay(value: unknown): string {
+  if (value == null) return '—';
+  if (typeof value === 'number') {
+    if (Number.isInteger(value)) return value.toLocaleString();
+    return value.toLocaleString(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 0 });
+  }
+  return String(value);
+}
+
+/**
+ * Format backend answer for user-friendly display when it contains Python-style dict(s).
+ * Returns structured summary + rows for neat alignment, or null to show raw answer.
+ */
+function formatAnswerForDisplay(answer: string): { summary: string; rows: { label: string; value: string }[] } | null {
+  if (!answer || typeof answer !== 'string') return null;
+  const parsed = parseAnswerToTable(answer);
+  if (!parsed || parsed.length === 0) return null;
+  const count = parsed.length;
+  const summary = count === 1 ? 'Found 1 result.' : `Found ${count} results.`;
+  const first = parsed[0] as Record<string, unknown>;
+  const rows: { label: string; value: string }[] = Object.keys(first).map((key) => ({
+    label: formatKeyForDisplay(key),
+    value: formatValueForDisplay(first[key])
+  }));
+  return { summary, rows };
 }
 
 /**
@@ -118,11 +162,18 @@ function parseAnswerToTable(answer: string): Record<string, unknown>[] | null {
   return out.length > 0 ? out : null;
 }
 
-/** Build a short user-friendly summary when we have parsed table (e.g. "Found 3 results.") */
-function friendlySummaryFromAnswer(answer: string, parsedCount: number): string {
-  const match = answer.trim().match(/\b(?:found\s+)?(\d+)\s*results?\b/i);
-  if (match) return `Found ${parsedCount} result${parsedCount === 1 ? '' : 's'}.`;
-  return `Showing ${parsedCount} result${parsedCount === 1 ? '' : 's'}.`;
+/**
+ * Parse answer string for a simple comma-separated list (e.g. "Found 3 results: abc, Battery, string").
+ * Used when backend returns output_type pie but no results array, so we can still render a pie chart.
+ */
+function parseAnswerToSimpleList(answer: string): string[] | null {
+  if (!answer || typeof answer !== 'string') return null;
+  const trimmed = answer.trim();
+  const match = trimmed.match(/(?:found\s+\d+\s*results?\s*:?\s*|results?\s*:?\s*)(.+)/i);
+  const rest = match ? match[1].trim() : trimmed;
+  if (!rest) return null;
+  const parts = rest.split(',').map((s) => s.trim()).filter(Boolean);
+  return parts.length > 0 ? parts : null;
 }
 
 /** Custom tooltip for bar/line charts: clear category + aligned metric rows when user hovers over a bar/point */
@@ -248,6 +299,7 @@ interface Message {
 
 interface QuickInsightsWorkspaceProps {
   onNavigate?: (page: string, params?: any) => void;
+  onBack?: () => void;
   selectedDbId?: string;
   metadataTableName?: string;
   sessionId?: string | null;
@@ -261,7 +313,7 @@ const WELCOME_MESSAGE: Message = {
   results: []
 };
 
-export function QuickInsightsWorkspace({ onNavigate, selectedDbId, metadataTableName, sessionId }: QuickInsightsWorkspaceProps = {}) {
+export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metadataTableName, sessionId }: QuickInsightsWorkspaceProps = {}) {
   const hasApiContext = Boolean(selectedDbId && metadataTableName);
   const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
 
@@ -298,13 +350,10 @@ export function QuickInsightsWorkspace({ onNavigate, selectedDbId, metadataTable
     if (hasApiContext && selectedDbId && metadataTableName) {
       try {
         const response = await quickInsightsApi.nlpQueryByDbId(selectedDbId, metadataTableName, question, sessionId ?? undefined);
-        let rawResults = response.results || [];
+        let rawResults = response.results ?? [];
         const parsedFromAnswer = rawResults.length === 0 && response.answer ? parseAnswerToTable(response.answer) : null;
         if (parsedFromAnswer && parsedFromAnswer.length > 0) rawResults = parsedFromAnswer;
-        const content =
-          parsedFromAnswer && parsedFromAnswer.length > 0
-            ? friendlySummaryFromAnswer(response.answer ?? '', rawResults.length)
-            : (response.answer ?? '');
+        const content = typeof response.answer === 'string' ? response.answer : '';
         const results: ResultCard[] = [];
         const keys0 = rawResults[0] ? Object.keys(rawResults[0]) : [];
         const xKey = response.x_axis || keys0[0] || '';
@@ -342,6 +391,47 @@ export function QuickInsightsWorkspace({ onNavigate, selectedDbId, metadataTable
             xKey,
             yKey
           });
+        } else if ((chartKind === 'pie' || chartKind === 'donut') && rawResults.length > 0 && keys0.length >= 1) {
+          const singleKey = keys0[0];
+          const secondKey = keys0.length > 1 ? keys0[1] : null;
+          const countKey = secondKey && (typeof (rawResults[0] as Record<string, unknown>)[secondKey] === 'number' || String((rawResults[0] as Record<string, unknown>)[secondKey]).match(/^\d+$/)) ? secondKey : null;
+          let pieData: { name: string; count: number }[];
+          if (countKey) {
+            pieData = (rawResults as Record<string, unknown>[]).map((row) => ({
+              name: String(row[singleKey] ?? ''),
+              count: Number(row[countKey]) || 0
+            }));
+          } else {
+            const agg = new Map<string, number>();
+            (rawResults as Record<string, unknown>[]).forEach((row) => {
+              const name = String(row[singleKey] ?? '');
+              agg.set(name, (agg.get(name) || 0) + 1);
+            });
+            pieData = Array.from(agg.entries()).map(([name, count]) => ({ name, count }));
+          }
+          results.push({
+            id: `result-${Date.now()}`,
+            type: 'chart',
+            title: 'Result',
+            chartType: chartKind,
+            data: pieData,
+            xKey: 'name',
+            yKey: 'count'
+          });
+        } else if ((chartKind === 'pie' || chartKind === 'donut') && rawResults.length === 0 && response.answer) {
+          const simpleList = parseAnswerToSimpleList(response.answer);
+          if (simpleList && simpleList.length > 0) {
+            const pieData = simpleList.map((name) => ({ name, count: 1 }));
+            results.push({
+              id: `result-${Date.now()}`,
+              type: 'chart',
+              title: 'Result',
+              chartType: chartKind,
+              data: pieData,
+              xKey: 'name',
+              yKey: 'count'
+            });
+          }
         } else if (rawResults.length > 0 && keys0.length === 1) {
           const singleKey = keys0[0];
           const chartData = (rawResults as Record<string, unknown>[]).map((row) => ({
@@ -411,7 +501,18 @@ export function QuickInsightsWorkspace({ onNavigate, selectedDbId, metadataTable
         {/* Header */}
         <div className="p-6 border-b border-[#E5E9F0]">
           <div className="flex items-center gap-3 mb-1">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#0052FF] to-[#00A3FF] flex items-center justify-center">
+            {onBack && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onBack}
+                className="h-8 w-8 p-0 shrink-0 text-[#6B7280] hover:text-[#0052FF] hover:bg-[#F0F4FF]"
+                title="Back to previous page"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </Button>
+            )}
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#0052FF] to-[#00A3FF] flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4 text-white" />
             </div>
             <h2 className="text-sm font-bold text-[#111827]">Quick Insights</h2>
@@ -536,9 +637,31 @@ export function QuickInsightsWorkspace({ onNavigate, selectedDbId, metadataTable
                           </div>
                           <div className="flex-1">
                             <Card className="p-4 bg-white border-[#E5E9F0]">
-                              <p className="text-sm text-[#374151] leading-relaxed">
-                                {message.content}
-                              </p>
+                              {(() => {
+                                const formatted = formatAnswerForDisplay(message.content);
+                                if (formatted) {
+                                  return (
+                                    <div className="space-y-3">
+                                      <p className="text-sm font-medium text-[#111827]">
+                                        {formatted.summary}
+                                      </p>
+                                      <dl className="grid gap-2 sm:grid-cols-1">
+                                        {formatted.rows.map(({ label, value }, i) => (
+                                          <div key={i} className="flex flex-wrap items-baseline gap-2 py-1.5 border-b border-[#F3F4F6] last:border-0">
+                                            <dt className="text-xs font-medium text-[#6B7280] min-w-[8rem]">{label}</dt>
+                                            <dd className="text-sm text-[#111827] font-medium">{value}</dd>
+                                          </div>
+                                        ))}
+                                      </dl>
+                                    </div>
+                                  );
+                                }
+                                return (
+                                  <p className="text-sm text-[#374151] leading-relaxed whitespace-pre-line">
+                                    {message.content}
+                                  </p>
+                                );
+                              })()}
                             </Card>
                             <div className="text-xs text-[#9CA3AF] mt-2">
                               {message.timestamp.toLocaleTimeString('en-US', { 
@@ -844,6 +967,7 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
       }
       if (kind === 'pie' || kind === 'donut') {
         const pieData = (result.data as { name: string; count: number }[] | undefined) ?? [];
+        const total = pieData.reduce((s, d) => s + d.count, 0);
         return (
           <PieChart>
             <Pie
@@ -861,7 +985,11 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
                 <Cell key={idx} fill={barColors[idx % barColors.length]} />
               ))}
             </Pie>
-            <Tooltip {...tooltipProps} formatter={(v: number) => [v, '']} />
+            <Tooltip
+              contentStyle={tooltipProps.contentStyle}
+              formatter={(value: number) => [total ? `${value} (${((value / total) * 100).toFixed(0)}%)` : value, 'Count']}
+              labelFormatter={(name) => name}
+            />
             <Legend iconType="circle" />
           </PieChart>
         );

@@ -39,6 +39,7 @@ export interface TableColumn {
   name: string;
   data_type: string;
   nullable: boolean;
+  description?: string | null;
 }
 
 export interface ForeignKey {
@@ -216,7 +217,48 @@ export const quickInsightsApi = {
       const text = await response.text();
       throw new Error(text || `HTTP ${response.status}: ${response.statusText}`);
     }
-    return parseJsonSafe<MetadataExtractResponse>(response);
+    const raw = await parseJsonSafe<Record<string, unknown>>(response);
+    const tablesRaw = raw.tables as Array<Record<string, unknown>> | undefined;
+    const tablesList = Array.isArray(tablesRaw) ? tablesRaw : [];
+    const tables = tablesList.map((t: Record<string, unknown>) => {
+      const cols = t.columns as Array<Record<string, unknown>> | undefined;
+      const fks = t.foreign_keys as Array<Record<string, unknown>> | undefined;
+      return {
+        table_name: t.table_name as string,
+        relationship_status: t.relationship_status as string | undefined,
+        primary_key: t.primary_key as string[],
+        columns: Array.isArray(cols)
+          ? cols.map((c: Record<string, unknown>) => ({
+              name: c.name as string,
+              data_type: c.data_type as string,
+              nullable: c.nullable as boolean,
+              description: c.description as string | null | undefined,
+            }))
+          : [],
+        foreign_keys: Array.isArray(fks)
+          ? fks.map((fk: Record<string, unknown>) => {
+              const ref = fk.references as Record<string, unknown>;
+              return {
+                column: fk.column as string,
+                references: {
+                  table: ref?.table as string,
+                  column: ref?.column as string,
+                },
+              };
+            })
+          : [],
+      };
+    });
+    return {
+      metadata_table_name: raw.metadata_table_name as string,
+      db_type: raw.db_type as string,
+      metadata_scope: raw.metadata_scope as string | undefined,
+      tables_selected_by_user: raw.tables_selected_by_user as boolean | undefined,
+      join_policy: raw.join_policy as MetadataExtractResponse['join_policy'],
+      tables,
+      status: raw.status as string,
+      created_at: raw.created_at as string,
+    };
   },
 
   async nlpQueryByDbId(
@@ -237,31 +279,26 @@ export const quickInsightsApi = {
       throw new Error(text || `HTTP ${response.status}: ${response.statusText}`);
     }
     const raw = await parseJsonSafe<Record<string, unknown>>(response);
-    const answer = (raw.answer as string) ?? '';
-    const xAxis = (raw.x_axis as string) ?? null;
-    const yAxis = (raw.y_axis as string) ?? null;
-    const outputType =
-      (raw.output_type as string) ??
-      (raw.chart_type as string) ??
-      (raw.visualization_type as string) ??
-      (raw.chartType as string) ??
-      '';
+    const answer = typeof raw.answer === 'string' ? raw.answer : '';
+    const xAxis = typeof raw.x_axis === 'string' ? raw.x_axis : null;
+    const yAxis = typeof raw.y_axis === 'string' ? raw.y_axis : null;
+    const outputType = typeof raw.output_type === 'string' ? raw.output_type : (typeof (raw.chart_type ?? raw.visualization_type ?? raw.chartType) === 'string' ? String(raw.chart_type ?? raw.visualization_type ?? raw.chartType) : '');
     const rawResults = raw.results ?? raw.data ?? raw.rows;
     const results: Record<string, unknown>[] | undefined =
       Array.isArray(rawResults) && rawResults.length > 0
         ? (rawResults as Record<string, unknown>[])
         : undefined;
     return {
-      status: (raw.status as string) ?? '',
-      sql: (raw.sql as string) ?? '',
+      status: typeof raw.status === 'string' ? raw.status : '',
+      sql: typeof raw.sql === 'string' ? raw.sql : '',
       output_type: outputType,
-      db_type: (raw.db_type as string) ?? '',
+      db_type: typeof raw.db_type === 'string' ? raw.db_type : '',
       answer,
       x_axis: xAxis,
       y_axis: yAxis,
       success: raw.status === 'success',
       results,
-      query: (raw.sql as string) ?? '',
+      query: typeof raw.sql === 'string' ? raw.sql : '',
     };
   },
 
@@ -277,7 +314,20 @@ export const quickInsightsApi = {
       const text = await response.text();
       throw new Error(text || `HTTP ${response.status}: ${response.statusText}`);
     }
-    return parseJsonSafe<MetadataColumnItem[]>(response);
+    const raw = await parseJsonSafe<unknown>(response);
+    const arr = Array.isArray(raw) ? raw : [];
+    return arr.map((item: Record<string, unknown>) => {
+      const columns = item.columns as Array<Record<string, unknown>> | undefined;
+      return {
+        table_name: item.table_name as string,
+        columns: Array.isArray(columns)
+          ? columns.map((c: Record<string, unknown>) => ({
+              column_name: c.column_name as string,
+              description: c.description as string,
+            }))
+          : ([] as MetadataColumnItem['columns']),
+      };
+    });
   },
 
   async updateColumnDescription(payload: UpdateColumnDescriptionPayload, sessionId?: string | null): Promise<UpdateColumnDescriptionResponse> {
@@ -307,7 +357,7 @@ export const quickInsightsApi = {
 
   async getSampleData(payload: SampleDataRequest, sessionId?: string | null): Promise<SampleDataRow[]> {
     const tableNames = Array.isArray(payload.table_names) ? payload.table_names : [payload.table_names];
-    const body = {
+    const body: Record<string, unknown> = {
       db_id: payload.db_id,
       table_names: tableNames.length === 1 ? tableNames[0] : tableNames.join(','),
       limit: payload.limit ?? 4,
@@ -326,13 +376,13 @@ export const quickInsightsApi = {
       const text = await response.text();
       throw new Error(text || `HTTP ${response.status}: ${response.statusText}`);
     }
-    const raw = await parseJsonSafe<Array<Record<string, unknown>>>(response);
+    const raw = await parseJsonSafe<unknown>(response);
     const list = Array.isArray(raw) ? raw : [];
-    return list.map((row) => ({
-      table_name: (row.table_name as string) ?? '',
-      rows: Array.isArray(row.rows) ? (row.rows as Record<string, unknown>[]) : [],
-      row_count: typeof row.row_count === 'number' ? row.row_count : 0,
-      db_id: row.db_id != null ? (row.db_id as string | null) : undefined,
+    return list.map((item: Record<string, unknown>) => ({
+      table_name: item.table_name as string,
+      rows: item.rows as Record<string, unknown>[],
+      row_count: item.row_count as number,
+      db_id: item.db_id as string | null | undefined,
     }));
   },
 
