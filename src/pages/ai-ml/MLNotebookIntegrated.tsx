@@ -1725,7 +1725,7 @@ export function MLNotebookIntegrated() {
               variant="outline"
               onClick={handleResetSession}
               disabled={loading}
-              className="h-9 border-[#2a3441] hover:bg-[#1a2840]"
+              className="h-9 border-[#2a3441] bg-background text-foreground hover:bg-background hover:text-foreground"
             >
               Reset Session
             </Button>
@@ -1734,7 +1734,7 @@ export function MLNotebookIntegrated() {
               variant="outline"
               onClick={handleCreateSession}
               disabled={loading}
-              className="h-9 border-[#2a3441] hover:bg-[#1a2840]"
+              className="h-9 border-[#2a3441] bg-background text-foreground hover:bg-background hover:text-foreground"
             >
               Create Session
             </Button>
@@ -1743,7 +1743,7 @@ export function MLNotebookIntegrated() {
               variant="outline"
               onClick={handleUploadClick}
               disabled={loading}
-              className="h-9 border-[#2a3441] hover:bg-[#1a2840]"
+              className="h-9 border-[#2a3441] bg-background text-foreground hover:bg-background hover:text-foreground"
             >
               Upload File
             </Button>
@@ -1752,7 +1752,7 @@ export function MLNotebookIntegrated() {
               variant="outline"
               onClick={handleSaveNotebook}
               disabled={loading}
-              className="h-9 border-[#2a3441] hover:bg-[#1a2840]"
+              className="h-9 border-[#2a3441] bg-background text-foreground hover:bg-background hover:text-foreground"
             >
               <Save className="w-4 h-4 mr-2" />
               Save

@@ -509,9 +509,9 @@ export function NotebookCell({
                     {onInputSubmit && (
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant="secondary"
                         onClick={handleInputSubmit}
-                        className="h-7 px-2 border-[#2a3441] text-gray-200 hover:bg-[#1a2840]"
+                        className="h-7 px-2 bg-[#1a2840] text-gray-200 border border-[#2a3441] hover:bg-[#22314a]"
                       >
                         Send
                       </Button>
