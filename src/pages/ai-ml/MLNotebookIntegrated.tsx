@@ -45,6 +45,8 @@ export function MLNotebookIntegrated() {
   const [editingNotebookTitle, setEditingNotebookTitle] = useState('');
   const notebookTitleInputRefs = useRef<Map<number | string, HTMLInputElement>>(new Map());
 
+  const sanitizeNotebookTitleInput = (value: string) => value.replace(/[^A-Za-z ]/g, '');
+
   const handleDownloadFile = async (file: any, e?: React.MouseEvent) => {
     // Prevent event propagation if event is provided
     if (e) {
@@ -236,6 +238,214 @@ export function MLNotebookIntegrated() {
     }
   };
 
+  const parseNotebookExecutionResponse = (response: any) => {
+    const outputText =
+      response?.output !== undefined && response?.output !== null
+        ? String(response.output)
+        : response?.result !== undefined && response?.result !== null
+          ? String(response.result)
+          : response?.stdout !== undefined && response?.stdout !== null
+            ? String(response.stdout)
+            : response?.data?.output !== undefined && response?.data?.output !== null
+              ? String(response.data.output)
+              : response?.data?.result !== undefined && response?.data?.result !== null
+                ? String(response.data.result)
+                : response?.data?.stdout !== undefined && response?.data?.stdout !== null
+                  ? String(response.data.stdout)
+                  : '';
+
+    const errorText =
+      response?.error !== undefined && response?.error !== null
+        ? String(response.error)
+        : response?.stderr !== undefined && response?.stderr !== null
+          ? String(response.stderr)
+          : '';
+
+    const extractInputRequest = (text?: string) => {
+      if (!text) return null;
+      const lines = text.split('\n');
+      const line = lines.find((l) => l.trim().startsWith('INPUT_REQUIRED:'));
+      if (!line) return null;
+      const raw = line.trim().slice('INPUT_REQUIRED:'.length);
+      const firstColon = raw.indexOf(':');
+      if (firstColon === -1) {
+        const idOnly = raw.trim();
+        return idOnly ? { id: idOnly, prompt: '' } : null;
+      }
+      const id = raw.slice(0, firstColon).trim();
+      const prompt = raw.slice(firstColon + 1).trim();
+      if (!id) return null;
+      return { id, prompt };
+    };
+
+    const status =
+      response?.status ||
+      response?.data?.status ||
+      response?.result?.status ||
+      '';
+
+    const parsedInput =
+      response?.input_id ||
+      response?.prompt ||
+      response?.data?.input_id ||
+      response?.data?.prompt
+        ? {
+            id: response?.input_id || response?.data?.input_id,
+            prompt: response?.prompt || response?.data?.prompt || '',
+          }
+        : extractInputRequest(outputText);
+
+    const inputRequestId =
+      response?.input_id ??
+      response?.inputId ??
+      response?.data?.input_id ??
+      response?.data?.inputId ??
+      response?.result?.input_id ??
+      response?.result?.inputId ??
+      response?.prompt?.input_id ??
+      response?.prompt?.inputId ??
+      response?.input?.id ??
+      response?.input?.input_id ??
+      parsedInput?.id ??
+      null;
+
+    let finalOutput = '';
+
+    if (parsedInput?.id) {
+      finalOutput = parsedInput.prompt || 'Input required';
+    } else if (errorText && errorText.trim().length > 0) {
+      finalOutput = `Error: ${errorText}`;
+      if (outputText && outputText.length > 0) {
+        finalOutput += `\n\nOutput:\n${outputText}`;
+      }
+    } else if (
+      outputText !== undefined &&
+      outputText !== null &&
+      outputText !== ''
+    ) {
+      finalOutput = outputText;
+    } else if (inputRequestId || status === 'input_required') {
+      finalOutput = 'Input required';
+    } else if (status === 'completed' && outputText === '') {
+      finalOutput = '';
+    } else {
+      finalOutput = 'No output';
+    }
+
+    const executionTime =
+      response?.execution_time ||
+      response?.executionTime ||
+      response?.data?.execution_time ||
+      0;
+
+    const images = response?.images || response?.data?.images || [];
+    const imageData = images.map((img: any) => ({
+      type: img.type || 'image/png',
+      data: img.data || '',
+      width: img.width,
+      height: img.height,
+    }));
+
+    return {
+      finalOutput,
+      executionTime,
+      imageData,
+      inputRequestId,
+      status,
+      outputText,
+    };
+  };
+
+  const extractCellsArray = (responseObj: any): any[] => {
+    if (!responseObj || typeof responseObj !== 'object') return [];
+    if (Array.isArray(responseObj.cells)) return responseObj.cells;
+    if (Array.isArray(responseObj.data)) return responseObj.data;
+    if (Array.isArray(responseObj.data?.cells)) return responseObj.data.cells;
+    if (Array.isArray(responseObj.notebook?.cells)) return responseObj.notebook.cells;
+    return [];
+  };
+
+  const extractCellOutput = (cellData: any) => {
+    const outputText =
+      cellData?.output !== undefined && cellData?.output !== null
+        ? String(cellData.output)
+        : cellData?.result !== undefined && cellData?.result !== null
+          ? String(cellData.result)
+          : cellData?.stdout !== undefined && cellData?.stdout !== null
+            ? String(cellData.stdout)
+            : '';
+
+    const executionTime =
+      cellData?.execution_time || cellData?.executionTime || 0;
+
+    const images = cellData?.images || cellData?.apiResponse?.images || [];
+    const imageData = images.length > 0 ? images.map((img: any) => ({
+      type: img.type || 'image/png',
+      data: img.data || '',
+      width: img.width,
+      height: img.height,
+    })) : undefined;
+
+    return { outputText, executionTime, imageData };
+  };
+
+  const refreshCellOutputFromServer = async (
+    sessionId: string,
+    cellId: string,
+    backendCellId?: string | number,
+    attempts: number = 3
+  ) => {
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        const response = await mlNotebookApi.getNotebook(sessionId);
+        const cellsData = extractCellsArray(response);
+        const targetId = backendCellId ?? cellId;
+        const serverCell = cellsData.find(
+          (c: any) =>
+            String(c.id || c.cell_id) === String(targetId)
+        );
+        if (!serverCell) {
+          if (attempt < attempts - 1) {
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            continue;
+          }
+          return;
+        }
+
+        const { outputText, executionTime, imageData } =
+          extractCellOutput(serverCell);
+
+        if (outputText === '' && (!imageData || imageData.length === 0)) {
+          if (attempt < attempts - 1) {
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            continue;
+          }
+          return;
+        }
+
+        setCells((prev) =>
+          prev.map((c) =>
+            String(c.id) === String(cellId)
+              ? {
+                  ...c,
+                  output: outputText || c.output,
+                  executionTime: executionTime || c.executionTime,
+                  images: imageData ?? c.images,
+                }
+              : c,
+          ),
+        );
+        return;
+      } catch {
+        if (attempt < attempts - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          continue;
+        }
+        return;
+      }
+    }
+  };
+
   const handleRunCell = async (cellId: string) => {
     const cell = cells.find((c) => String(c.id) === String(cellId));
     if (!cell) {
@@ -257,58 +467,11 @@ export function MLNotebookIntegrated() {
       const response = await mlNotebookApi.runCell(
         sessionId,
         Number(cellId) || cellId,
-        cell.source || '',
-        cell.inputValue
+        cell.source || ''
       );
 
-      // Update cell with output from API response
-      // The API returns: { execution_id, output, error, status }
-      // Extract output and error from response - check response.output first (most common)
-      const outputText = response.output !== undefined && response.output !== null 
-        ? String(response.output) 
-        : (response as any).result !== undefined && (response as any).result !== null
-        ? String((response as any).result)
-        : (response as any).stdout !== undefined && (response as any).stdout !== null
-        ? String((response as any).stdout)
-        : '';
-      
-      const errorText = response.error !== undefined && response.error !== null
-        ? String(response.error)
-        : (response as any).stderr !== undefined && (response as any).stderr !== null
-        ? String((response as any).stderr)
-        : '';
-      
-      // Determine final output to display
-      // The API response has output and error fields directly
-      // Priority: error (if exists and not empty) > output (if exists) > "No output"
-      let finalOutput = '';
-      
-      if (errorText && errorText.trim().length > 0) {
-        // Error is present and not just whitespace
-        finalOutput = `Error: ${errorText}`;
-        if (outputText && outputText.length > 0) {
-          finalOutput += `\n\nOutput:\n${outputText}`;
-        }
-      } else if (outputText !== undefined && outputText !== null && outputText !== '') {
-        // Output exists - use it directly (even if it's just whitespace or newlines)
-        // This is the key fix: check for undefined/null/empty string, not just length
-        finalOutput = outputText;
-      } else {
-        // No output or error at all
-        finalOutput = 'No output';
-      }
-
-      // Extract execution time if available
-      const executionTime = response.execution_time || response.executionTime || response.data?.execution_time || 0;
-
-      // Extract image data from response if available
-      const images = (response as any).images || [];
-      const imageData = images.map((img: any) => ({
-        type: img.type || 'image/png',
-        data: img.data || '',
-        width: img.width,
-        height: img.height,
-      }));
+      const { finalOutput, executionTime, imageData, inputRequestId, status, outputText } =
+        parseNotebookExecutionResponse(response);
 
       // Update cell with output - ensure we preserve the full output
       setCells((prev) =>
@@ -316,16 +479,26 @@ export function MLNotebookIntegrated() {
           String(c.id) === String(cellId)
             ? {
                 ...c,
-                output: finalOutput, // This will be displayed in NotebookCell
+                output: finalOutput === '' ? c.output : finalOutput, // avoid wiping output
                 executionTime: executionTime,
                 // Store full API response for debugging/display
                 apiResponse: response,
                 // Store image data for display
                 images: imageData.length > 0 ? imageData : undefined,
+                inputRequestId: inputRequestId || undefined,
               }
             : c,
         ),
       );
+
+      const hasOutput =
+        (outputText && outputText.trim().length > 0) ||
+        (imageData && imageData.length > 0);
+
+      if (!hasOutput && (!inputRequestId || status === 'completed')) {
+        const backendId = cell.backendCellId ?? cellId;
+        await refreshCellOutputFromServer(sessionId, String(cellId), backendId);
+      }
 
       // Update notebook timestamp
       if (response.updated_at) {
@@ -341,6 +514,127 @@ export function MLNotebookIntegrated() {
       const errorMessage = error?.message || 'Error running cell. See console for details.';
       
       // Store error in cell for display
+      setCells((prev) =>
+        prev.map((c) =>
+          String(c.id) === String(cellId)
+            ? {
+                ...c,
+                output: `Error: ${errorMessage}`,
+                apiResponse: { success: false, error: errorMessage },
+              }
+            : c,
+        ),
+      );
+    } finally {
+      setRunningCellId(null);
+      setLoading(false);
+    }
+  };
+
+  const normalizeUserInputs = (raw: string) => {
+    return raw
+      .split(/[\n,]+/)
+      .map((part) => {
+        const trimmed = part.trim();
+        if (!trimmed) return '';
+        const eqIndex = trimmed.indexOf('=');
+        return eqIndex >= 0 ? trimmed.slice(eqIndex + 1).trim() : trimmed;
+      })
+      .filter((value) => value.length > 0);
+  };
+
+  const handleProvideInput = async (cellId: string, userInput: string) => {
+    const cell = cells.find((c) => String(c.id) === String(cellId));
+    if (!cell || !cell.inputRequestId) {
+      return;
+    }
+
+    const normalizedInputs = normalizeUserInputs(userInput);
+    if (normalizedInputs.length === 0) {
+      return;
+    }
+
+    const [firstInput, ...remainingInputs] = normalizedInputs;
+
+    setRunningCellId(cellId);
+    setLoading(true);
+
+    try {
+      const notebookSession = await getOrCreateSession();
+      const sessionId = notebookSession.session_id || currentSessionId;
+
+      if (!sessionId) {
+        throw new Error('No active session');
+      }
+
+      let currentInputId = String(cell.inputRequestId);
+      let currentValue = firstInput;
+      let pendingQueue = [...remainingInputs];
+
+      while (currentInputId && currentValue !== undefined) {
+        const response = await mlNotebookApi.provideInput(
+          sessionId,
+          currentInputId,
+          currentValue
+        );
+
+        const {
+          finalOutput,
+          executionTime,
+          imageData,
+          inputRequestId,
+          status,
+          outputText,
+        } = parseNotebookExecutionResponse(response);
+
+        setCells((prev) =>
+          prev.map((c) =>
+            String(c.id) === String(cellId)
+              ? {
+                  ...c,
+                  output: finalOutput === '' ? c.output : finalOutput,
+                  executionTime: executionTime,
+                  apiResponse: response,
+                  images: imageData.length > 0 ? imageData : undefined,
+                  inputRequestId: inputRequestId || undefined,
+                  inputValue: inputRequestId ? c.inputValue : '',
+                  inputQueue: pendingQueue,
+                }
+              : c,
+          ),
+        );
+
+        if (response.updated_at) {
+          setNotebooks((prev) =>
+            prev.map((n) =>
+              n.session_id === sessionId
+                ? { ...n, updated_at: response.updated_at }
+                : n,
+            ),
+          );
+        }
+
+        const hasOutput =
+          (outputText && outputText.trim().length > 0) ||
+          (imageData && imageData.length > 0);
+
+        if (!hasOutput && (!inputRequestId || status === 'completed')) {
+          const backendId = cell.backendCellId ?? cellId;
+          await refreshCellOutputFromServer(sessionId, String(cellId), backendId);
+        }
+
+        if (inputRequestId && pendingQueue.length > 0) {
+          currentInputId = String(inputRequestId);
+          currentValue = pendingQueue.shift() as string;
+          continue;
+        }
+
+        break;
+      }
+    } catch (error: any) {
+      const errorMessage =
+        error?.message || 'Error providing input. See console for details.';
+
       setCells((prev) =>
         prev.map((c) =>
           String(c.id) === String(cellId)
@@ -702,7 +996,7 @@ export function MLNotebookIntegrated() {
   const handleStartEditNotebook = (notebook: NotebookItem, e: React.MouseEvent) => {
     e.stopPropagation(); // Prevent triggering notebook load
     setEditingNotebookId(notebook.id);
-    setEditingNotebookTitle(notebook.title || 'Notebook');
+    setEditingNotebookTitle(sanitizeNotebookTitleInput(notebook.title || 'Notebook'));
     setTimeout(() => {
       const input = notebookTitleInputRefs.current.get(notebook.id);
       if (input) {
@@ -718,7 +1012,7 @@ export function MLNotebookIntegrated() {
       return;
     }
 
-    const title = editingNotebookTitle.trim();
+    const title = sanitizeNotebookTitleInput(editingNotebookTitle).trim();
     const sessionId = notebook.session_id;
 
     if (!sessionId) {
@@ -883,6 +1177,8 @@ export function MLNotebookIntegrated() {
           apiResponse: cell, // Store full API response
           // Preserve any additional metadata
           inputValue: cell.inputValue,
+          inputRequestId:
+            cell.inputRequestId || cell.input_id || cell.inputId || undefined,
           images: imageData, // Restore saved images
         };
       });
@@ -954,6 +1250,8 @@ export function MLNotebookIntegrated() {
           executionTime: cell.execution_time || cell.executionTime || 0,
           apiResponse: cell,
           inputValue: cell.inputValue,
+          inputRequestId:
+            cell.inputRequestId || cell.input_id || cell.inputId || undefined,
         }));
 
         setCells(mappedCells);
@@ -1109,7 +1407,7 @@ export function MLNotebookIntegrated() {
                                   }
                                 }}
                                 value={editingNotebookTitle}
-                                onChange={(e) => setEditingNotebookTitle(e.target.value)}
+                                onChange={(e) => setEditingNotebookTitle(sanitizeNotebookTitleInput(e.target.value))}
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') {
                                     handleSaveNotebookTitle(notebook);
@@ -1497,6 +1795,8 @@ export function MLNotebookIntegrated() {
                     onRun={() => handleRunCell(String(cell.id))}
                     isRunning={runningCellId === cell.id}
                     inputValue={cell.inputValue}
+                    inputRequestId={cell.inputRequestId}
+                    showInput={Boolean(cell.inputRequestId)}
                     images={cell.images}
                     onInputChange={(value) =>
                       setCells((prev) =>
@@ -1504,6 +1804,9 @@ export function MLNotebookIntegrated() {
                           c.id === cell.id ? { ...c, inputValue: value } : c,
                         ),
                       )
+                    }
+                    onInputSubmit={(value) =>
+                      handleProvideInput(String(cell.id), value)
                     }
                     onContentChange={(content) =>
                       handleUpdateCellContent(cell.id, content)
