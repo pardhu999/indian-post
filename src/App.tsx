@@ -303,6 +303,7 @@ function DbManagerRoute() {
               dbTypeId={searchParams.get('dbTypeId') || undefined}
               host={searchParams.get('host') || undefined}
               port={searchParams.get('port') || undefined}
+              session_id={searchParams.get('session_id') || undefined}
             />
           </PageWrapper>
         </MainLayout>
@@ -325,6 +326,7 @@ function TableViewerRoute() {
               connectionName={searchParams.get('connectionName') || undefined}
               dbType={searchParams.get('dbType') || undefined}
               tableName={searchParams.get('tableName') || undefined}
+              session_id={searchParams.get('session_id') || undefined}
             />
           </PageWrapper>
         </MainLayout>

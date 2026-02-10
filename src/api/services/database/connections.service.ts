@@ -24,6 +24,8 @@ const DATABASE_ENDPOINTS = {
   OBJECTS: (id: string) => `/api/database/databases/${id}/hierarchy`,
   /** Get table details (columns, ddl, indexes, constraints) via query param */
   TABLE_DETAILS_BASE: (id: string) => `/api/database/databases/${id}/object-details`,
+  /** Get connection details (host, port, credentials, etc.) */
+  CONNECTION_DETAILS: (id: string) => `/api/database/databases/${id}/connection`,
 };
 
 /**
@@ -145,26 +147,28 @@ const databaseClient = {
 
 /**
  * Normalised database connection model for the frontend.
- * Backend response (GET /api/v1/database/databases) looks like:
+ * Backend response (GET /api/database/databases?session_id=...) looks like:
  * {
  *   "databases": [
- *     { "dbId": "db_2214ac", "dbType": "mysql", "displayName": "Mysql - qaid_db", "status": "connected" }
+ *     { "dbId": "db_16c564", "dbType": "postgresql", "displayName": "Postgresql - swm_vehicle_db", "status": "connected", "session_id": "pg_sess" }
  *   ]
  * }
  */
 export interface DatabaseConnection {
-  /** Unique connection ID (UUID) */
+  /** Unique connection ID */
   id: string;
-  /** Human-readable connection name, e.g. "postgresql Connection" */
+  /** Human-readable connection name */
   name: string;
   /** Backend database type identifier, e.g. "postgresql" */
   db_type: string;
-  /** Connection status, e.g. "active" */
+  /** Connection status, e.g. "connected" */
   status: string;
+  /** Session ID returned by backend; required for subsequent API calls */
+  session_id?: string;
 }
 
 /**
- * Raw list response from backend
+ * Raw list response from backend GET /api/database/databases
  */
 interface DatabasesListResponse {
   databases: Array<{
@@ -172,6 +176,7 @@ interface DatabasesListResponse {
     dbType: string;
     displayName: string;
     status: string;
+    session_id?: string;
   }>;
 }
 
@@ -224,17 +229,31 @@ export interface CreateConnectionRequest {
   datacenter?: string;
   account?: string;
   role?: string;
+  schema?: string;
+  warehouse?: string;
+  credentials_json?: string;
+  core?: string;
+  base_url?: string;
+  protocol?: string;
+  cloud_id?: string;
+  api_key?: string;
+  scheme?: string;
+  connection_url?: string;
+  srv?: boolean;
+  query?: string;
+  params?: Record<string, unknown>;
   collection?: string;
 }
 
 /**
- * Response from POST /api/v1/database/connect
+ * Response from POST /api/database/connect
  * Matches the backend response 1:1.
  */
 export interface CreateConnectionResponse {
   message: string;
   success: boolean;
   dbId: string;
+  session_id?: string;
 }
 
 /**
@@ -308,12 +327,12 @@ interface RawHierarchyResponse {
 }
 
 /**
- * Table details from
- * GET /api/v1/database/databases/{id}/object-details?table_name=...
+ * Table details from GET /api/database/databases/{id}/object-details?table_name=...&session_id=...
  */
 export interface TableDetailsResponse {
   db_type: string;
   database: string;
+  schema?: string;
   table_name: string;
   columns: Array<{
     name: string;
@@ -322,11 +341,39 @@ export interface TableDetailsResponse {
     default: string | null;
     constraints: string[];
   }>;
-  indexes: any[];
-  constraints: any[];
+  constraints: Array<{
+    name: string;
+    type: string;
+    columns: string[];
+  }>;
+  indexes: Array<{
+    name: string;
+    columns: string[];
+    type: string;
+    unique: boolean;
+  }>;
   ddl: {
     create_table: string;
   };
+}
+
+/**
+ * Connection details from GET /api/database/databases/{id}/connection?session_id=...
+ */
+export interface ConnectionDetailsResponse {
+  db_id: string;
+  db_type: string;
+  host?: string;
+  port?: number;
+  database?: string;
+  username?: string;
+  password?: string;
+  ssl?: boolean;
+}
+
+/** Options for database API calls that require session context */
+export interface DatabaseSessionOptions {
+  session_id?: string;
 }
 
 /**
@@ -334,32 +381,37 @@ export interface TableDetailsResponse {
  */
 export const connectionsService = {
   /**
-   * Get all database connections
+   * Get all database connections for the given session.
    */
-  async getAll(): Promise<DatabaseConnection[]> {
+  async getAll(options?: DatabaseSessionOptions): Promise<DatabaseConnection[]> {
+    const params = options?.session_id ? { session_id: options.session_id } : undefined;
     const response = await databaseClient.get<DatabasesListResponse>(
-      DATABASE_ENDPOINTS.CONNECTIONS
+      DATABASE_ENDPOINTS.CONNECTIONS,
+      { params }
     );
     return response.data.databases.map((db) => ({
       id: db.dbId,
       name: db.displayName,
       db_type: db.dbType,
       status: db.status,
+      session_id: db.session_id,
     }));
   },
 
   /**
-   * Get connection by ID (summary)
+   * Get connection by ID (summary).
    */
-  async getById(id: IdParam): Promise<DatabaseConnection> {
+  async getById(id: IdParam, options?: DatabaseSessionOptions): Promise<DatabaseConnection> {
+    const params = options?.session_id ? { session_id: options.session_id } : undefined;
     const response = await databaseClient.get<DatabaseConnection>(
-      DATABASE_ENDPOINTS.GET_CONNECTION(String(id))
+      DATABASE_ENDPOINTS.GET_CONNECTION(String(id)),
+      { params }
     );
     return response.data;
   },
 
   /**
-   * Create/connect a new database
+   * Create/connect a new database.
    */
   async create(data: CreateConnectionRequest): Promise<CreateConnectionResponse> {
     const response = await databaseClient.post<CreateConnectionResponse>(
@@ -370,23 +422,43 @@ export const connectionsService = {
   },
 
   /**
-   * Delete connection
+   * Delete connection.
    */
-  async delete(id: IdParam): Promise<void> {
-    await databaseClient.delete(DATABASE_ENDPOINTS.DELETE_CONNECTION(String(id)));
+  async delete(id: IdParam, options?: DatabaseSessionOptions): Promise<void> {
+    const params = options?.session_id ? { session_id: options.session_id } : undefined;
+    await databaseClient.delete(DATABASE_ENDPOINTS.DELETE_CONNECTION(String(id)), { params });
   },
 
   /**
-   * Get database objects (schemas, tables, etc.)
+   * Get connection details (host, port, credentials, ssl).
    */
-  async getObjects(id: IdParam): Promise<DatabaseObjectsResponse> {
+  async getConnectionDetails(
+    id: IdParam,
+    options?: DatabaseSessionOptions
+  ): Promise<ConnectionDetailsResponse> {
+    const params = options?.session_id ? { session_id: options.session_id } : undefined;
+    const response = await databaseClient.get<ConnectionDetailsResponse>(
+      DATABASE_ENDPOINTS.CONNECTION_DETAILS(String(id)),
+      { params }
+    );
+    return response.data;
+  },
+
+  /**
+   * Get database objects (schemas, tables, etc.) from backend hierarchy response.
+   */
+  async getObjects(
+    id: IdParam,
+    options?: DatabaseSessionOptions
+  ): Promise<DatabaseObjectsResponse> {
+    const params = options?.session_id ? { session_id: options.session_id } : undefined;
     const response = await databaseClient.get<RawHierarchyResponse>(
-      DATABASE_ENDPOINTS.OBJECTS(String(id))
+      DATABASE_ENDPOINTS.OBJECTS(String(id)),
+      { params }
     );
 
     const raw = response.data;
 
-    // Normalise schemas: prefer new `schemas` shape, fallback to flat lists.
     let schemas: {
       [schemaName: string]: {
         tables: string[];
@@ -405,16 +477,6 @@ export const connectionsService = {
           triggers: s.triggers ?? [],
         };
       });
-    } else {
-      // Backward-compatible: treat top-level arrays as a single `public` schema
-      schemas = {
-        public: {
-          tables: raw.tables ?? [],
-          views: raw.views ?? [],
-          functions: raw.functions ?? [],
-          triggers: raw.triggers ?? [],
-        },
-      };
     }
 
     // Compute totals across all schemas
@@ -448,16 +510,18 @@ export const connectionsService = {
   },
 
   /**
-   * Get table details (columns, ddl, etc.)
+   * Get table details (columns, ddl, indexes, constraints).
    */
-  async getTableDetails(id: IdParam, table: string): Promise<TableDetailsResponse> {
+  async getTableDetails(
+    id: IdParam,
+    table: string,
+    options?: DatabaseSessionOptions
+  ): Promise<TableDetailsResponse> {
+    const params: Record<string, string> = { table_name: table };
+    if (options?.session_id) params.session_id = options.session_id;
     const response = await databaseClient.get<TableDetailsResponse>(
       DATABASE_ENDPOINTS.TABLE_DETAILS_BASE(String(id)),
-      {
-        params: {
-          table_name: table,
-        },
-      }
+      { params }
     );
     return response.data;
   },
