@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
+import { Switch } from '../../components/ui/switch';
 import { CreateConnectionRequest } from '../../api/services/database/connections.service';
 import { quickInsightsApi, type ConnectDatabaseRequest } from '../../api/analytics/quickInsightsApi';
 import { DATABASE_SOURCES, FILE_UPLOAD_SOURCE, getInputClassName } from '../../config/databaseSources';
@@ -163,6 +164,7 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling',
         config.fields.forEach((f) => {
           if (f.defaultValue) defaults[f.key] = f.defaultValue;
           if (f.key === 'port') defaults[f.key] = config.defaultPort;
+          if (f.type === 'checkbox' || f.key === 'ssl') defaults[f.key] = 'false';
         });
         setFormFields(defaults);
       }
@@ -202,6 +204,7 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling',
       collection: 'collection',
       index: 'index',
       connection_string: 'connection_string',
+      ssl: 'ssl',
     };
     const getApiKey = (formKey: string): string | undefined => {
       if (selectedSourceType === 'influxdb' && formKey === 'host') return 'uri';
@@ -212,13 +215,9 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling',
       const apiKey = getApiKey(k);
       if (!apiKey) return;
       if (apiKey === 'port') payload[apiKey] = parseInt(String(v), 10) || 0;
+      else if (apiKey === 'ssl') payload[apiKey] = v === 'true';
       else payload[apiKey] = v;
     });
-    if (['postgresql', 'mysql', 'mariadb', 'sqlserver', 'timescaledb'].includes(selectedSourceType)) {
-      payload.ssl = true;
-      payload.encrypt = true;
-      payload.encrypted = true;
-    }
     return payload as unknown as CreateConnectionRequest;
   };
 
@@ -758,16 +757,26 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling',
                       if (!config) return null;
                       const isPasswordField = (k: string) => k === 'password' || k === 'secret_access_key' || k === 'token' || k === 'api_key';
                       const isTextarea = (k: string) => k === 'credentials_json' || k === 'connection_string';
-                      const skipFields = ['ssl'];
+                      const isCheckbox = (f: { type: string; key: string }) => f.type === 'checkbox' || f.key === 'ssl';
                       return (
                         <div className="space-y-4">
-                          {config.fields.filter((f) => !skipFields.includes(f.key)).map((field) => (
+                          {config.fields.map((field) => (
                             <div key={field.key}>
                               <label className="block text-sm font-semibold text-[#374151] mb-2">
                                 {field.label}
                                 {field.required && <span className="text-[#EF4444] ml-1">*</span>}
                               </label>
-                              {isTextarea(field.key) ? (
+                              {isCheckbox(field) ? (
+                                <div className="flex items-center gap-3 pt-1">
+                                  <Switch
+                                    checked={formFields[field.key] === 'true'}
+                                    onCheckedChange={(checked) => setFormField(field.key, checked ? 'true' : 'false')}
+                                  />
+                                  <span className="text-sm text-[#6B7280]">
+                                    {formFields[field.key] === 'true' ? 'Enabled' : 'Disabled'}
+                                  </span>
+                                </div>
+                              ) : isTextarea(field.key) ? (
                                 <textarea
                                   value={formFields[field.key] ?? ''}
                                   onChange={(e) => setFormField(field.key, e.target.value)}

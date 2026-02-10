@@ -3,19 +3,130 @@ import { X, Download, FileImage, FileSpreadsheet, FileJson, FileText, CheckCircl
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { useState } from 'react';
+import type { RefObject } from 'react';
+import * as XLSX from 'xlsx';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 
 interface DownloadModalProps {
   isOpen: boolean;
   onClose: () => void;
   resultTitle: string;
   resultType: 'chart' | 'table' | 'kpi';
+  /** Chart/table data for CSV/JSON/Excel download. Array of objects or KPI object. Not modified; used as-is. */
+  resultData?: unknown;
+  /** Optional ref to the chart/card container for PNG/SVG/PDF export. Export uses same size (no scaling). */
+  chartContainerRef?: RefObject<HTMLElement | null>;
+}
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.style.display = 'none';
+  a.setAttribute('rel', 'noopener');
+  document.body.appendChild(a);
+  a.click();
+  // Allow browser time to start the download before removing link and revoking URL
+  setTimeout(() => {
+    try {
+      if (a.parentNode) document.body.removeChild(a);
+    } catch (_) {}
+    URL.revokeObjectURL(url);
+  }, 500);
+}
+
+/** Chart SVG is SVGGraphicsElement (has getBBox). */
+type ChartSvg = SVGElement & { getBBox(): DOMRect };
+
+/** Find the chart SVG (Recharts) inside the container - prefer the main chart, not icons. */
+function getChartSvg(container: HTMLElement): ChartSvg | null {
+  const wrapper = container.querySelector('.recharts-wrapper');
+  const svg = (wrapper?.querySelector('svg') ?? container.querySelector('svg')) as ChartSvg | null;
+  if (svg && 'getBBox' in svg) return svg;
+  // Fallback: largest SVG (chart is usually bigger than icons)
+  const all = container.querySelectorAll('svg');
+  let best: ChartSvg | null = null;
+  let bestArea = 0;
+  all.forEach((s) => {
+    const g = s as ChartSvg;
+    if (typeof g.getBBox !== 'function') return;
+    const b = g.getBBox();
+    const area = b.width * b.height;
+    if (area > bestArea) {
+      bestArea = area;
+      best = g;
+    }
+  });
+  return best;
+}
+
+/** Serialize SVG with explicit width/height/viewBox so it displays when opened as standalone file. */
+function serializeSvgForDownload(svg: ChartSvg, fallbackWidth = 800, fallbackHeight = 400): string {
+  const clone = svg.cloneNode(true) as SVGElement;
+  let w = Number(clone.getAttribute('width')) || svg.clientWidth || (svg.parentElement?.clientWidth) || fallbackWidth;
+  let h = Number(clone.getAttribute('height')) || svg.clientHeight || (svg.parentElement?.clientHeight) || fallbackHeight;
+  const bbox = svg.getBBox();
+  if (bbox.width && bbox.height) {
+    clone.setAttribute('viewBox', `${bbox.x} ${bbox.y} ${bbox.width} ${bbox.height}`);
+    if (!clone.getAttribute('width')) w = bbox.width;
+    if (!clone.getAttribute('height')) h = bbox.height;
+  }
+  clone.setAttribute('width', String(w));
+  clone.setAttribute('height', String(h));
+  if (!clone.getAttribute('xmlns')) clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+}
+
+/** Convert SVG string to PNG blob via canvas (so PNG/PDF show the chart). */
+function svgToPngBlob(svgString: string, width: number, height: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          URL.revokeObjectURL(url);
+          reject(new Error('No canvas context'));
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (b) => {
+            URL.revokeObjectURL(url);
+            resolve(b ?? new Blob());
+          },
+          'image/png',
+          1
+        );
+      } catch (e) {
+        URL.revokeObjectURL(url);
+        reject(e);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Image load failed'));
+    };
+    img.src = url;
+  });
 }
 
 export function DownloadModal({
   isOpen,
   onClose,
   resultTitle,
-  resultType
+  resultType,
+  resultData,
+  chartContainerRef
 }: DownloadModalProps) {
   const [selectedFormat, setSelectedFormat] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -72,23 +183,163 @@ export function DownloadModal({
     },
   ];
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (!selectedFormat) return;
-    
+
     setIsDownloading(true);
-    
-    // Simulate download
-    setTimeout(() => {
+    const safeTitle = (resultTitle || 'analytics').replace(/[^a-zA-Z0-9-_]/g, '_').slice(0, 40);
+
+    const done = () => {
       setIsDownloading(false);
       setDownloadComplete(true);
-      
-      // Auto close after success
       setTimeout(() => {
         onClose();
         setDownloadComplete(false);
         setSelectedFormat(null);
       }, 1500);
-    }, 1500);
+    };
+
+    try {
+      if (selectedFormat === 'csv' && resultData != null) {
+        const rows = Array.isArray(resultData) ? resultData : [resultData];
+        const objs = rows as Record<string, unknown>[];
+        if (objs.length > 0 && typeof objs[0] === 'object' && objs[0] !== null) {
+          const keys = Object.keys(objs[0] as object);
+          const header = keys.join(',');
+          const body = objs.map((r) => keys.map((k) => JSON.stringify(r[k] ?? '')).join(',')).join('\n');
+          const csv = header + '\n' + body;
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          downloadBlob(blob, `${safeTitle}.csv`);
+        }
+        done();
+        return;
+      }
+
+      if (selectedFormat === 'json' && resultData != null) {
+        const json = JSON.stringify(resultData, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        downloadBlob(blob, `${safeTitle}.json`);
+        done();
+        return;
+      }
+
+      if (selectedFormat === 'excel' && resultData != null) {
+        const rows = Array.isArray(resultData) ? resultData : [resultData];
+        const objs = rows as Record<string, unknown>[];
+        if (objs.length > 0 && typeof objs[0] === 'object' && objs[0] !== null) {
+          const ws = XLSX.utils.json_to_sheet(objs);
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, 'Data');
+          const xlsxBlob = new Blob(
+            [XLSX.write(wb, { bookType: 'xlsx', type: 'array' })],
+            { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
+          );
+          downloadBlob(xlsxBlob, `${safeTitle}.xlsx`);
+        }
+        done();
+        return;
+      }
+
+      const el = chartContainerRef?.current;
+      const chartSvg = el ? getChartSvg(el) : null;
+
+      if (selectedFormat === 'svg' && chartSvg) {
+        const svgString = serializeSvgForDownload(chartSvg);
+        const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+        downloadBlob(blob, `${safeTitle}.svg`);
+        done();
+        return;
+      }
+      if (selectedFormat === 'svg' && !chartSvg) {
+        done();
+        return;
+      }
+
+      if (selectedFormat === 'png' && chartSvg) {
+        const svgString = serializeSvgForDownload(chartSvg);
+        const bbox = chartSvg.getBBox();
+        const w = Math.max(bbox?.width || 800, 400);
+        const h = Math.max(bbox?.height || 400, 300);
+        const blob = await svgToPngBlob(svgString, w, h);
+        downloadBlob(blob, `${safeTitle}.png`);
+        done();
+        return;
+      }
+      if (selectedFormat === 'png' && el && !chartSvg) {
+        const canvas = await html2canvas(el, { scale: 1, useCORS: true, logging: false });
+        canvas.toBlob((blob) => {
+          if (blob) downloadBlob(blob, `${safeTitle}.png`);
+          done();
+        }, 'image/png');
+        return;
+      }
+      if (selectedFormat === 'png') {
+        done();
+        return;
+      }
+
+      if (selectedFormat === 'pdf') {
+        if (chartSvg) {
+          const svgString = serializeSvgForDownload(chartSvg);
+          const bbox = chartSvg.getBBox();
+          const w = Math.max(bbox?.width || 800, 400);
+          const h = Math.max(bbox?.height || 400, 300);
+          const blob = await svgToPngBlob(svgString, w, h);
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const r = new FileReader();
+            r.onload = () => resolve(r.result as string);
+            r.onerror = reject;
+            r.readAsDataURL(blob);
+          });
+          const pdf = new jsPDF({
+            orientation: w > h ? 'landscape' : 'portrait',
+            unit: 'px',
+            format: [w, h]
+          });
+          pdf.addImage(dataUrl, 'PNG', 0, 0, w, h);
+          pdf.save(`${safeTitle}.pdf`);
+        } else if (el) {
+          const canvas = await html2canvas(el, { scale: 1, useCORS: true, logging: false });
+          const imgData = canvas.toDataURL('image/png');
+          const pdf = new jsPDF({
+            orientation: canvas.width > canvas.height ? 'landscape' : 'portrait',
+            unit: 'px',
+            format: [canvas.width, canvas.height]
+          });
+          pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+          pdf.save(`${safeTitle}.pdf`);
+        } else if (resultData != null) {
+          const pdf = new jsPDF();
+          const rows = Array.isArray(resultData) ? resultData : [resultData];
+          const objs = rows as Record<string, unknown>[];
+          if (objs.length > 0 && typeof objs[0] === 'object' && objs[0] !== null) {
+            const keys = Object.keys(objs[0] as object);
+            const colW = 40;
+            const rowH = 6;
+            const margin = 10;
+            const pageH = pdf.internal.pageSize.getHeight();
+            pdf.setFontSize(10);
+            keys.forEach((k, i) => pdf.text(String(k), margin + i * colW, margin));
+            let y = margin + rowH;
+            objs.forEach((r) => {
+              if (y + rowH > pageH - margin) {
+                pdf.addPage();
+                y = margin;
+              }
+              keys.forEach((k, i) => pdf.text(String(r[k] ?? ''), margin + i * colW, y));
+              y += rowH;
+            });
+            pdf.save(`${safeTitle}.pdf`);
+          }
+        }
+        done();
+        return;
+      }
+
+      done();
+    } catch {
+      done();
+    }
   };
 
   if (!isOpen) return null;

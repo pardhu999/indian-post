@@ -4,6 +4,7 @@ import { ModeSelection } from '../../pages/analytics-studio/ModeSelection';
 import { DataSourceManager } from '../../pages/analytics-studio/DataSourceManager';
 import { TableSelection } from '../../pages/analytics-studio/TableSelectionNew';
 import { QuickInsightsWorkspace } from '../../pages/analytics-studio/QuickInsightsWorkspace';
+import { PinnedDashboard } from '../../pages/analytics-studio/PinnedDashboard';
 import { ModelingStudioWorkspace } from '../../pages/analytics-studio/ModelingStudioWorkspace';
 import { GlobalHeader } from '../../pages/analytics-studio/GlobalHeader';
 import { NavigationRail } from '../../pages/analytics-studio/NavigationRail';
@@ -31,6 +32,7 @@ export default function AnalyticsStudio({ onNavigate }: AnalyticsStudioProps = {
   const [selectedDbId, setSelectedDbId] = useState<string>('');
   const [metadataTableName, setMetadataTableName] = useState<string>('');
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [showPinnedDashboard, setShowPinnedDashboard] = useState(false);
 
   const handleModeSelect = (mode: StudioMode) => {
     setSelectedMode(mode);
@@ -76,6 +78,7 @@ export default function AnalyticsStudio({ onNavigate }: AnalyticsStudioProps = {
         onBack={() => setWorkflowStep('data-source')}
         mode={selectedMode === 'quick' ? 'quick' : 'modeling'}
         selectedDbId={selectedDbId}
+        selectedDatabase={selectedDatabase}
         sessionId={sessionId}
       />
     );
@@ -83,9 +86,20 @@ export default function AnalyticsStudio({ onNavigate }: AnalyticsStudioProps = {
 
   // Step 4: Studio Interface – Quick mode: analytics workspace with API context
   if (selectedMode === 'quick' && workflowStep === 'studio') {
+    if (showPinnedDashboard) {
+      return (
+        <PinnedDashboard
+          onNavigate={onNavigate}
+          onBack={() => setShowPinnedDashboard(false)}
+        />
+      );
+    }
     return (
       <QuickInsightsWorkspace
-        onNavigate={onNavigate}
+        onNavigate={(page) => {
+          if (page === 'pinned-dashboard') setShowPinnedDashboard(true);
+          else onNavigate?.(page);
+        }}
         onBack={() => setWorkflowStep('table-selection')}
         selectedDbId={selectedDbId}
         metadataTableName={metadataTableName}

@@ -5,7 +5,7 @@
 
 import { Database, Cloud, FileUp, Leaf, Zap, Search, Activity, Clock } from 'lucide-react';
 
-export type FieldType = 'text' | 'password' | 'number' | 'textarea';
+export type FieldType = 'text' | 'password' | 'number' | 'textarea' | 'checkbox';
 
 export interface FieldConfig {
   key: string;
@@ -50,7 +50,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'database', label: 'Database Name', placeholder: 'database_name', type: 'text', required: true },
       { key: 'username', label: 'Username', placeholder: 'username', type: 'text', required: true },
       { key: 'password', label: 'Password', placeholder: '••••••••', type: 'password', required: true },
-      { key: 'ssl', label: 'Use SSL', placeholder: '', type: 'text', required: false },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   {
@@ -68,6 +68,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'database', label: 'Database Name', placeholder: 'database_name', type: 'text', required: true },
       { key: 'username', label: 'Username', placeholder: 'username', type: 'text', required: true },
       { key: 'password', label: 'Password', placeholder: '••••••••', type: 'password', required: true },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   {
@@ -85,6 +86,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'database', label: 'Database Name', placeholder: 'database_name', type: 'text', required: true },
       { key: 'username', label: 'Username', placeholder: 'username', type: 'text', required: true },
       { key: 'password', label: 'Password', placeholder: '••••••••', type: 'password', required: true },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   {
@@ -102,6 +104,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'service_name', label: 'Service Name', placeholder: 'ORCL', type: 'text', required: true },
       { key: 'username', label: 'Username', placeholder: 'username', type: 'text', required: true },
       { key: 'password', label: 'Password', placeholder: '••••••••', type: 'password', required: true },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   {
@@ -119,6 +122,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'database', label: 'Database Name', placeholder: 'database_name', type: 'text', required: true },
       { key: 'username', label: 'Username', placeholder: 'username', type: 'text', required: true },
       { key: 'password', label: 'Password', placeholder: '••••••••', type: 'password', required: true },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   {
@@ -132,6 +136,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
     defaultPort: 'N/A',
     fields: [
       { key: 'file_path', label: 'Database File Path', placeholder: 'path/to/database.sqlite', type: 'text', required: true },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   // === NOSQL ===
@@ -151,6 +156,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'username', label: 'Username', placeholder: 'username', type: 'text', required: false },
       { key: 'password', label: 'Password', placeholder: '••••••••', type: 'password', required: false },
       { key: 'connection_string', label: 'Connection String (optional)', placeholder: 'mongodb://...', type: 'text', required: false },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   {
@@ -169,6 +175,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'username', label: 'Username', placeholder: 'username', type: 'text', required: false },
       { key: 'password', label: 'Password', placeholder: '••••••••', type: 'password', required: false },
       { key: 'datacenter', label: 'Datacenter', placeholder: 'datacenter1', type: 'text', required: false },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   {
@@ -186,6 +193,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'database', label: 'Database Name', placeholder: 'my_database', type: 'text', required: true },
       { key: 'username', label: 'Username', placeholder: 'username', type: 'text', required: false },
       { key: 'password', label: 'Password', placeholder: '••••••••', type: 'password', required: false },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   {
@@ -202,6 +210,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'access_key_id', label: 'Access Key ID', placeholder: 'AKIA...', type: 'text', required: true },
       { key: 'secret_access_key', label: 'Secret Access Key', placeholder: '••••••••', type: 'password', required: true },
       { key: 'endpoint_url', label: 'Endpoint URL (optional)', placeholder: 'https://dynamodb.region.amazonaws.com', type: 'text', required: false },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   {
@@ -216,6 +225,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
     fields: [
       { key: 'project_id', label: 'Project ID', placeholder: 'my-project-id', type: 'text', required: true },
       { key: 'credentials_json', label: 'Credentials JSON / API Key', placeholder: 'Paste JSON or API key', type: 'textarea', required: true },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   {
@@ -233,6 +243,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'database', label: 'Database Name', placeholder: '_system', type: 'text', required: true },
       { key: 'username', label: 'Username', placeholder: 'root', type: 'text', required: true },
       { key: 'password', label: 'Password', placeholder: '••••••••', type: 'password', required: true },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   // === CACHE ===
@@ -250,6 +261,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'port', label: 'Port', placeholder: '6379', type: 'number', required: true, defaultValue: '6379' },
       { key: 'username', label: 'Username (optional)', placeholder: 'default', type: 'text', required: false },
       { key: 'password', label: 'Password (optional)', placeholder: '••••••••', type: 'password', required: false },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   {
@@ -264,6 +276,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
     fields: [
       { key: 'host', label: 'Host', placeholder: 'localhost', type: 'text', required: true },
       { key: 'port', label: 'Port', placeholder: '11211', type: 'number', required: true, defaultValue: '11211' },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   // === SEARCH ===
@@ -284,6 +297,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'password', label: 'Password (optional)', placeholder: '••••••••', type: 'password', required: false },
       { key: 'api_key', label: 'API Key (optional)', placeholder: 'Use API key for authentication', type: 'password', required: false },
       { key: 'cloud_id', label: 'Cloud ID (optional)', placeholder: 'Elastic Cloud deployment ID', type: 'text', required: false },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   {
@@ -301,6 +315,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'collection', label: 'Collection', placeholder: 'my_collection', type: 'text', required: true },
       { key: 'username', label: 'Username (optional)', placeholder: 'username', type: 'text', required: false },
       { key: 'password', label: 'Password (optional)', placeholder: '••••••••', type: 'password', required: false },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   // === GRAPH ===
@@ -319,6 +334,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'database', label: 'Database Name (optional)', placeholder: 'neo4j', type: 'text', required: false },
       { key: 'username', label: 'Username', placeholder: 'neo4j', type: 'text', required: true },
       { key: 'password', label: 'Password', placeholder: '••••••••', type: 'password', required: true },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   // === TIME-SERIES ===
@@ -337,6 +353,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'organization', label: 'Organization', placeholder: 'my_org', type: 'text', required: true },
       { key: 'bucket', label: 'Bucket', placeholder: 'my_bucket', type: 'text', required: true },
       { key: 'token', label: 'Token / API Key', placeholder: 'InfluxDB API token', type: 'password', required: true },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   {
@@ -354,6 +371,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'database', label: 'Database Name', placeholder: 'database_name', type: 'text', required: true },
       { key: 'username', label: 'Username', placeholder: 'username', type: 'text', required: true },
       { key: 'password', label: 'Password', placeholder: '••••••••', type: 'password', required: true },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   // === CLOUD WAREHOUSES ===
@@ -374,6 +392,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'database', label: 'Database (optional)', placeholder: 'MY_DB', type: 'text', required: false },
       { key: 'role', label: 'Role (optional)', placeholder: 'ACCOUNTADMIN', type: 'text', required: false },
       { key: 'api_key', label: 'API Key (optional)', placeholder: 'Key pair auth', type: 'password', required: false },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
   {
@@ -390,6 +409,7 @@ export const DATABASE_SOURCES: DatabaseSourceConfig[] = [
       { key: 'credentials_json', label: 'Credentials JSON / API Key', placeholder: 'Paste service account JSON or API key', type: 'textarea', required: true },
       { key: 'dataset', label: 'Dataset (optional)', placeholder: 'my_dataset', type: 'text', required: false },
       { key: 'location', label: 'Location (optional)', placeholder: 'US', type: 'text', required: false },
+      { key: 'ssl', label: 'Use SSL/TLS connection', placeholder: '', type: 'checkbox', required: false },
     ],
   },
 ];

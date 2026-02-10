@@ -1,9 +1,8 @@
 import { motion, AnimatePresence } from 'motion/react';
-import { X, LayoutDashboard, Plus, Check, Folder, Star } from 'lucide-react';
-import { Card } from '../../components/ui/card';
-import { Badge } from '../../components/ui/badge';
+import { X, LayoutDashboard, Plus, Check, Folder } from 'lucide-react';
 import { Button } from '../../components/ui/button';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { getDashboards, addDashboard } from './analyticsPinnedStore';
 
 interface PinToDashboardModalProps {
   isOpen: boolean;
@@ -21,14 +20,16 @@ export function PinToDashboardModal({
   const [selectedDashboard, setSelectedDashboard] = useState<string | null>(null);
   const [showNewDashboard, setShowNewDashboard] = useState(false);
   const [newDashboardName, setNewDashboardName] = useState('');
+  const [dashboards, setDashboards] = useState<ReturnType<typeof getDashboards>>([]);
 
-  const dashboards = [
-    { id: '1', name: 'Executive Overview', widgets: 12, starred: true },
-    { id: '2', name: 'Revenue Analytics', widgets: 8, starred: false },
-    { id: '3', name: 'Customer Insights', widgets: 15, starred: true },
-    { id: '4', name: 'Operational Metrics', widgets: 6, starred: false },
-    { id: '5', name: 'Regional Performance', widgets: 10, starred: false },
-  ];
+  useEffect(() => {
+    if (isOpen) {
+      setDashboards(getDashboards());
+      setSelectedDashboard(null);
+      setShowNewDashboard(false);
+      setNewDashboardName('');
+    }
+  }, [isOpen]);
 
   const handlePin = () => {
     if (selectedDashboard) {
@@ -39,8 +40,8 @@ export function PinToDashboardModal({
 
   const handleCreateAndPin = () => {
     if (newDashboardName.trim()) {
-      // Create new dashboard and pin
-      onPin('new-' + Date.now());
+      const newDash = addDashboard(newDashboardName.trim());
+      onPin(newDash.id);
       onClose();
     }
   };
@@ -95,46 +96,45 @@ export function PinToDashboardModal({
                       Select Dashboard
                     </h3>
                     <div className="grid grid-cols-1 gap-2">
-                      {dashboards.map((dashboard) => (
-                        <button
-                          key={dashboard.id}
-                          onClick={() => setSelectedDashboard(dashboard.id)}
-                          className={`p-4 rounded-xl border-2 transition-all text-left ${
-                            selectedDashboard === dashboard.id
-                              ? 'border-[#0052FF] bg-[#F0F4FF]'
-                              : 'border-[#E5E9F0] hover:border-[#D0DFFF] bg-white'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                                selectedDashboard === dashboard.id
-                                  ? 'bg-[#0052FF]'
-                                  : 'bg-[#F3F5F9]'
-                              }`}>
-                                {selectedDashboard === dashboard.id ? (
-                                  <Check className="w-5 h-5 text-white" />
-                                ) : (
-                                  <Folder className="w-5 h-5 text-[#6B7280]" />
-                                )}
-                              </div>
-                              <div>
-                                <div className="flex items-center gap-2">
+                      {dashboards.length === 0 ? (
+                        <p className="text-sm text-[#6B7280] py-2">No dashboards yet. Create one below.</p>
+                      ) : (
+                        dashboards.map((dashboard) => (
+                          <button
+                            key={dashboard.id}
+                            onClick={() => setSelectedDashboard(dashboard.id)}
+                            className={`p-4 rounded-xl border-2 transition-all text-left ${
+                              selectedDashboard === dashboard.id
+                                ? 'border-[#0052FF] bg-[#F0F4FF]'
+                                : 'border-[#E5E9F0] hover:border-[#D0DFFF] bg-white'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-3">
+                                <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                                  selectedDashboard === dashboard.id
+                                    ? 'bg-[#0052FF]'
+                                    : 'bg-[#F3F5F9]'
+                                }`}>
+                                  {selectedDashboard === dashboard.id ? (
+                                    <Check className="w-5 h-5 text-white" />
+                                  ) : (
+                                    <Folder className="w-5 h-5 text-[#6B7280]" />
+                                  )}
+                                </div>
+                                <div>
                                   <span className="text-sm font-semibold text-[#111827]">
                                     {dashboard.name}
                                   </span>
-                                  {dashboard.starred && (
-                                    <Star className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B]" />
-                                  )}
+                                  <span className="text-xs text-[#6B7280] block">
+                                    {dashboard.widgetCount} widget{dashboard.widgetCount !== 1 ? 's' : ''}
+                                  </span>
                                 </div>
-                                <span className="text-xs text-[#6B7280]">
-                                  {dashboard.widgets} widgets
-                                </span>
                               </div>
                             </div>
-                          </div>
-                        </button>
-                      ))}
+                          </button>
+                        ))
+                      )}
                     </div>
                   </div>
 

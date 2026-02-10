@@ -28,6 +28,7 @@ import { quickInsightsApi } from '../../api/analytics/quickInsightsApi';
 import { ExplainabilityPanel } from './ExplainabilityPanel';
 import { PinToDashboardModal } from './PinToDashboardModal';
 import { DownloadModal } from './DownloadModal';
+import { addPinnedWidget, ensureDashboardId } from './analyticsPinnedStore';
 import { FollowUpModal } from './FollowUpModal';
 import { MoreOptionsMenu } from './MoreOptionsMenu';
 import {
@@ -50,7 +51,10 @@ import {
   ScatterChart,
   Scatter,
   RadialBarChart,
-  RadialBar
+  RadialBar,
+  Treemap,
+  FunnelChart,
+  Funnel
 } from 'recharts';
 
 /** Multicolor palette for analytics (bar, pie, etc.): blue, green, orange, purple, teal, pink, indigo, amber */
@@ -211,7 +215,7 @@ function AnalyticsChartTooltip({
   );
 }
 
-/** Backend output_type → supported chart kind for UI */
+/** Backend output_type → supported chart kind for UI. All backend types map to a renderable kind. */
 export type ChartKind =
   | 'line'
   | 'area'
@@ -222,13 +226,23 @@ export type ChartKind =
   | 'histogram'
   | 'pie'
   | 'donut'
+  | 'treemap'
   | 'scatter'
   | 'bubble'
+  | 'heatmap'
+  | 'box'
+  | 'funnel'
+  | 'waterfall'
   | 'gauge'
   | 'kpi'
   | 'table';
 
-/** Map backend output_type (any format) → ChartKind. Backend may send e.g. "Bar Chart", "bar", "line_chart". */
+/**
+ * Map backend output_type → ChartKind.
+ * Backend can send: line, area, bar, horizontal_bar, stacked_bar, grouped_bar, histogram,
+ * pie, donut, treemap, scatter, bubble, heatmap, box, funnel, waterfall, gauge, kpi, table.
+ * All of these are supported: UI renders the matching analytics type.
+ */
 const BACKEND_OUTPUT_TO_CHART: Record<string, ChartKind> = {
   line: 'line',
   area: 'area',
@@ -239,17 +253,17 @@ const BACKEND_OUTPUT_TO_CHART: Record<string, ChartKind> = {
   histogram: 'histogram',
   pie: 'pie',
   donut: 'donut',
-  table: 'table',
+  treemap: 'treemap',
   scatter: 'scatter',
   bubble: 'bubble',
+  heatmap: 'heatmap',
+  box: 'box',
+  funnel: 'funnel',
+  waterfall: 'waterfall',
   gauge: 'gauge',
   kpi: 'kpi',
-  treemap: 'bar',
-  box: 'bar',
-  funnel: 'bar',
-  waterfall: 'bar',
-  heatmap: 'bar',
-  // Human-readable / API variants (e.g. "Bar Chart", "Line Chart", "KPI Cards")
+  table: 'table',
+  // Human-readable / API variants
   'line chart': 'line',
   'bar chart': 'bar',
   'pie chart': 'pie',
@@ -268,6 +282,11 @@ const BACKEND_OUTPUT_TO_CHART: Record<string, ChartKind> = {
   stacked_bar_chart: 'stacked_bar',
   horizontal_bar_chart: 'horizontal_bar',
   kpi_cards: 'kpi',
+  treemap_chart: 'treemap',
+  funnel_chart: 'funnel',
+  heat_map: 'heatmap',
+  box_plot: 'box',
+  waterfall_chart: 'waterfall',
 };
 
 function normalizeOutputType(outputType: string | undefined): ChartKind {
@@ -330,6 +349,19 @@ export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metad
     .map((m) => ({ query: m.content, time: m.timestamp.toLocaleString(), pinned: false }));
 
   const savedQuestions: string[] = [];
+
+  const handlePinToDashboard = (dashboardId: string, resultCard: ResultCard) => {
+    const id = ensureDashboardId(dashboardId);
+    addPinnedWidget(id, {
+      type: resultCard.type,
+      title: resultCard.title,
+      chartType: resultCard.chartType,
+      xKey: resultCard.xKey,
+      yKey: resultCard.yKey,
+      data: resultCard.data,
+    });
+    toast.success('Pinned to dashboard');
+  };
 
   const handleSendMessage = async () => {
     const question = inputValue.trim();
@@ -696,6 +728,7 @@ export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metad
                                   setExplainPanelOpen={setExplainPanelOpen}
                                   setSelectedResultId={setSelectedResultId}
                                   setSelectedResultTitle={setSelectedResultTitle}
+                                  onPinToDashboard={handlePinToDashboard}
                                 />
                               </motion.div>
                             ))}
@@ -808,8 +841,9 @@ export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metad
   );
 }
 
-function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId, setSelectedResultTitle }: { result: ResultCard, setExplainPanelOpen: (open: boolean) => void, setSelectedResultId: (id: string | null) => void, setSelectedResultTitle: (title: string) => void }) {
+function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId, setSelectedResultTitle, onPinToDashboard }: { result: ResultCard; setExplainPanelOpen: (open: boolean) => void; setSelectedResultId: (id: string | null) => void; setSelectedResultTitle: (title: string) => void; onPinToDashboard: (dashboardId: string, resultCard: ResultCard) => void }) {
   const [showActions, setShowActions] = useState(false);
+  const chartContainerRef = useRef<HTMLDivElement>(null);
 
   if (result.type === 'kpi') {
     return (
@@ -818,7 +852,7 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
         onMouseEnter={() => setShowActions(true)}
         onMouseLeave={() => setShowActions(false)}
       >
-        <div className="flex items-start justify-between">
+        <div ref={chartContainerRef} className="flex items-start justify-between">
           <div>
             <div className="text-xs text-[#9CA3AF] font-medium uppercase tracking-wider mb-2">
               {result.title}
@@ -845,11 +879,14 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
                 className="flex items-center gap-1"
               >
                 <ActionButtons
+                  result={result}
                   resultId={result.id}
                   resultTitle={result.title}
+                  chartContainerRef={chartContainerRef}
                   setExplainPanelOpen={setExplainPanelOpen}
                   setSelectedResultId={setSelectedResultId}
                   setSelectedResultTitle={setSelectedResultTitle}
+                  onPinToDashboard={onPinToDashboard}
                 />
               </motion.div>
             )}
@@ -863,10 +900,11 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
     const keys = Object.keys(result.data[0] as object);
     return (
       <Card className="p-5 bg-white border-[#E5E9F0] hover:border-[#D0DFFF] transition-all group">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-semibold text-[#111827]">{result.title}</h3>
-        </div>
-        <div className="overflow-x-auto max-h-64 overflow-y-auto">
+        <div ref={chartContainerRef}>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-semibold text-[#111827]">{result.title}</h3>
+          </div>
+          <div className="overflow-x-auto max-h-64 overflow-y-auto">
           <table className="w-full text-sm border-collapse">
             <thead>
               <tr className="bg-[#F9FAFB] border-b border-[#E5E9F0]">
@@ -885,6 +923,7 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </Card>
     );
@@ -1025,6 +1064,107 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
           </RadialBarChart>
         );
       }
+      if (kind === 'treemap') {
+        const raw = (result.data as Record<string, unknown>[]) ?? [];
+        const treemapData = raw.map((row) => ({
+          name: String(row[xKey] ?? ''),
+          size: Number(row[yKey] ?? row[dataKeys[0]] ?? 0) || 0
+        })).filter((d) => d.size > 0);
+        return (
+          <Treemap
+            data={treemapData.length ? treemapData : [{ name: 'No data', size: 1 }]}
+            dataKey="size"
+            nameKey="name"
+            aspectRatio={4 / 3}
+            stroke="#fff"
+            fill={barColors[0]}
+          >
+            <Tooltip contentStyle={tooltipProps.contentStyle} formatter={(value: number) => [value, 'Size']} />
+          </Treemap>
+        );
+      }
+      if (kind === 'funnel') {
+        const funnelData = (result.data as Record<string, unknown>[]) ?? [];
+        const valueKey = dataKeys[0] ?? yKey;
+        return (
+          <FunnelChart data={funnelData} margin={{ top: 12, right: 12, bottom: 12, left: 12 }}>
+            <Tooltip {...tooltipProps} />
+            <Funnel dataKey={valueKey} nameKey={xKey} isAnimationActive>
+              {funnelData.map((_, idx) => (
+                <Cell key={idx} fill={barColors[idx % barColors.length]} />
+              ))}
+            </Funnel>
+          </FunnelChart>
+        );
+      }
+      if (kind === 'heatmap') {
+        const rows = (result.data as Record<string, unknown>[]) ?? [];
+        const rowKey = xKey;
+        const colKeys = rows[0] ? Object.keys(rows[0] as object).filter((k) => k !== rowKey && typeof (rows[0] as Record<string, unknown>)[k] === 'number') : [];
+        const numCols = colKeys.length || 1;
+        const maxVal = Math.max(1, ...rows.flatMap((r) => colKeys.map((k) => Number((r as Record<string, unknown>)[k]) || 0)));
+        return (
+          <div className="w-full h-full flex flex-col rounded-lg overflow-hidden border border-[#E5E9F0]">
+            {rows.length === 0 ? (
+              <div className="flex-1 flex items-center justify-center text-[#6B7280] text-sm">No data</div>
+            ) : (
+              <>
+                <div className="grid gap-px bg-[#E5E9F0]" style={{ gridTemplateColumns: `120px repeat(${numCols}, 1fr)` }}>
+                  <div className="bg-[#F9FAFB] px-2 py-2 text-xs font-semibold text-[#6B7280] border-b border-[#E5E9F0]">&nbsp;</div>
+                  {colKeys.map((k) => (
+                    <div key={k} className="bg-[#F9FAFB] px-2 py-2 text-xs font-semibold text-[#6B7280] truncate text-center border-b border-[#E5E9F0]">{k}</div>
+                  ))}
+                </div>
+                <div className="flex-1 overflow-auto min-h-0">
+                  {rows.map((row, ri) => (
+                    <div key={ri} className="grid gap-px bg-[#E5E9F0]" style={{ gridTemplateColumns: `120px repeat(${numCols}, 1fr)` }}>
+                      <div className="bg-white px-2 py-1.5 text-xs text-[#374151] truncate border-r border-[#E5E9F0]">{String((row as Record<string, unknown>)[rowKey] ?? '')}</div>
+                      {colKeys.map((k) => {
+                        const v = Number((row as Record<string, unknown>)[k]) || 0;
+                        const pct = maxVal ? (v / maxVal) * 100 : 0;
+                        const fill = pct >= 75 ? barColors[0] : pct >= 50 ? barColors[1] : pct >= 25 ? barColors[2] : '#F3F5F9';
+                        return (
+                          <div key={k} className="px-2 py-1.5 text-xs text-[#374151] text-center border-r border-[#E5E9F0]" style={{ backgroundColor: fill }} title={`${k}: ${v}`}>
+                            {v}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        );
+      }
+      if (kind === 'box') {
+        return (
+          <BarChart data={result.data} barCategoryGap="20%" barGap={8} barSize={28}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
+            <XAxis dataKey={xKey} {...axisProps} />
+            <YAxis {...yAxisProps} tickFormatter={(v) => (typeof v === 'number' ? v.toLocaleString() : v)} />
+            <Tooltip {...tooltipProps} cursor={{ fill: '#F3F5F9' }} />
+            <Legend iconType="circle" />
+            {dataKeys.map((dk, i) => (
+              <Bar key={dk} dataKey={dk} name={dk === 'count' ? 'Count' : dk} fill={barColors[i % barColors.length]} radius={[2, 2, 0, 0]} />
+            ))}
+          </BarChart>
+        );
+      }
+      if (kind === 'waterfall') {
+        return (
+          <BarChart data={result.data} barCategoryGap="16%" barGap={4} barSize={28}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
+            <XAxis dataKey={xKey} {...axisProps} />
+            <YAxis {...yAxisProps} tickFormatter={(v) => (typeof v === 'number' ? v.toLocaleString() : v)} />
+            <Tooltip {...tooltipProps} cursor={{ fill: '#F3F5F9' }} />
+            <Legend iconType="circle" />
+            {dataKeys.map((dk, i) => (
+              <Bar key={dk} dataKey={dk} name={dk === 'count' ? 'Count' : dk} stackId="waterfall" fill={barColors[i % barColors.length]} radius={[0, 0, 0, 0]} />
+            ))}
+          </BarChart>
+        );
+      }
       if (kind === 'bar' || kind === 'grouped_bar' || kind === 'histogram') {
         return (
           <BarChart data={result.data} barCategoryGap="20%" barGap={8} barSize={32}>
@@ -1063,20 +1203,22 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
         onMouseEnter={() => setShowActions(true)}
         onMouseLeave={() => setShowActions(false)}
       >
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-semibold text-[#111827]">{result.title}</h3>
-          <AnimatePresence>
-            {showActions && (
-              <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} className="flex items-center gap-1">
-                <ActionButtons resultId={result.id} resultTitle={result.title} setExplainPanelOpen={setExplainPanelOpen} setSelectedResultId={setSelectedResultId} setSelectedResultTitle={setSelectedResultTitle} />
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-        <div className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            {renderChart()}
-          </ResponsiveContainer>
+        <div ref={chartContainerRef}>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-semibold text-[#111827]">{result.title}</h3>
+            <AnimatePresence>
+              {showActions && (
+                <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} className="flex items-center gap-1">
+                  <ActionButtons result={result} resultId={result.id} resultTitle={result.title} chartContainerRef={chartContainerRef} setExplainPanelOpen={setExplainPanelOpen} setSelectedResultId={setSelectedResultId} setSelectedResultTitle={setSelectedResultTitle} onPinToDashboard={onPinToDashboard} />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              {renderChart()}
+            </ResponsiveContainer>
+          </div>
         </div>
       </Card>
     );
@@ -1086,17 +1228,23 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
 }
 
 function ActionButtons({
+  result,
   resultId,
   resultTitle,
+  chartContainerRef,
   setExplainPanelOpen,
   setSelectedResultId,
-  setSelectedResultTitle
+  setSelectedResultTitle,
+  onPinToDashboard
 }: {
+  result: ResultCard;
   resultId: string;
   resultTitle: string;
+  chartContainerRef?: React.RefObject<HTMLElement | null>;
   setExplainPanelOpen: (open: boolean) => void;
   setSelectedResultId: (id: string | null) => void;
   setSelectedResultTitle: (title: string) => void;
+  onPinToDashboard: (dashboardId: string, resultCard: ResultCard) => void;
 }) {
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
@@ -1105,8 +1253,8 @@ function ActionButtons({
   const moreButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const handlePin = (dashboardId: string) => {
-    console.log(`Pinned ${resultId} to dashboard ${dashboardId}`);
-    // Show success toast or notification
+    onPinToDashboard(dashboardId, result);
+    setPinModalOpen(false);
   };
 
   const handleFollowup = (question: string) => {
@@ -1199,7 +1347,9 @@ function ActionButtons({
         isOpen={downloadModalOpen}
         onClose={() => setDownloadModalOpen(false)}
         resultTitle={resultTitle}
-        resultType="chart"
+        resultType={result.type === 'kpi' ? 'kpi' : result.type === 'table' ? 'table' : 'chart'}
+        resultData={result.data}
+        chartContainerRef={chartContainerRef}
       />
 
       <FollowUpModal

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { getDashboards, getPinnedWidgets, deleteWidget } from './analyticsPinnedStore';
 import {
   LayoutDashboard,
   Plus,
@@ -51,196 +52,54 @@ import {
   Legend
 } from 'recharts';
 
-interface Dashboard {
-  id: string;
-  name: string;
-  description: string;
-  starred: boolean;
-  widgetCount: number;
-  lastUpdated: string;
-  createdAt: string;
-}
+/** Match QuickInsightsWorkspace colors so pinned charts look the same */
+const CHART_BAR_COLORS = ['#0052FF', '#10B981', '#F59E0B', '#8B5CF6', '#06B6D4', '#EC4899', '#6366F1', '#EAB308'];
 
 interface Widget {
   id: string;
   dashboardId: string;
   type: 'chart' | 'kpi' | 'table';
   title: string;
-  size: 'small' | 'medium' | 'large';
-  chartType?: 'bar' | 'line' | 'pie' | 'area';
-  data?: any;
-  position: { x: number; y: number };
+  size?: 'small' | 'medium' | 'large';
+  chartType?: string;
+  xKey?: string;
+  yKey?: string;
+  data?: Record<string, unknown> | Record<string, unknown>[];
+  position?: { x: number; y: number };
   pinnedAt: string;
-  refreshInterval?: number;
 }
 
 interface PinnedDashboardProps {
   onNavigate?: (page: string, params?: any) => void;
+  onBack?: () => void;
 }
 
-export function PinnedDashboard({ onNavigate }: PinnedDashboardProps = {}) {
-  const [selectedDashboard, setSelectedDashboard] = useState<string>('1');
+export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {}) {
+  const [dashboards, setDashboards] = useState<ReturnType<typeof getDashboards>>([]);
+  const [widgets, setWidgets] = useState<Widget[]>([]);
+  const [selectedDashboard, setSelectedDashboard] = useState<string>('');
   const [isEditMode, setIsEditMode] = useState(false);
   const [dashboardMenuOpen, setDashboardMenuOpen] = useState(false);
   const [selectedWidget, setSelectedWidget] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(false);
 
-  const dashboards: Dashboard[] = [
-    {
-      id: '1',
-      name: 'Executive Overview',
-      description: 'High-level metrics and KPIs',
-      starred: true,
-      widgetCount: 8,
-      lastUpdated: '2 mins ago',
-      createdAt: '2026-01-15'
-    },
-    {
-      id: '2',
-      name: 'Revenue Analytics',
-      description: 'Revenue trends and forecasts',
-      starred: false,
-      widgetCount: 6,
-      lastUpdated: '15 mins ago',
-      createdAt: '2026-01-20'
-    },
-    {
-      id: '3',
-      name: 'Customer Insights',
-      description: 'Customer behavior analysis',
-      starred: true,
-      widgetCount: 10,
-      lastUpdated: '1 hour ago',
-      createdAt: '2026-01-10'
-    },
-    {
-      id: '4',
-      name: 'Regional Performance',
-      description: 'Geographic performance metrics',
-      starred: false,
-      widgetCount: 5,
-      lastUpdated: '3 hours ago',
-      createdAt: '2026-01-25'
-    },
-  ];
-
-  const widgets: Widget[] = [
-    {
-      id: 'w1',
-      dashboardId: '1',
-      type: 'chart',
-      title: 'Revenue by Region (6 Months)',
-      size: 'large',
-      chartType: 'bar',
+  useEffect(() => {
+    const d = getDashboards();
+    const w: Widget[] = getPinnedWidgets().map((x) => ({
+      ...x,
+      data: x.data as Widget['data'],
+      size: 'medium' as const,
       position: { x: 0, y: 0 },
-      pinnedAt: '2026-01-29 10:30',
-      data: [
-        { month: 'Aug', North: 2400, South: 2100, East: 1800, West: 2200 },
-        { month: 'Sep', North: 2200, South: 2400, East: 1900, West: 2300 },
-        { month: 'Oct', North: 2100, South: 2800, East: 2100, West: 2400 },
-        { month: 'Nov', North: 2000, South: 3100, East: 2200, West: 2500 },
-        { month: 'Dec', North: 1950, South: 3400, East: 2300, West: 2600 },
-        { month: 'Jan', North: 1900, South: 3600, East: 2400, West: 2700 },
-      ]
-    },
-    {
-      id: 'w2',
-      dashboardId: '1',
-      type: 'kpi',
-      title: 'Total Revenue',
-      size: 'small',
-      position: { x: 0, y: 1 },
-      pinnedAt: '2026-01-29 10:32',
-      data: { value: '₹48.2M', change: '+12.5%', trend: 'up' }
-    },
-    {
-      id: 'w3',
-      dashboardId: '1',
-      type: 'kpi',
-      title: 'Active Customers',
-      size: 'small',
-      position: { x: 1, y: 1 },
-      pinnedAt: '2026-01-29 10:35',
-      data: { value: '125,432', change: '+8.2%', trend: 'up' }
-    },
-    {
-      id: 'w4',
-      dashboardId: '1',
-      type: 'kpi',
-      title: 'Conversion Rate',
-      size: 'small',
-      position: { x: 2, y: 1 },
-      pinnedAt: '2026-01-29 10:38',
-      data: { value: '3.8%', change: '+0.4%', trend: 'up' }
-    },
-    {
-      id: 'w5',
-      dashboardId: '1',
-      type: 'chart',
-      title: 'Customer Growth Trend',
-      size: 'medium',
-      chartType: 'area',
-      position: { x: 0, y: 2 },
-      pinnedAt: '2026-01-29 11:15',
-      data: [
-        { month: 'Aug', customers: 108000 },
-        { month: 'Sep', customers: 112000 },
-        { month: 'Oct', customers: 115000 },
-        { month: 'Nov', customers: 118500 },
-        { month: 'Dec', customers: 122000 },
-        { month: 'Jan', customers: 125432 },
-      ]
-    },
-    {
-      id: 'w6',
-      dashboardId: '1',
-      type: 'chart',
-      title: 'Sales by Category',
-      size: 'medium',
-      chartType: 'pie',
-      position: { x: 1, y: 2 },
-      pinnedAt: '2026-01-29 11:20',
-      data: [
-        { name: 'Postal Services', value: 35, color: '#0052FF' },
-        { name: 'Banking', value: 28, color: '#10B981' },
-        { name: 'Insurance', value: 22, color: '#F59E0B' },
-        { name: 'E-commerce', value: 15, color: '#8B5CF6' },
-      ]
-    },
-    {
-      id: 'w7',
-      dashboardId: '1',
-      type: 'kpi',
-      title: 'Orders Processed',
-      size: 'small',
-      position: { x: 0, y: 3 },
-      pinnedAt: '2026-01-29 12:05',
-      data: { value: '892K', change: '+15.3%', trend: 'up' }
-    },
-    {
-      id: 'w8',
-      dashboardId: '1',
-      type: 'chart',
-      title: 'Daily Transactions',
-      size: 'medium',
-      chartType: 'line',
-      position: { x: 1, y: 3 },
-      pinnedAt: '2026-01-29 12:10',
-      data: [
-        { day: 'Mon', value: 12400 },
-        { day: 'Tue', value: 13200 },
-        { day: 'Wed', value: 14100 },
-        { day: 'Thu', value: 13800 },
-        { day: 'Fri', value: 15200 },
-        { day: 'Sat', value: 11800 },
-        { day: 'Sun', value: 10500 },
-      ]
-    }
-  ];
+    }));
+    setDashboards(d);
+    setWidgets(w);
+    if (d.length > 0)
+      setSelectedDashboard((prev) => (prev && d.some((x) => x.id === prev) ? prev : d[0].id));
+  }, []);
 
-  const currentDashboard = dashboards.find(d => d.id === selectedDashboard);
-  const currentWidgets = widgets.filter(w => w.dashboardId === selectedDashboard);
+  const currentDashboard = dashboards.find((d) => d.id === selectedDashboard);
+  const currentWidgets = widgets.filter((w) => w.dashboardId === selectedDashboard);
 
   const handleToggleStar = (dashboardId: string) => {
     // Toggle star logic
@@ -255,8 +114,19 @@ export function PinnedDashboard({ onNavigate }: PinnedDashboardProps = {}) {
     console.log('Exporting dashboard...');
   };
 
+  const refreshFromStore = () => {
+    setDashboards(getDashboards());
+    setWidgets(getPinnedWidgets().map((x) => ({
+      ...x,
+      data: x.data as Widget['data'],
+      size: 'medium' as const,
+      position: { x: 0, y: 0 },
+    })));
+  };
+
   const handleRemoveWidget = (widgetId: string) => {
-    console.log('Removing widget:', widgetId);
+    deleteWidget(widgetId);
+    refreshFromStore();
   };
 
   return (
@@ -268,11 +138,11 @@ export function PinnedDashboard({ onNavigate }: PinnedDashboardProps = {}) {
             {/* Left Section */}
             <div className="flex items-center gap-4">
               {/* Back to Analytics Studio Button */}
-              {onNavigate && (
+              {(onBack || onNavigate) && (
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => onNavigate('analytics')}
+                  onClick={() => (onBack ? onBack() : onNavigate?.('analytics'))}
                   className="text-[#6B7280] hover:text-[#0052FF] hover:bg-[#F0F4FF]"
                 >
                   <ArrowLeft className="w-4 h-4 mr-2" />
@@ -290,16 +160,11 @@ export function PinnedDashboard({ onNavigate }: PinnedDashboardProps = {}) {
                     <LayoutDashboard className="w-4 h-4 text-white" />
                   </div>
                   <div className="flex-1 text-left">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-[#111827]">
-                        {currentDashboard?.name}
-                      </span>
-                      {currentDashboard?.starred && (
-                        <Star className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B]" />
-                      )}
-                    </div>
+                    <span className="text-sm font-bold text-[#111827] block">
+                      {currentDashboard?.name ?? 'Select a dashboard'}
+                    </span>
                     <span className="text-xs text-[#9CA3AF]">
-                      {currentDashboard?.widgetCount} widgets
+                      {currentDashboard ? `${currentDashboard.widgetCount} widget${currentDashboard.widgetCount !== 1 ? 's' : ''}` : 'No dashboards yet'}
                     </span>
                   </div>
                   <ChevronDown className="w-4 h-4 text-[#6B7280]" />
@@ -354,36 +219,13 @@ export function PinnedDashboard({ onNavigate }: PinnedDashboardProps = {}) {
                                 }`} />
                               </div>
                               <div className="flex-1 text-left">
-                                <div className="flex items-center gap-2 mb-1">
-                                  <span className="text-sm font-semibold text-[#111827]">
-                                    {dashboard.name}
-                                  </span>
-                                  {dashboard.starred && (
-                                    <Star className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B]" />
-                                  )}
-                                </div>
-                                <div className="text-xs text-[#6B7280] mb-1">
-                                  {dashboard.description}
-                                </div>
-                                <div className="flex items-center gap-3 text-[10px] text-[#9CA3AF]">
-                                  <span>{dashboard.widgetCount} widgets</span>
-                                  <span>•</span>
-                                  <span>Updated {dashboard.lastUpdated}</span>
-                                </div>
+                                <span className="text-sm font-semibold text-[#111827] block">
+                                  {dashboard.name}
+                                </span>
+                                <span className="text-xs text-[#6B7280]">
+                                  {dashboard.widgetCount} widget{dashboard.widgetCount !== 1 ? 's' : ''}
+                                </span>
                               </div>
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleToggleStar(dashboard.id);
-                                }}
-                                className="p-1 rounded hover:bg-white transition-colors"
-                              >
-                                <Star className={`w-4 h-4 ${
-                                  dashboard.starred 
-                                    ? 'text-[#F59E0B] fill-[#F59E0B]' 
-                                    : 'text-[#D1D5DB]'
-                                }`} />
-                              </button>
                             </button>
                           ))}
                         </div>
@@ -553,7 +395,7 @@ export function PinnedDashboard({ onNavigate }: PinnedDashboardProps = {}) {
                 Start pinning charts and insights from the Analytics Studio to build your dashboard
               </p>
               <Button 
-                onClick={() => onNavigate && onNavigate('analytics')}
+                onClick={() => (onBack ? onBack() : onNavigate?.('analytics'))}
                 className="bg-gradient-to-r from-[#0052FF] to-[#00A3FF] hover:from-[#0041CC] hover:to-[#0082CC] text-white"
               >
                 <Sparkles className="w-4 h-4 mr-2" />
@@ -641,15 +483,15 @@ function WidgetCard({
               </Badge>
             </div>
             <div className="text-4xl font-bold text-[#111827] mb-3">
-              {widget.data.value}
+              {String((widget.data as Record<string, unknown>)?.value ?? '—')}
             </div>
             <Badge className={`${
-              widget.data.trend === 'up'
+              (widget.data as Record<string, unknown>)?.trend === 'up'
                 ? 'bg-[#D1FAE5] text-[#065F46] border-[#A7F3D0]'
                 : 'bg-[#FEE2E2] text-[#991B1B] border-[#FECACA]'
             }`}>
               <TrendingUp className="w-3 h-3 mr-1" />
-              {widget.data.change}
+              {String((widget.data as Record<string, unknown>)?.change ?? '—')}
             </Badge>
           </div>
 
@@ -705,121 +547,150 @@ function WidgetCard({
 
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
-            {widget.chartType === 'bar' ? (
-              <BarChart data={widget.data}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fill: '#9CA3AF', fontSize: 12 }}
-                  axisLine={{ stroke: '#E5E9F0' }}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fill: '#9CA3AF', fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid #E5E9F0',
-                    borderRadius: '8px',
-                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
-                  }}
-                  cursor={{ fill: '#F3F5F9' }}
-                />
-                <Legend iconType="circle" />
-                <Bar dataKey="North" fill="#0052FF" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="South" fill="#10B981" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="East" fill="#F59E0B" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="West" fill="#8B5CF6" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            ) : widget.chartType === 'line' ? (
-              <LineChart data={widget.data}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
-                <XAxis
-                  dataKey="day"
-                  tick={{ fill: '#9CA3AF', fontSize: 12 }}
-                  axisLine={{ stroke: '#E5E9F0' }}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fill: '#9CA3AF', fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid #E5E9F0',
-                    borderRadius: '8px',
-                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
-                  }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="value"
-                  stroke="#0052FF"
-                  strokeWidth={2}
-                  dot={{ fill: '#0052FF', r: 4 }}
-                />
-              </LineChart>
-            ) : widget.chartType === 'area' ? (
-              <AreaChart data={widget.data}>
-                <defs>
-                  <linearGradient id="colorCustomers" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0052FF" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#0052FF" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fill: '#9CA3AF', fontSize: 12 }}
-                  axisLine={{ stroke: '#E5E9F0' }}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fill: '#9CA3AF', fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid #E5E9F0',
-                    borderRadius: '8px',
-                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="customers"
-                  stroke="#0052FF"
-                  strokeWidth={2}
-                  fillOpacity={1}
-                  fill="url(#colorCustomers)"
-                />
-              </AreaChart>
-            ) : (
-              <PieChart>
-                <Pie
-                  data={widget.data}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                  outerRadius={80}
-                  fill="#8884d8"
-                  dataKey="value"
-                >
-                  {widget.data.map((entry: any, index: number) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
+            {(() => {
+              const chartData = Array.isArray(widget.data) ? widget.data : [];
+              const firstRow = chartData[0] as Record<string, unknown> | undefined;
+              const keys = firstRow ? Object.keys(firstRow) : [];
+              const xKey = widget.xKey ?? keys[0] ?? '';
+              const yKey = widget.yKey ?? (keys.length > 1 ? keys[1] : keys[0]) ?? '';
+              const dataKeys = firstRow ? Object.keys(firstRow).filter((k) => k !== xKey) : [yKey];
+              const kind = widget.chartType || 'bar';
+              const axisProps = { tick: { fill: '#9CA3AF', fontSize: 12 }, axisLine: { stroke: '#E5E9F0' }, tickLine: false };
+              const yAxisProps = { ...axisProps, axisLine: false };
+              const tooltipProps = {
+                contentStyle: {
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #E5E9F0',
+                  borderRadius: '8px',
+                  boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
+                },
+                cursor: { fill: '#F3F5F9' as const }
+              };
+              if (!xKey || chartData.length === 0) {
+                return <div className="h-full w-full" />;
+              }
+
+              if (kind === 'horizontal_bar') {
+                return (
+                  <BarChart data={chartData} layout="vertical" margin={{ left: 40 }} barCategoryGap="20%" barGap={8} barSize={24}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" horizontal={false} />
+                    <XAxis type="number" {...axisProps} tickFormatter={(v) => (typeof v === 'number' ? v.toLocaleString() : v)} />
+                    <YAxis type="category" dataKey={xKey} width={80} {...axisProps} />
+                    <Tooltip {...tooltipProps} />
+                    <Legend iconType="circle" />
+                    {dataKeys.map((dk, i) => (
+                      <Bar key={dk} dataKey={dk} name={dk === 'count' ? 'Count' : dk} fill={CHART_BAR_COLORS[i % CHART_BAR_COLORS.length]} radius={[0, 4, 4, 0]}>
+                        {dataKeys.length === 1 && chartData.length
+                          ? chartData.map((_, idx) => <Cell key={idx} fill={CHART_BAR_COLORS[idx % CHART_BAR_COLORS.length]} />)
+                          : null}
+                      </Bar>
+                    ))}
+                  </BarChart>
+                );
+              }
+              if (kind === 'stacked_bar') {
+                return (
+                  <BarChart data={chartData} barCategoryGap="20%" barGap={4} barSize={32}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
+                    <XAxis dataKey={xKey} {...axisProps} />
+                    <YAxis {...yAxisProps} tickFormatter={(v) => (typeof v === 'number' ? v.toLocaleString() : v)} />
+                    <Tooltip {...tooltipProps} />
+                    <Legend iconType="circle" />
+                    {dataKeys.map((dk, i) => (
+                      <Bar key={dk} dataKey={dk} name={dk === 'count' ? 'Count' : dk} stackId="stack" fill={CHART_BAR_COLORS[i % CHART_BAR_COLORS.length]} radius={[0, 0, 0, 0]} />
+                    ))}
+                  </BarChart>
+                );
+              }
+              if (kind === 'bar' || kind === 'grouped_bar' || kind === 'histogram') {
+                return (
+                  <BarChart data={chartData} barCategoryGap="20%" barGap={8} barSize={32}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
+                    <XAxis dataKey={xKey} {...axisProps} />
+                    <YAxis {...yAxisProps} tickFormatter={(v) => (typeof v === 'number' ? v.toLocaleString() : v)} />
+                    <Tooltip {...tooltipProps} />
+                    <Legend iconType="circle" />
+                    {dataKeys.map((dk, i) => (
+                      <Bar key={dk} dataKey={dk} name={dk === 'count' ? 'Count' : dk} fill={CHART_BAR_COLORS[i % CHART_BAR_COLORS.length]} radius={[4, 4, 0, 0]}>
+                        {dataKeys.length === 1 && chartData.length
+                          ? chartData.map((_, idx) => <Cell key={idx} fill={CHART_BAR_COLORS[idx % CHART_BAR_COLORS.length]} />)
+                          : null}
+                      </Bar>
+                    ))}
+                  </BarChart>
+                );
+              }
+              if (kind === 'line') {
+                return (
+                  <LineChart data={chartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
+                    <XAxis dataKey={xKey} {...axisProps} />
+                    <YAxis {...yAxisProps} tickFormatter={(v) => (typeof v === 'number' ? v.toLocaleString() : v)} />
+                    <Tooltip {...tooltipProps} />
+                    <Legend iconType="circle" />
+                    {dataKeys.map((dk, i) => (
+                      <Line key={dk} type="monotone" dataKey={dk} name={dk === 'count' ? 'Count' : dk} stroke={CHART_BAR_COLORS[i % CHART_BAR_COLORS.length]} strokeWidth={2} dot={{ fill: CHART_BAR_COLORS[i % CHART_BAR_COLORS.length], r: 4 }} />
+                    ))}
+                  </LineChart>
+                );
+              }
+              if (kind === 'area') {
+                return (
+                  <AreaChart data={chartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
+                    <XAxis dataKey={xKey} {...axisProps} />
+                    <YAxis {...yAxisProps} tickFormatter={(v) => (typeof v === 'number' ? v.toLocaleString() : v)} />
+                    <Tooltip {...tooltipProps} />
+                    <Legend iconType="circle" />
+                    {dataKeys.map((dk, i) => (
+                      <Area key={dk} type="monotone" dataKey={dk} name={dk === 'count' ? 'Count' : dk} stroke={CHART_BAR_COLORS[i % CHART_BAR_COLORS.length]} fill={CHART_BAR_COLORS[i % CHART_BAR_COLORS.length]} fillOpacity={0.4} />
+                    ))}
+                  </AreaChart>
+                );
+              }
+              if (kind === 'pie' || kind === 'donut') {
+                const pieData = chartData.map((row: Record<string, unknown>) => ({
+                  name: String(row[xKey] ?? ''),
+                  value: Number(row[yKey]) || 0
+                }));
+                return (
+                  <PieChart>
+                    <Pie
+                      data={pieData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={kind === 'donut' ? 50 : 0}
+                      outerRadius={80}
+                      paddingAngle={2}
+                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                      dataKey="value"
+                    >
+                      {pieData.map((_, index) => (
+                        <Cell key={`cell-${index}`} fill={CHART_BAR_COLORS[index % CHART_BAR_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                    <Legend iconType="circle" />
+                  </PieChart>
+                );
+              }
+              return (
+                <BarChart data={chartData} barCategoryGap="20%" barGap={8} barSize={32}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
+                  <XAxis dataKey={xKey} {...axisProps} />
+                  <YAxis {...yAxisProps} tickFormatter={(v) => (typeof v === 'number' ? v.toLocaleString() : v)} />
+                  <Tooltip {...tooltipProps} />
+                  <Legend iconType="circle" />
+                  {dataKeys.map((dk, i) => (
+                    <Bar key={dk} dataKey={dk} name={dk === 'count' ? 'Count' : dk} fill={CHART_BAR_COLORS[i % CHART_BAR_COLORS.length]} radius={[4, 4, 0, 0]}>
+                      {dataKeys.length === 1 && chartData.length
+                        ? chartData.map((_, idx) => <Cell key={idx} fill={CHART_BAR_COLORS[idx % CHART_BAR_COLORS.length]} />)
+                        : null}
+                    </Bar>
                   ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            )}
+                </BarChart>
+              );
+            })()}
           </ResponsiveContainer>
         </div>
       </Card>

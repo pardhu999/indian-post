@@ -32,6 +32,7 @@ interface TableSelectionProps {
   onBack?: () => void;
   mode?: 'quick' | 'modeling';
   selectedDbId?: string;
+  selectedDatabase?: string;
   sessionId?: string | null;
 }
 
@@ -46,6 +47,7 @@ export function TableSelection({
   onBack,
   mode = 'quick',
   selectedDbId = '',
+  selectedDatabase = '',
   sessionId,
 }: TableSelectionProps) {
   const [expandedSchemas, setExpandedSchemas] = useState<string[]>(['public', 'analytics']);
@@ -222,8 +224,10 @@ export function TableSelection({
 
   // Filter columns based on search and category
   const filteredColumns = previewData.columns.filter(col => {
-    const matchesSearch = col.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          col.description.toLowerCase().includes(searchQuery.toLowerCase());
+    const name = String(col?.name ?? '');
+    const description = String(col?.description ?? '');
+    const query = searchQuery.trim().toLowerCase();
+    const matchesSearch = !query || name.toLowerCase().includes(query) || description.toLowerCase().includes(query);
     const matchesCategory = selectedCategory === 'All' || col.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
@@ -251,7 +255,7 @@ export function TableSelection({
             </div>
             <div>
               <h2 className="text-sm font-bold text-[#111827]">PostgreSQL</h2>
-              <p className="text-xs text-[#9CA3AF]">prod-db-01</p>
+              <p className="text-xs text-[#9CA3AF]">{selectedDatabase || selectedDbId || '—'}</p>
             </div>
           </div>
           <Badge className="bg-[#D1FAE5] text-[#065F46] border-[#A7F3D0] text-xs">
@@ -579,7 +583,16 @@ export function TableSelection({
                       </tr>
                     </thead>
                     <tbody className="bg-white">
-                      {filteredColumns.map((col, index) => {
+                      {filteredColumns.length === 0 ? (
+                        <tr>
+                          <td colSpan={2} className="px-4 py-12 text-center text-sm text-[#9CA3AF]">
+                            {searchQuery || selectedCategory !== 'All'
+                              ? 'No columns match your search. Try different keywords or clear the filter.'
+                              : 'No column metadata available.'}
+                          </td>
+                        </tr>
+                      ) : (
+                      filteredColumns.map((col, index) => {
                         const TypeIcon = getTypeIcon(col.type);
                         const isEditing = editingColumnIndex === index;
                         return (
@@ -655,7 +668,8 @@ export function TableSelection({
                             </td>
                           </tr>
                         );
-                      })}
+                      })
+                      )}
                     </tbody>
                   </table>
                 </div>
