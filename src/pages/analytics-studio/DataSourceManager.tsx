@@ -21,7 +21,7 @@ import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
-import { connectionsService, CreateConnectionRequest } from '../../api/services/database/connections.service';
+import { CreateConnectionRequest } from '../../api/services/database/connections.service';
 import { quickInsightsApi, type ConnectDatabaseRequest } from '../../api/analytics/quickInsightsApi';
 import { DATABASE_SOURCES, FILE_UPLOAD_SOURCE, getInputClassName } from '../../config/databaseSources';
 
@@ -33,6 +33,9 @@ interface DataSourceManagerProps {
 }
 
 type DataSourceType = (typeof DATABASE_SOURCES)[number]['id'] | 'csv' | null;
+
+const ANALYTICS_SESSION_KEY = 'analytics_session_id';
+const DEFAULT_SESSION_ID = 'pg_sess';
 
 type ConnectedSourceItem = {
   id: string;
@@ -57,60 +60,35 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling',
 
   const connectedSources = quickSources;
 
+  /** Session ID for ETL/nlp-sql APIs: prop, then localStorage, then default so list always has a valid session. */
+  const effectiveSessionId = sessionId ?? localStorage.getItem(ANALYTICS_SESSION_KEY) ?? DEFAULT_SESSION_ID;
+
   const loadConnectedSources = useCallback(() => {
     setQuickLoading(true);
     setQuickError(null);
-    if (mode === 'quick') {
-      if (!sessionId || !String(sessionId).trim()) {
+    quickInsightsApi
+      .getDatabases(effectiveSessionId)
+      .then((res) => {
+        const items: ConnectedSourceItem[] = (res.databases || []).map((db) => ({
+          id: db.dbId,
+          name: db.displayName ?? db.dbId,
+          type: db.dbType ?? '',
+          status: db.status ?? 'connected',
+          icon: Database,
+          color: '#0052FF',
+          lastSync: '—',
+          tables: '—',
+          latency: '—',
+          rows: '—',
+        }));
+        setQuickSources(items);
+      })
+      .catch((err) => {
+        setQuickError(err instanceof Error ? err.message : 'Failed to load databases');
         setQuickSources([]);
-        setQuickLoading(false);
-        setQuickError(null);
-        return;
-      }
-      quickInsightsApi
-        .getDatabases(sessionId)
-        .then((res) => {
-          const items: ConnectedSourceItem[] = (res.databases || []).map((db) => ({
-            id: db.dbId,
-            name: db.displayName ?? db.dbId,
-            type: db.dbType ?? '',
-            status: db.status ?? '',
-            icon: Database,
-            color: '#0052FF',
-            lastSync: '—',
-            tables: '—',
-            latency: '—',
-            rows: '—',
-          }));
-          setQuickSources(items);
-        })
-        .catch((err) => {
-          setQuickError(err instanceof Error ? err.message : 'Failed to load ETL databases');
-          setQuickSources([]);
-        })
-        .finally(() => setQuickLoading(false));
-    } else {
-      connectionsService
-        .getAll()
-        .then((list) => {
-          const items: ConnectedSourceItem[] = list.map((db) => ({
-            id: db.id,
-            name: db.name,
-            type: db.db_type ?? '',
-            status: db.status ?? '',
-            icon: Database,
-            color: '#0052FF',
-            lastSync: '—',
-            tables: '—',
-            latency: '—',
-            rows: '—',
-          }));
-          setQuickSources(items);
-        })
-        .catch((err) => setQuickError(err instanceof Error ? err.message : 'Failed to load databases'))
-        .finally(() => setQuickLoading(false));
-    }
-  }, [mode, sessionId]);
+      })
+      .finally(() => setQuickLoading(false));
+  }, [effectiveSessionId]);
 
   useEffect(() => {
     loadConnectedSources();
@@ -249,21 +227,36 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling',
       if (mode === 'quick') {
         const response = await quickInsightsApi.connectDatabase(payload as unknown as ConnectDatabaseRequest);
         handleCloseDialog();
-        if (response.session_id && response.dbId) {
-          const displayName = formFields.database
-            ? `${formFields.database}`
-            : response.dbId;
-          toast.success(response.message ?? 'Database connected successfully');
-          onSourceSelected(displayName, response.dbId, response.session_id);
+        if (response.session_id) {
+          localStorage.setItem(ANALYTICS_SESSION_KEY, response.session_id);
+          if (response.dbId) {
+            const displayName = formFields.database
+              ? `Postgresql - ${formFields.database}`
+              : response.dbId;
+            toast.success(response.message ?? 'Database connected successfully');
+            onSourceSelected(displayName, response.dbId, response.session_id);
+          } else {
+            toast.success(response.message ?? 'Database connected successfully');
+            setQuickError(null);
+            loadConnectedSources();
+          }
         } else {
           toast.success(response.message ?? 'Database connected successfully');
-          if (response.session_id) setQuickError(null);
           loadConnectedSources();
         }
       } else {
-        await connectionsService.create(payload);
+        const response = await quickInsightsApi.connectDatabase(payload as unknown as ConnectDatabaseRequest);
         handleCloseDialog();
-        toast.success('Database connected successfully');
+        if (response.session_id) {
+          localStorage.setItem(ANALYTICS_SESSION_KEY, response.session_id);
+          if (response.dbId) {
+            const displayName = formFields.database
+              ? `Postgresql - ${formFields.database}`
+              : response.dbId;
+            onSourceSelected(displayName, response.dbId, response.session_id);
+          }
+        }
+        toast.success(response.message ?? 'Database connected successfully');
         loadConnectedSources();
       }
     } catch (err) {
@@ -317,15 +310,15 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling',
           <div className="text-[10px] font-semibold text-[#9CA3AF] uppercase tracking-wider px-2 mb-2">
             Connected ({connectedSources.length})
           </div>
-          {mode === 'quick' && !sessionId && !quickLoading && (
+          {!quickLoading && connectedSources.length === 0 && (
             <div className="px-2 py-3 text-xs text-[#6B7280]">
               Connect a database below to get started. You will receive a session and can then select tables.
             </div>
           )}
-          {mode === 'quick' && quickLoading && (
+          {quickLoading && (
             <div className="px-2 py-4 text-xs text-[#6B7280]">Loading databases...</div>
           )}
-          {mode === 'quick' && quickError && (
+          {quickError && (
             <div className="px-2 py-2 text-xs text-[#DC2626]">{quickError}</div>
           )}
           {connectedSources.map((source) => {
@@ -333,9 +326,9 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling',
             return (
               <button
                 key={source.id}
-                onClick={() => onSourceSelected(source.name, mode === 'quick' ? source.id : undefined, sessionId ?? undefined)}
+                onClick={() => onSourceSelected(source.name, source.id, effectiveSessionId)}
                 className="w-full group"
-                disabled={mode === 'quick' && quickLoading}
+                disabled={quickLoading}
               >
                 <Card className="p-3 border-[#E5E9F0] hover:border-[#0052FF] hover:shadow-md transition-all">
                   <div className="flex items-start gap-3 mb-3">

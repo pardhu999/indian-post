@@ -75,7 +75,7 @@ export default function AnalyticsStudio({ onNavigate }: AnalyticsStudioProps = {
         onComplete={handleTableSelectionComplete}
         onBack={() => setWorkflowStep('data-source')}
         mode={selectedMode === 'quick' ? 'quick' : 'modeling'}
-        selectedDbId={selectedMode === 'quick' ? selectedDbId : undefined}
+        selectedDbId={selectedDbId}
         sessionId={sessionId}
       />
     );

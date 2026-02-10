@@ -64,30 +64,30 @@ export function TableSelection({
   const [previewLoading, setPreviewLoading] = useState(false);
   const [extractedMetadataTableName, setExtractedMetadataTableName] = useState<string | null>(null);
 
-  const databases = mode === 'quick' && selectedDbId
+  const databases = selectedDbId
     ? [{ name: 'public', schemas: [{ name: 'public', tables: apiTables.map((name) => ({ name, rows: '—', columns: 0 })) }] }]
     : [];
 
   useEffect(() => {
-    if (mode !== 'quick' || !selectedDbId) return;
+    if (!selectedDbId) return;
     setApiTablesLoading(true);
     quickInsightsApi.getTables(selectedDbId, sessionId ?? undefined)
       .then((res) => setApiTables(res.tables || []))
       .catch(() => setApiTables([]))
       .finally(() => setApiTablesLoading(false));
-  }, [mode, selectedDbId, sessionId]);
+  }, [selectedDbId, sessionId]);
 
   useEffect(() => {
-    if (mode !== 'quick' || !selectedDbId) return;
+    if (!selectedDbId) return;
     setExtractedMetadataTableName(null);
     quickInsightsApi
       .extractMetadataByDbId(selectedDbId, sessionId ?? undefined)
       .then((res) => setExtractedMetadataTableName(res.metadata_table_name ?? null))
       .catch(() => setExtractedMetadataTableName(null));
-  }, [mode, selectedDbId, sessionId]);
+  }, [selectedDbId, sessionId]);
 
   useEffect(() => {
-    if (mode !== 'quick' || !selectedDbId || selectedTables.length === 0) {
+    if (!selectedDbId || selectedTables.length === 0) {
       setPreviewTableName('');
       setPreviewColumns(DEFAULT_PREVIEW_COLUMNS);
       setPreviewRows(DEFAULT_PREVIEW_ROWS);
@@ -123,9 +123,9 @@ export function TableSelection({
         setPreviewRows(DEFAULT_PREVIEW_ROWS);
       })
       .finally(() => setPreviewLoading(false));
-  }, [mode, selectedDbId, sessionId, selectedTables.length > 0 ? selectedTables[0] : '']);
+  }, [selectedDbId, sessionId, selectedTables.length > 0 ? selectedTables[0] : '']);
 
-  const previewData = mode === 'quick' && selectedDbId
+  const previewData = selectedDbId
     ? { table: previewTableName, columns: previewColumns, rows: previewRows }
     : { table: '', columns: DEFAULT_PREVIEW_COLUMNS, rows: DEFAULT_PREVIEW_ROWS };
 
@@ -157,7 +157,7 @@ export function TableSelection({
   };
 
   const handleContinue = () => {
-    if (mode === 'quick' && selectedDbId) {
+    if (selectedDbId) {
       onComplete(selectedTables, extractedMetadataTableName ?? undefined, selectedDbId);
     } else {
       onComplete(selectedTables);

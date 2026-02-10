@@ -24,6 +24,7 @@ export interface Database {
   dbType: string;
   displayName: string;
   status: string;
+  session_id?: string;
 }
 
 export interface DatabasesResponse {
@@ -183,6 +184,7 @@ export const quickInsightsApi = {
       dbType: (db.dbType ?? db.db_type) as string,
       displayName: (db.displayName ?? db.display_name ?? db.dbId ?? db.db_id) as string,
       status: (db.status) as string,
+      session_id: (db.session_id as string) ?? undefined,
     }));
     return { databases };
   },
@@ -336,10 +338,10 @@ export const quickInsightsApi = {
 
   /**
    * Connect / register a database for Analytics (Data Source page).
-   * Returns session_id from backend; use it for subsequent getDatabases, getTables, nlp-query, etc.
+   * Uses ETL POST /api/v1/database/connect. Returns session_id from backend; use it for subsequent getDatabases, getTables, nlp-query, etc.
    */
   async connectDatabase(payload: ConnectDatabaseRequest): Promise<ConnectDatabaseResponse> {
-    const response = await fetch(`${BASE}${API_PREFIX}/nlp-sql/connect`, {
+    const response = await fetch(`${BASE}${API_PREFIX}/database/connect`, {
       method: 'POST',
       headers: {
         Accept: 'application/json',
