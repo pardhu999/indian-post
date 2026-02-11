@@ -1640,7 +1640,7 @@ export function MLNotebookIntegrated() {
       {/* Main Editor Area */}
       <div className="flex-1 flex flex-col min-w-0 ml-0 sm:ml-72">
         {/* Toolbar */}
-        <div className="h-14 bg-[#0f1f38] border-b border-[#1a2840] flex items-center justify-between px-6 shrink-0">
+        <div className="h-14 bg-[#0f1f38] border-b border-[#1a2840] flex items-center justify-between px-6 shrink-0 fixed top-[72px] left-0 right-0 sm:left-[22rem] z-30">
           <div className="flex items-center gap-3">
             <input
               ref={fileInputRef}
@@ -1761,7 +1761,7 @@ export function MLNotebookIntegrated() {
         </div>
 
         {/* Notebook Content */}
-        <div className="flex-1 bg-[#0B1B34] h-[calc(100vh-72px)] overflow-y-auto">
+        <div className="flex-1 bg-[#0B1B34] h-[calc(100vh-72px)] overflow-y-auto pt-14">
           <div className="max-w-5xl mx-auto p-6 pb-12">
             {loading && cells.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20">
