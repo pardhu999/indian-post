@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Play, MoreVertical, Trash2, ChevronDown, ChevronUp, Copy, Clock } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { copyToClipboard } from '../../../utils/clipboard';
@@ -23,6 +23,9 @@ interface NotebookCellProps {
   isRunning?: boolean;
   inputValue?: string;
   onInputChange?: (value: string) => void;
+  onInputSubmit?: (value: string) => void;
+  inputRequestId?: string;
+  showInput?: boolean;
   images?: ImageData[];
 }
 
@@ -39,12 +42,19 @@ export function NotebookCell({
   isRunning = false,
   inputValue: externalInputValue = '',
   onInputChange,
+  onInputSubmit,
+  inputRequestId,
+  showInput,
   images,
 }: NotebookCellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [localContent, setLocalContent] = useState(content);
   const [hasRun, setHasRun] = useState(false);
   const [inputValue, setInputValue] = useState(externalInputValue);
+
+  useEffect(() => {
+    setInputValue(externalInputValue || '');
+  }, [externalInputValue]);
 
   // Detect if output looks like HTML (for rendering tables / rich outputs)
   const isHtmlOutput = (text?: string) => {
@@ -322,8 +332,8 @@ export function NotebookCell({
 
 
   // Show the "Input value" field only for code cells that actually use input()
-  const needsInput =
-    type === 'code' && /\binput\s*\(/.test(localContent || '');
+  const needsInput = type === 'code' && /\binput\s*\(/.test(localContent || '');
+  const shouldShowInput = Boolean(showInput ?? inputRequestId);
 
   const handleRunClick = () => {
     setHasRun(true);
@@ -389,10 +399,22 @@ export function NotebookCell({
     // Optional: You can add toast notification here if needed
   };
 
+  const handleInputSubmit = () => {
+    if (!onInputSubmit) return;
+    onInputSubmit(inputValue);
+  };
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleInputSubmit();
+    }
+  };
+
   return (
     <div className="group relative mb-4">
       {/* Cell Container */}
-      <div className="bg-[#1a2332] rounded-xl border border-[#2a3441] hover:border-[#C21807]/30 transition-colors">
+      <div className="bg-[#1a2332] rounded-xl border border-[#2a3441] hover:border-[#C21807]/30 transition-colors focus-within:border-[#F5C518] focus-within:ring-2 focus-within:ring-[#F5C518]/60">
         {/* Cell Header */}
         <div className="flex items-center justify-between px-4 py-2 border-b border-[#2a3441]">
           <div className="flex items-center gap-2">
@@ -417,7 +439,7 @@ export function NotebookCell({
             )}
           </div>
 
-          <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <div className="flex items-center gap-2 opacity-100">
             {type === 'code' && (
               <Button
                 size="sm"
@@ -435,12 +457,6 @@ export function NotebookCell({
               title="Copy cell content"
             >
               <Copy className="w-4 h-4 text-gray-400" />
-            </button>
-            <button 
-              className="p-1 hover:bg-[#2a3441] rounded"
-              title="More options"
-            >
-              <MoreVertical className="w-4 h-4 text-gray-400" />
             </button>
             <button
               onClick={onDelete}
@@ -471,7 +487,7 @@ export function NotebookCell({
             </div>
 
             {/* Value input row shown after Run is clicked, only for cells using input() */}
-            {hasRun && needsInput && (
+            {needsInput && shouldShowInput && (
               <div className="border-t border-[#2a3441]">
                 <div className="relative">
                   <div className="absolute left-0 top-0 bottom-0 w-12 bg-[#0f1621] border-r border-[#2a3441] flex items-start justify-center pt-3">
@@ -487,8 +503,19 @@ export function NotebookCell({
                         setInputValue(val);
                         onInputChange?.(val);
                       }}
+                      onKeyDown={handleInputKeyDown}
                       className="flex-1 bg-[#0f1621] border border-[#2a3441] rounded px-2 py-1 text-xs text-gray-200 focus:outline-none focus:border-[#C21807]"
                     />
+                    {onInputSubmit && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={handleInputSubmit}
+                        className="h-7 px-2 bg-[#1a2840] text-gray-200 border border-[#2a3441] hover:bg-[#22314a]"
+                      >
+                        Send
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>

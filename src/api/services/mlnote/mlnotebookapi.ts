@@ -39,6 +39,8 @@ export interface MLNotebookSessionResponse {
   result?: any;
   output?: string;
   error?: string;
+  input_id?: string;
+  status?: string;
   [key: string]: any;
 }
 
@@ -231,6 +233,42 @@ export const mlNotebookApi = {
     if (!response.ok) {
       throw new Error(
         `Notebook action failed (${response.status}): ${await response.text()}`
+      );
+    }
+
+    return parseJsonSafe<MLNotebookSessionResponse>(response);
+  },
+
+  async provideInput(
+    sessionId: string,
+    inputId: string,
+    userInput: string,
+    config?: MLNotebookApiConfig
+  ): Promise<MLNotebookSessionResponse> {
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/notebook/${sessionId}`;
+
+    const payload: MLNotebookSessionRequest = {
+      action: 'provide_input',
+      data: {
+        session_id: sessionId,
+        input_id: inputId,
+        user_input: userInput,
+      },
+    };
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Provide input failed (${response.status}): ${await response.text()}`
       );
     }
 
