@@ -15,12 +15,14 @@ spec:
       labels:
         app: india-post-frontend
     spec:
+      imagePullSecrets:
+      - name: acr-secret
       containers:
       - name: india-post-frontend
         image: allvysharedacr.azurecr.io/india-post-frontend:latest
         imagePullPolicy: Always
         ports:
-        - containerPort: 3000
+        - containerPort: 80
         resources:
           requests:
             memory: "128Mi"
@@ -31,12 +33,12 @@ spec:
         livenessProbe:
           httpGet:
             path: /
-            port: 3000
+            port: 80
           initialDelaySeconds: 30
           periodSeconds: 10
         readinessProbe:
           httpGet:
             path: /
-            port: 3000
+            port: 80
           initialDelaySeconds: 5
           periodSeconds: 5
