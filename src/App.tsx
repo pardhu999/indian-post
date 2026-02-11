@@ -15,7 +15,6 @@ import { Settings } from './pages/core/Settings';
 import Integrations from './pages/core/Integrations';
 
 // AI/ML Pages
-import { AIAgentStudio } from './pages/ai-ml/AIAgentStudio';
 import { PYXAgentBuilder } from './pages/ai-ml/PYXAgentBuilder';
 import { MLNotebookIntegrated } from './pages/ai-ml/MLNotebookIntegrated';
 import { RAGConsole } from './pages/ai-ml/RAGConsole';
@@ -23,6 +22,17 @@ import { DocumentGenerator } from './pages/ai-ml/DocumentGenerator';
 import { FraudDetection } from './pages/ai-ml/FraudDetection';
 import { AppBuilder } from './pages/ai-ml/AppBuilder';
 
+// AI Redesign Pages
+import { BlueprintPlanningScreen } from './pages/ai-agent-builder/BlueprintPlanningScreen';
+import { BuildDeployScreen } from './pages/ai-agent-builder/BuildDeployScreen';
+import { CodeGenerationScreen } from './pages/ai-agent-builder/CodeGenerationScreen';
+import { DeploymentDetailsScreen } from './pages/ai-agent-builder/DeploymentDetailsScreen';
+import { IntentUnderstandingScreen } from './pages/ai-agent-builder/IntentUnderstandingScreen';
+import { InteractiveModeDialog } from './pages/ai-agent-builder/InteractiveModeDialog';
+import { ObservabilityScreen } from './pages/ai-agent-builder/ObservabilityScreen';
+import { PolicyValidationScreen } from './pages/ai-agent-builder/PolicyValidationScreen';
+import { SCMScreen } from './pages/ai-agent-builder/SCMScreen';
+import { AgentBuilderFlow } from './pages/ai-agent-builder/AgentBuilderFlow';
 // Database Pages
 import { DatabaseHub } from './pages/database/DatabaseHub';
 import { DatabaseHubSplitPane } from './pages/database/DatabaseHubSplitPane';
@@ -464,7 +474,7 @@ export default function App() {
             {(navigate) => (
               <MainLayout activePage="agents" onPageChange={(page) => navigate(page)}>
                 <PageWrapper onNavigate={navigate}>
-                  <AIAgentStudio />
+                  <AgentBuilderFlow />
                 </PageWrapper>
               </MainLayout>
             )}
@@ -555,7 +565,138 @@ export default function App() {
           </NavigationWrapper>
         } 
       />
-
+      {/* AI agent builder Pages */}
+      <Route 
+        path="/blueprint-planning" 
+        element={
+          <NavigationWrapper>
+            {(navigate) => (
+              <MainLayout activePage="blueprint-planning" onPageChange={(page) => navigate(page)}>
+                <PageWrapper onNavigate={navigate}>
+                  <BlueprintPlanningScreen agentData={{}} onComplete={() => {}} />
+                </PageWrapper>
+              </MainLayout>
+            )}
+          </NavigationWrapper>
+        } 
+      />
+      <Route 
+        path="/build-deploy" 
+        element={
+          <NavigationWrapper>
+            {(navigate) => (
+              <MainLayout activePage="build-deploy" onPageChange={(page) => navigate(page)}>
+                <PageWrapper onNavigate={navigate}>
+                  <BuildDeployScreen agentData={{}} onComplete={() => {}} />
+                </PageWrapper>
+              </MainLayout>
+            )}
+          </NavigationWrapper>
+        } 
+      />
+      <Route 
+        path="/code-generation" 
+        element={
+          <NavigationWrapper>
+            {(navigate) => (
+              <MainLayout activePage="code-generation" onPageChange={(page) => navigate(page)}>
+                <PageWrapper onNavigate={navigate}>
+                  <CodeGenerationScreen agentData={{}} onComplete={() => {}} />
+                </PageWrapper>
+              </MainLayout>
+            )}
+          </NavigationWrapper>
+        } 
+      />
+      <Route 
+        path="/deployment-details" 
+        element={
+          <NavigationWrapper>
+            {(navigate) => (
+              <MainLayout activePage="deployment-details" onPageChange={(page) => navigate(page)}>
+                <PageWrapper onNavigate={navigate}>
+                  <DeploymentDetailsScreen agentData={{}} />
+                </PageWrapper>
+              </MainLayout>
+            )}
+          </NavigationWrapper>
+        } 
+      />
+      <Route 
+        path="/intent-understanding" 
+        element={
+          <NavigationWrapper>
+            {(navigate) => (
+              <MainLayout activePage="intent-understanding" onPageChange={(page) => navigate(page)}>
+                <PageWrapper onNavigate={navigate}>
+                  <IntentUnderstandingScreen onComplete={() => {}} />
+                </PageWrapper>
+              </MainLayout>
+            )}
+          </NavigationWrapper>
+        } 
+      />
+      <Route 
+        path="/interactive-mode" 
+        element={
+          <NavigationWrapper>
+            {(navigate) => (
+              <MainLayout activePage="interactive-mode" onPageChange={(page) => navigate(page)}>
+                <PageWrapper onNavigate={navigate}>
+                  <InteractiveModeDialog
+                    isOpen={true}
+                    onClose={() => {}}
+                    onComplete={() => {}}
+                    initialPrompt=""
+                  />
+                </PageWrapper>
+              </MainLayout>
+            )}
+          </NavigationWrapper>
+        } 
+      />  
+      <Route 
+        path="/observability" 
+        element={
+          <NavigationWrapper>
+            {(navigate) => (
+              <MainLayout activePage="observability" onPageChange={(page) => navigate(page)}>
+                <PageWrapper onNavigate={navigate}>
+                  <ObservabilityScreen agentData={{}} />
+                </PageWrapper>
+              </MainLayout>
+            )}
+          </NavigationWrapper>
+        } 
+      />
+      <Route 
+        path="/policy-validation" 
+        element={
+          <NavigationWrapper>
+            {(navigate) => (
+              <MainLayout activePage="policy-validation" onPageChange={(page) => navigate(page)}>
+                <PageWrapper onNavigate={navigate}>
+                  <PolicyValidationScreen agentData={{}} onComplete={() => {}} />
+                </PageWrapper>
+              </MainLayout>
+            )}
+          </NavigationWrapper>
+        } 
+      />
+      <Route 
+        path="/scm" 
+        element={
+          <NavigationWrapper>
+            {(navigate) => (
+              <MainLayout activePage="scm" onPageChange={(page) => navigate(page)}>
+                <PageWrapper onNavigate={navigate}>
+                  <SCMScreen agentData={{}} onComplete={() => {}} />
+                </PageWrapper>
+              </MainLayout>
+            )}
+          </NavigationWrapper>
+        } 
+      />
       {/* Database Pages */}
       <Route 
         path="/database" 

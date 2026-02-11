@@ -7,8 +7,6 @@ import {
   Save,
   Plus,
   FileCode,
-  Database,
-  Settings as SettingsIcon,
   BookOpen,
   Trash2,
   Edit2,
@@ -30,9 +28,7 @@ interface NotebookItem {
 }
 
 export function MLNotebookIntegrated() {
-  const [runtime] = useState('gpu');
   const [cells, setCells] = useState<any[]>([]);
-  const [datasets, setDatasets] = useState<any[]>([]);
   const [files, setFiles] = useState<any[]>([]);
   const [notebooks, setNotebooks] = useState<NotebookItem[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
@@ -48,6 +44,8 @@ export function MLNotebookIntegrated() {
   const [editingNotebookId, setEditingNotebookId] = useState<number | string | null>(null);
   const [editingNotebookTitle, setEditingNotebookTitle] = useState('');
   const notebookTitleInputRefs = useRef<Map<number | string, HTMLInputElement>>(new Map());
+
+  const sanitizeNotebookTitleInput = (value: string) => value.replace(/[^A-Za-z ]/g, '');
 
   const handleDownloadFile = async (file: any, e?: React.MouseEvent) => {
     // Prevent event propagation if event is provided
@@ -240,6 +238,214 @@ export function MLNotebookIntegrated() {
     }
   };
 
+  const parseNotebookExecutionResponse = (response: any) => {
+    const outputText =
+      response?.output !== undefined && response?.output !== null
+        ? String(response.output)
+        : response?.result !== undefined && response?.result !== null
+          ? String(response.result)
+          : response?.stdout !== undefined && response?.stdout !== null
+            ? String(response.stdout)
+            : response?.data?.output !== undefined && response?.data?.output !== null
+              ? String(response.data.output)
+              : response?.data?.result !== undefined && response?.data?.result !== null
+                ? String(response.data.result)
+                : response?.data?.stdout !== undefined && response?.data?.stdout !== null
+                  ? String(response.data.stdout)
+                  : '';
+
+    const errorText =
+      response?.error !== undefined && response?.error !== null
+        ? String(response.error)
+        : response?.stderr !== undefined && response?.stderr !== null
+          ? String(response.stderr)
+          : '';
+
+    const extractInputRequest = (text?: string) => {
+      if (!text) return null;
+      const lines = text.split('\n');
+      const line = lines.find((l) => l.trim().startsWith('INPUT_REQUIRED:'));
+      if (!line) return null;
+      const raw = line.trim().slice('INPUT_REQUIRED:'.length);
+      const firstColon = raw.indexOf(':');
+      if (firstColon === -1) {
+        const idOnly = raw.trim();
+        return idOnly ? { id: idOnly, prompt: '' } : null;
+      }
+      const id = raw.slice(0, firstColon).trim();
+      const prompt = raw.slice(firstColon + 1).trim();
+      if (!id) return null;
+      return { id, prompt };
+    };
+
+    const status =
+      response?.status ||
+      response?.data?.status ||
+      response?.result?.status ||
+      '';
+
+    const parsedInput =
+      response?.input_id ||
+      response?.prompt ||
+      response?.data?.input_id ||
+      response?.data?.prompt
+        ? {
+            id: response?.input_id || response?.data?.input_id,
+            prompt: response?.prompt || response?.data?.prompt || '',
+          }
+        : extractInputRequest(outputText);
+
+    const inputRequestId =
+      response?.input_id ??
+      response?.inputId ??
+      response?.data?.input_id ??
+      response?.data?.inputId ??
+      response?.result?.input_id ??
+      response?.result?.inputId ??
+      response?.prompt?.input_id ??
+      response?.prompt?.inputId ??
+      response?.input?.id ??
+      response?.input?.input_id ??
+      parsedInput?.id ??
+      null;
+
+    let finalOutput = '';
+
+    if (parsedInput?.id) {
+      finalOutput = parsedInput.prompt || 'Input required';
+    } else if (errorText && errorText.trim().length > 0) {
+      finalOutput = `Error: ${errorText}`;
+      if (outputText && outputText.length > 0) {
+        finalOutput += `\n\nOutput:\n${outputText}`;
+      }
+    } else if (
+      outputText !== undefined &&
+      outputText !== null &&
+      outputText !== ''
+    ) {
+      finalOutput = outputText;
+    } else if (inputRequestId || status === 'input_required') {
+      finalOutput = 'Input required';
+    } else if (status === 'completed' && outputText === '') {
+      finalOutput = '';
+    } else {
+      finalOutput = 'No output';
+    }
+
+    const executionTime =
+      response?.execution_time ||
+      response?.executionTime ||
+      response?.data?.execution_time ||
+      0;
+
+    const images = response?.images || response?.data?.images || [];
+    const imageData = images.map((img: any) => ({
+      type: img.type || 'image/png',
+      data: img.data || '',
+      width: img.width,
+      height: img.height,
+    }));
+
+    return {
+      finalOutput,
+      executionTime,
+      imageData,
+      inputRequestId,
+      status,
+      outputText,
+    };
+  };
+
+  const extractCellsArray = (responseObj: any): any[] => {
+    if (!responseObj || typeof responseObj !== 'object') return [];
+    if (Array.isArray(responseObj.cells)) return responseObj.cells;
+    if (Array.isArray(responseObj.data)) return responseObj.data;
+    if (Array.isArray(responseObj.data?.cells)) return responseObj.data.cells;
+    if (Array.isArray(responseObj.notebook?.cells)) return responseObj.notebook.cells;
+    return [];
+  };
+
+  const extractCellOutput = (cellData: any) => {
+    const outputText =
+      cellData?.output !== undefined && cellData?.output !== null
+        ? String(cellData.output)
+        : cellData?.result !== undefined && cellData?.result !== null
+          ? String(cellData.result)
+          : cellData?.stdout !== undefined && cellData?.stdout !== null
+            ? String(cellData.stdout)
+            : '';
+
+    const executionTime =
+      cellData?.execution_time || cellData?.executionTime || 0;
+
+    const images = cellData?.images || cellData?.apiResponse?.images || [];
+    const imageData = images.length > 0 ? images.map((img: any) => ({
+      type: img.type || 'image/png',
+      data: img.data || '',
+      width: img.width,
+      height: img.height,
+    })) : undefined;
+
+    return { outputText, executionTime, imageData };
+  };
+
+  const refreshCellOutputFromServer = async (
+    sessionId: string,
+    cellId: string,
+    backendCellId?: string | number,
+    attempts: number = 3
+  ) => {
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        const response = await mlNotebookApi.getNotebook(sessionId);
+        const cellsData = extractCellsArray(response);
+        const targetId = backendCellId ?? cellId;
+        const serverCell = cellsData.find(
+          (c: any) =>
+            String(c.id || c.cell_id) === String(targetId)
+        );
+        if (!serverCell) {
+          if (attempt < attempts - 1) {
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            continue;
+          }
+          return;
+        }
+
+        const { outputText, executionTime, imageData } =
+          extractCellOutput(serverCell);
+
+        if (outputText === '' && (!imageData || imageData.length === 0)) {
+          if (attempt < attempts - 1) {
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            continue;
+          }
+          return;
+        }
+
+        setCells((prev) =>
+          prev.map((c) =>
+            String(c.id) === String(cellId)
+              ? {
+                  ...c,
+                  output: outputText || c.output,
+                  executionTime: executionTime || c.executionTime,
+                  images: imageData ?? c.images,
+                }
+              : c,
+          ),
+        );
+        return;
+      } catch {
+        if (attempt < attempts - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          continue;
+        }
+        return;
+      }
+    }
+  };
+
   const handleRunCell = async (cellId: string) => {
     const cell = cells.find((c) => String(c.id) === String(cellId));
     if (!cell) {
@@ -261,58 +467,11 @@ export function MLNotebookIntegrated() {
       const response = await mlNotebookApi.runCell(
         sessionId,
         Number(cellId) || cellId,
-        cell.source || '',
-        cell.inputValue
+        cell.source || ''
       );
 
-      // Update cell with output from API response
-      // The API returns: { execution_id, output, error, status }
-      // Extract output and error from response - check response.output first (most common)
-      const outputText = response.output !== undefined && response.output !== null 
-        ? String(response.output) 
-        : (response as any).result !== undefined && (response as any).result !== null
-        ? String((response as any).result)
-        : (response as any).stdout !== undefined && (response as any).stdout !== null
-        ? String((response as any).stdout)
-        : '';
-      
-      const errorText = response.error !== undefined && response.error !== null
-        ? String(response.error)
-        : (response as any).stderr !== undefined && (response as any).stderr !== null
-        ? String((response as any).stderr)
-        : '';
-      
-      // Determine final output to display
-      // The API response has output and error fields directly
-      // Priority: error (if exists and not empty) > output (if exists) > "No output"
-      let finalOutput = '';
-      
-      if (errorText && errorText.trim().length > 0) {
-        // Error is present and not just whitespace
-        finalOutput = `Error: ${errorText}`;
-        if (outputText && outputText.length > 0) {
-          finalOutput += `\n\nOutput:\n${outputText}`;
-        }
-      } else if (outputText !== undefined && outputText !== null && outputText !== '') {
-        // Output exists - use it directly (even if it's just whitespace or newlines)
-        // This is the key fix: check for undefined/null/empty string, not just length
-        finalOutput = outputText;
-      } else {
-        // No output or error at all
-        finalOutput = 'No output';
-      }
-
-      // Extract execution time if available
-      const executionTime = response.execution_time || response.executionTime || response.data?.execution_time || 0;
-
-      // Extract image data from response if available
-      const images = (response as any).images || [];
-      const imageData = images.map((img: any) => ({
-        type: img.type || 'image/png',
-        data: img.data || '',
-        width: img.width,
-        height: img.height,
-      }));
+      const { finalOutput, executionTime, imageData, inputRequestId, status, outputText } =
+        parseNotebookExecutionResponse(response);
 
       // Update cell with output - ensure we preserve the full output
       setCells((prev) =>
@@ -320,16 +479,26 @@ export function MLNotebookIntegrated() {
           String(c.id) === String(cellId)
             ? {
                 ...c,
-                output: finalOutput, // This will be displayed in NotebookCell
+                output: finalOutput === '' ? c.output : finalOutput, // avoid wiping output
                 executionTime: executionTime,
                 // Store full API response for debugging/display
                 apiResponse: response,
                 // Store image data for display
                 images: imageData.length > 0 ? imageData : undefined,
+                inputRequestId: inputRequestId || undefined,
               }
             : c,
         ),
       );
+
+      const hasOutput =
+        (outputText && outputText.trim().length > 0) ||
+        (imageData && imageData.length > 0);
+
+      if (!hasOutput && (!inputRequestId || status === 'completed')) {
+        const backendId = cell.backendCellId ?? cellId;
+        await refreshCellOutputFromServer(sessionId, String(cellId), backendId);
+      }
 
       // Update notebook timestamp
       if (response.updated_at) {
@@ -345,6 +514,127 @@ export function MLNotebookIntegrated() {
       const errorMessage = error?.message || 'Error running cell. See console for details.';
       
       // Store error in cell for display
+      setCells((prev) =>
+        prev.map((c) =>
+          String(c.id) === String(cellId)
+            ? {
+                ...c,
+                output: `Error: ${errorMessage}`,
+                apiResponse: { success: false, error: errorMessage },
+              }
+            : c,
+        ),
+      );
+    } finally {
+      setRunningCellId(null);
+      setLoading(false);
+    }
+  };
+
+  const normalizeUserInputs = (raw: string) => {
+    return raw
+      .split(/[\n,]+/)
+      .map((part) => {
+        const trimmed = part.trim();
+        if (!trimmed) return '';
+        const eqIndex = trimmed.indexOf('=');
+        return eqIndex >= 0 ? trimmed.slice(eqIndex + 1).trim() : trimmed;
+      })
+      .filter((value) => value.length > 0);
+  };
+
+  const handleProvideInput = async (cellId: string, userInput: string) => {
+    const cell = cells.find((c) => String(c.id) === String(cellId));
+    if (!cell || !cell.inputRequestId) {
+      return;
+    }
+
+    const normalizedInputs = normalizeUserInputs(userInput);
+    if (normalizedInputs.length === 0) {
+      return;
+    }
+
+    const [firstInput, ...remainingInputs] = normalizedInputs;
+
+    setRunningCellId(cellId);
+    setLoading(true);
+
+    try {
+      const notebookSession = await getOrCreateSession();
+      const sessionId = notebookSession.session_id || currentSessionId;
+
+      if (!sessionId) {
+        throw new Error('No active session');
+      }
+
+      let currentInputId = String(cell.inputRequestId);
+      let currentValue = firstInput;
+      let pendingQueue = [...remainingInputs];
+
+      while (currentInputId && currentValue !== undefined) {
+        const response = await mlNotebookApi.provideInput(
+          sessionId,
+          currentInputId,
+          currentValue
+        );
+
+        const {
+          finalOutput,
+          executionTime,
+          imageData,
+          inputRequestId,
+          status,
+          outputText,
+        } = parseNotebookExecutionResponse(response);
+
+        setCells((prev) =>
+          prev.map((c) =>
+            String(c.id) === String(cellId)
+              ? {
+                  ...c,
+                  output: finalOutput === '' ? c.output : finalOutput,
+                  executionTime: executionTime,
+                  apiResponse: response,
+                  images: imageData.length > 0 ? imageData : undefined,
+                  inputRequestId: inputRequestId || undefined,
+                  inputValue: inputRequestId ? c.inputValue : '',
+                  inputQueue: pendingQueue,
+                }
+              : c,
+          ),
+        );
+
+        if (response.updated_at) {
+          setNotebooks((prev) =>
+            prev.map((n) =>
+              n.session_id === sessionId
+                ? { ...n, updated_at: response.updated_at }
+                : n,
+            ),
+          );
+        }
+
+        const hasOutput =
+          (outputText && outputText.trim().length > 0) ||
+          (imageData && imageData.length > 0);
+
+        if (!hasOutput && (!inputRequestId || status === 'completed')) {
+          const backendId = cell.backendCellId ?? cellId;
+          await refreshCellOutputFromServer(sessionId, String(cellId), backendId);
+        }
+
+        if (inputRequestId && pendingQueue.length > 0) {
+          currentInputId = String(inputRequestId);
+          currentValue = pendingQueue.shift() as string;
+          continue;
+        }
+
+        break;
+      }
+    } catch (error: any) {
+      const errorMessage =
+        error?.message || 'Error providing input. See console for details.';
+
       setCells((prev) =>
         prev.map((c) =>
           String(c.id) === String(cellId)
@@ -706,7 +996,7 @@ export function MLNotebookIntegrated() {
   const handleStartEditNotebook = (notebook: NotebookItem, e: React.MouseEvent) => {
     e.stopPropagation(); // Prevent triggering notebook load
     setEditingNotebookId(notebook.id);
-    setEditingNotebookTitle(notebook.title || 'Notebook');
+    setEditingNotebookTitle(sanitizeNotebookTitleInput(notebook.title || 'Notebook'));
     setTimeout(() => {
       const input = notebookTitleInputRefs.current.get(notebook.id);
       if (input) {
@@ -722,7 +1012,7 @@ export function MLNotebookIntegrated() {
       return;
     }
 
-    const title = editingNotebookTitle.trim();
+    const title = sanitizeNotebookTitleInput(editingNotebookTitle).trim();
     const sessionId = notebook.session_id;
 
     if (!sessionId) {
@@ -887,6 +1177,8 @@ export function MLNotebookIntegrated() {
           apiResponse: cell, // Store full API response
           // Preserve any additional metadata
           inputValue: cell.inputValue,
+          inputRequestId:
+            cell.inputRequestId || cell.input_id || cell.inputId || undefined,
           images: imageData, // Restore saved images
         };
       });
@@ -958,6 +1250,8 @@ export function MLNotebookIntegrated() {
           executionTime: cell.execution_time || cell.executionTime || 0,
           apiResponse: cell,
           inputValue: cell.inputValue,
+          inputRequestId:
+            cell.inputRequestId || cell.input_id || cell.inputId || undefined,
         }));
 
         setCells(mappedCells);
@@ -986,33 +1280,9 @@ export function MLNotebookIntegrated() {
       if (leftTab === 'notebooks') {
         // Notebooks tab - only show notebooks, clear other data
         setFiles([]);
-        setDatasets([]);
         return; // Notebooks are already loaded on mount
-      } else if (leftTab === 'datasets') {
-        // Datasets tab - only show datasets, clear other data
-        setFiles([]);
-        try {
-          setLoading(true);
-          const response = await mlNotebookApi.session({
-            action: 'list_datasets',
-            data: {},
-          });
-
-          if (response.datasets && Array.isArray(response.datasets)) {
-            setDatasets(response.datasets);
-          } else if (response.data && Array.isArray(response.data)) {
-            setDatasets(response.data);
-          } else {
-            setDatasets([]);
-          }
-        } catch (error) {
-          setDatasets([]);
-        } finally {
-          setLoading(false);
-        }
       } else if (leftTab === 'files') {
         // Files tab - only show files, clear other data
-        setDatasets([]);
         if (!sessionId) {
           setFiles([]);
           return;
@@ -1076,11 +1346,6 @@ export function MLNotebookIntegrated() {
         } finally {
           setLoading(false);
         }
-      } else if (leftTab === 'env') {
-        // Environment tab - only show environment info, clear other data
-        setFiles([]);
-        setDatasets([]);
-        // Environment data is static, no API call needed
       }
     };
 
@@ -1092,7 +1357,7 @@ export function MLNotebookIntegrated() {
       {/* Left Sidebar */}
       <div className="w-72 bg-[#0f1f38] border-r border-[#1a2840] flex flex-col shrink-0 h-[calc(100vh-72px)] sm:fixed sm:left-16 sm:top-[72px] sm:z-40 sm:overflow-y-auto">
         <Tabs value={leftTab} onValueChange={setLeftTab} className="flex-1 flex flex-col min-h-0">
-          <TabsList className="grid grid-cols-4 bg-[#1a2332] border-b border-[#1a2840] rounded-none h-12 text-xs text-gray-400">
+          <TabsList className="grid grid-cols-2 bg-[#1a2332] border-b border-[#1a2840] rounded-none h-12 text-xs text-gray-400">
             <TabsTrigger
               value="notebooks"
               className="flex items-center justify-center text-gray-300 hover:text-white data-[state=active]:bg-[#C21807] data-[state=active]:text-white"
@@ -1100,22 +1365,10 @@ export function MLNotebookIntegrated() {
               <BookOpen className="w-4 h-4" />
             </TabsTrigger>
             <TabsTrigger
-              value="datasets"
-              className="flex items-center justify-center text-gray-300 hover:text-white data-[state=active]:bg-[#C21807] data-[state=active]:text-white"
-            >
-              <Database className="w-4 h-4" />
-            </TabsTrigger>
-            <TabsTrigger
               value="files"
               className="flex items-center justify-center text-gray-300 hover:text-white data-[state=active]:bg-[#C21807] data-[state=active]:text-white"
             >
               <FileCode className="w-4 h-4" />
-            </TabsTrigger>
-            <TabsTrigger
-              value="env"
-              className="flex items-center justify-center text-gray-300 hover:text-white data-[state=active]:bg-[#C21807] data-[state=active]:text-white"
-            >
-              <SettingsIcon className="w-4 h-4" />
             </TabsTrigger>
           </TabsList>
 
@@ -1154,7 +1407,7 @@ export function MLNotebookIntegrated() {
                                   }
                                 }}
                                 value={editingNotebookTitle}
-                                onChange={(e) => setEditingNotebookTitle(e.target.value)}
+                                onChange={(e) => setEditingNotebookTitle(sanitizeNotebookTitleInput(e.target.value))}
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') {
                                     handleSaveNotebookTitle(notebook);
@@ -1280,42 +1533,6 @@ export function MLNotebookIntegrated() {
             </div>
           </TabsContent>
 
-          <TabsContent value="datasets" className="p-4 mt-0 bg-[#0f1f38]">
-            <h4 className="text-xs font-medium text-gray-400 mb-3">INDIA POST DATA</h4>
-            <div className="space-y-2">
-              {datasets && datasets.length > 0 ? (
-                datasets.map((dataset: any, index: number) => (
-                  <div
-                    key={index}
-                    className="bg-[#1a2840]/50 border border-[#2a3441] rounded-lg p-3 hover:border-[#C21807]/30 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-start justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <Database className="w-4 h-4 text-[#F5C518]" />
-                        <span className="text-sm text-gray-300">
-                          {dataset.name ?? `Dataset ${index + 1}`}
-                        </span>
-                      </div>
-                      {dataset.status && (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-green-900/30 text-green-400">
-                          {dataset.status}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-gray-500">
-                      <span>{dataset.type ?? '-'}</span>
-                      <span>{dataset.size ?? ''}</span>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="text-xs text-gray-500">
-                  No datasets from API yet.
-                </div>
-              )}
-            </div>
-          </TabsContent>
-
           <TabsContent value="files" className="p-4 mt-0 bg-[#0f1f38]">
             <div className="flex items-center justify-between mb-3">
               <h4 className="text-xs font-medium text-gray-400">UPLOADED FILES</h4>
@@ -1417,24 +1634,6 @@ export function MLNotebookIntegrated() {
             </div>
           </TabsContent>
 
-          <TabsContent value="env" className="p-4 mt-0 bg-[#0f1f38]">
-            <h4 className="text-xs font-medium text-gray-400 mb-3">ENVIRONMENT</h4>
-            <div className="space-y-3">
-              <div className="bg-[#1a2840]/50 border border-[#2a3441] rounded-lg p-3">
-                <div className="text-xs text-gray-400 mb-1">Python Version</div>
-                <div className="text-sm text-gray-300">
-                  Not available
-                </div>
-              </div>
-              <div className="bg-[#1a2840]/50 border border-[#2a3441] rounded-lg p-3">
-                <div className="text-xs text-gray-400 mb-1">Runtime</div>
-                <div className="text-sm text-gray-300 flex items-center gap-2">
-                  <div className={`w-2 h-2 rounded-full ${runtime === 'gpu' ? 'bg-green-500' : runtime === 'cpu' ? 'bg-blue-500' : 'bg-yellow-500'}`}></div>
-                  {runtime.toUpperCase()} Local
-                </div>
-              </div>
-            </div>
-          </TabsContent>
         </Tabs>
       </div>
 
@@ -1471,9 +1670,7 @@ export function MLNotebookIntegrated() {
               <div className="flex flex-col">
                 <div className="flex items-center gap-2">
                   <span
-                    className="text-gray-300 font-medium cursor-pointer hover:text-white transition-colors px-2 py-1 rounded hover:bg-[#1a2840]/50"
-                    onClick={handleEditTitle}
-                    title="Click to edit notebook name"
+                    className="text-gray-300 font-medium px-2 py-1"
                   >
                     {notebooks[0]?.title || 'Notebook'}
                   </span>
@@ -1528,7 +1725,7 @@ export function MLNotebookIntegrated() {
               variant="outline"
               onClick={handleResetSession}
               disabled={loading}
-              className="h-9 border-[#2a3441] hover:bg-[#1a2840]"
+              className="h-9 border-[#2a3441] bg-background text-foreground hover:bg-background hover:text-foreground"
             >
               Reset Session
             </Button>
@@ -1537,7 +1734,7 @@ export function MLNotebookIntegrated() {
               variant="outline"
               onClick={handleCreateSession}
               disabled={loading}
-              className="h-9 border-[#2a3441] hover:bg-[#1a2840]"
+              className="h-9 border-[#2a3441] bg-background text-foreground hover:bg-background hover:text-foreground"
             >
               Create Session
             </Button>
@@ -1546,7 +1743,7 @@ export function MLNotebookIntegrated() {
               variant="outline"
               onClick={handleUploadClick}
               disabled={loading}
-              className="h-9 border-[#2a3441] hover:bg-[#1a2840]"
+              className="h-9 border-[#2a3441] bg-background text-foreground hover:bg-background hover:text-foreground"
             >
               Upload File
             </Button>
@@ -1555,7 +1752,7 @@ export function MLNotebookIntegrated() {
               variant="outline"
               onClick={handleSaveNotebook}
               disabled={loading}
-              className="h-9 border-[#2a3441] hover:bg-[#1a2840]"
+              className="h-9 border-[#2a3441] bg-background text-foreground hover:bg-background hover:text-foreground"
             >
               <Save className="w-4 h-4 mr-2" />
               Save
@@ -1598,6 +1795,8 @@ export function MLNotebookIntegrated() {
                     onRun={() => handleRunCell(String(cell.id))}
                     isRunning={runningCellId === cell.id}
                     inputValue={cell.inputValue}
+                    inputRequestId={cell.inputRequestId}
+                    showInput={Boolean(cell.inputRequestId)}
                     images={cell.images}
                     onInputChange={(value) =>
                       setCells((prev) =>
@@ -1605,6 +1804,9 @@ export function MLNotebookIntegrated() {
                           c.id === cell.id ? { ...c, inputValue: value } : c,
                         ),
                       )
+                    }
+                    onInputSubmit={(value) =>
+                      handleProvideInput(String(cell.id), value)
                     }
                     onContentChange={(content) =>
                       handleUpdateCellContent(cell.id, content)
