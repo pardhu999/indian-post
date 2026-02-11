@@ -58,6 +58,7 @@ import {
   Scatter,
 } from 'recharts';
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import quickInsightsApi, { DatabasesResponse } from '../../api/analytics/quickInsightsApi';
 import AnalyticsStudio from '../analytics-studio/AnalyticsStudio';
@@ -717,5 +718,7 @@ export function Analytics() {
     }
   };
 
-  return <AnalyticsStudio />;
+  const [searchParams] = useSearchParams();
+  const sessionIdFromUrl = searchParams.get('session_id') || undefined;
+  return <AnalyticsStudio initialSessionId={sessionIdFromUrl} />;
 }

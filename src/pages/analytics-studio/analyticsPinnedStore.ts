@@ -111,3 +111,13 @@ export function deleteWidget(widgetId: string): void {
   }));
   writeJson(STORAGE_KEY_DASHBOARDS, dashboards);
 }
+
+export function deleteDashboard(dashboardId: string): void {
+  const widgets = getPinnedWidgets().filter((w) => w.dashboardId !== dashboardId);
+  writeJson(STORAGE_KEY_WIDGETS, widgets);
+  const dashboards = getDashboards().filter((d) => d.id !== dashboardId).map((d) => ({
+    ...d,
+    widgetCount: widgets.filter((w) => w.dashboardId === d.id).length,
+  }));
+  writeJson(STORAGE_KEY_DASHBOARDS, dashboards);
+}

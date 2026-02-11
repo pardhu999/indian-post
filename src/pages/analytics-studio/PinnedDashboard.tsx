@@ -1,32 +1,25 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { getDashboards, getPinnedWidgets, deleteWidget } from './analyticsPinnedStore';
+import { getDashboards, getPinnedWidgets, getWidgetsByDashboard, deleteWidget, deleteDashboard } from './analyticsPinnedStore';
 import {
   LayoutDashboard,
   Plus,
   Settings,
   Download,
   Share2,
-  Star,
   Calendar,
   Filter,
   RefreshCw,
-  MoreVertical,
   Maximize2,
   Trash2,
   Edit3,
   Grid3x3,
   ChevronDown,
   TrendingUp,
-  Users,
-  DollarSign,
-  Package,
   CheckCircle2,
   Clock,
   Sparkles,
   Pin,
-  Eye,
-  Copy,
   ExternalLink,
   X,
   ArrowLeft
@@ -76,7 +69,7 @@ interface PinnedDashboardProps {
 
 export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {}) {
   const [dashboards, setDashboards] = useState<ReturnType<typeof getDashboards>>([]);
-  const [widgets, setWidgets] = useState<Widget[]>([]);
+  const [, setWidgets] = useState<Widget[]>([]);
   const [selectedDashboard, setSelectedDashboard] = useState<string>('');
   const [isEditMode, setIsEditMode] = useState(false);
   const [dashboardMenuOpen, setDashboardMenuOpen] = useState(false);
@@ -84,7 +77,8 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
   const [showFilters, setShowFilters] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(false);
 
-  useEffect(() => {
+  // All data from store only (localStorage) — no fallback or hardcoded dashboards/widgets
+  const loadFromStore = () => {
     const d = getDashboards();
     const w: Widget[] = getPinnedWidgets().map((x) => ({
       ...x,
@@ -96,18 +90,44 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
     setWidgets(w);
     if (d.length > 0)
       setSelectedDashboard((prev) => (prev && d.some((x) => x.id === prev) ? prev : d[0].id));
+  };
+
+  useEffect(() => {
+    loadFromStore();
   }, []);
 
   const currentDashboard = dashboards.find((d) => d.id === selectedDashboard);
-  const currentWidgets = widgets.filter((w) => w.dashboardId === selectedDashboard);
+  const currentWidgetsRaw = selectedDashboard ? getWidgetsByDashboard(selectedDashboard) : [];
+  const currentWidgets = currentWidgetsRaw.map((x) => ({
+    ...x,
+    data: x.data as Widget['data'],
+    size: 'medium' as const,
+    position: { x: 0, y: 0 },
+  }));
+  const hasAnyWidgets = getPinnedWidgets().length > 0;
 
-  const handleToggleStar = (dashboardId: string) => {
-    // Toggle star logic
-    console.log('Toggle star for dashboard:', dashboardId);
-  };
+  // If selected dashboard says it has widgets but we got none, refresh from store (e.g. stale read)
+  const [refreshedOnce, setRefreshedOnce] = useState(false);
+  useEffect(() => {
+    if (refreshedOnce || !currentDashboard || currentDashboard.widgetCount === 0 || currentWidgets.length > 0) return;
+    loadFromStore();
+    setRefreshedOnce(true);
+  }, [currentDashboard?.widgetCount, currentWidgets.length, refreshedOnce]);
 
   const handleRefreshDashboard = () => {
     console.log('Refreshing dashboard...');
+  };
+
+  const handleDeleteDashboard = (e: React.MouseEvent, dashboardId: string, dashboardName: string) => {
+    e.stopPropagation();
+    if (!window.confirm(`Delete "${dashboardName}" and all its widgets?`)) return;
+    deleteDashboard(dashboardId);
+    loadFromStore();
+    const remaining = getDashboards();
+    if (selectedDashboard === dashboardId) {
+      setSelectedDashboard(remaining.length > 0 ? remaining[0].id : '');
+    }
+    setDashboardMenuOpen(false);
   };
 
   const handleExportDashboard = () => {
@@ -130,7 +150,7 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
   };
 
   return (
-    <div className="h-screen bg-gradient-to-br from-[#FAFBFC] via-[#F9FAFB] to-[#FAFBFC] flex flex-col overflow-hidden">
+    <div className="h-screen bg-linear-to-br from-[#FAFBFC] via-[#F9FAFB] to-[#FAFBFC] flex flex-col overflow-hidden">
       {/* Top Navigation Bar */}
       <div className="bg-white border-b border-[#E5E9F0] shadow-sm">
         <div className="px-6 py-4">
@@ -153,10 +173,13 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
               {/* Dashboard Selector */}
               <div className="relative">
                 <button
-                  onClick={() => setDashboardMenuOpen(!dashboardMenuOpen)}
+                  onClick={() => {
+                    loadFromStore();
+                    setDashboardMenuOpen(!dashboardMenuOpen);
+                  }}
                   className="flex items-center gap-3 px-4 py-2.5 bg-[#F9FAFB] hover:bg-[#F3F5F9] rounded-xl border border-[#E5E9F0] transition-colors min-w-[280px]"
                 >
-                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#0052FF] to-[#00A3FF] flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-lg bg-linear-to-br from-[#0052FF] to-[#00A3FF] flex items-center justify-center">
                     <LayoutDashboard className="w-4 h-4 text-white" />
                   </div>
                   <div className="flex-1 text-left">
@@ -197,19 +220,19 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
                         {/* Dashboard List */}
                         <div className="max-h-[400px] overflow-y-auto">
                           {dashboards.map((dashboard) => (
-                            <button
+                            <div
                               key={dashboard.id}
                               onClick={() => {
                                 setSelectedDashboard(dashboard.id);
                                 setDashboardMenuOpen(false);
                               }}
-                              className={`w-full p-3 flex items-start gap-3 transition-colors ${
+                              className={`w-full p-3 flex items-start gap-3 transition-colors cursor-pointer ${
                                 dashboard.id === selectedDashboard
                                   ? 'bg-[#F0F4FF] border-l-2 border-[#0052FF]'
                                   : 'hover:bg-[#F9FAFB]'
                               }`}
                             >
-                              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                              <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
                                 dashboard.id === selectedDashboard
                                   ? 'bg-[#0052FF]'
                                   : 'bg-[#F3F5F9]'
@@ -218,7 +241,7 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
                                   dashboard.id === selectedDashboard ? 'text-white' : 'text-[#6B7280]'
                                 }`} />
                               </div>
-                              <div className="flex-1 text-left">
+                              <div className="flex-1 text-left min-w-0">
                                 <span className="text-sm font-semibold text-[#111827] block">
                                   {dashboard.name}
                                 </span>
@@ -226,7 +249,15 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
                                   {dashboard.widgetCount} widget{dashboard.widgetCount !== 1 ? 's' : ''}
                                 </span>
                               </div>
-                            </button>
+                              <button
+                                type="button"
+                                onClick={(e) => handleDeleteDashboard(e, dashboard.id, dashboard.name)}
+                                className="p-1.5 rounded-lg text-[#6B7280] hover:bg-[#FEE2E2] hover:text-[#DC2626] shrink-0"
+                                title="Delete dashboard"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           ))}
                         </div>
 
@@ -351,19 +382,21 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
         </div>
       </div>
 
-      {/* Main Dashboard Grid */}
+      {/* Main Dashboard Grid — only store data, no hardcoded widgets */}
       <div className="flex-1 overflow-y-auto p-6">
-        {currentWidgets.length > 0 ? (
+        {hasAnyWidgets && currentWidgets.length > 0 ? (
           <div className="grid grid-cols-3 gap-6 max-w-[1600px] mx-auto">
-            {currentWidgets.map((widget, index) => (
+            {currentWidgets.map((widget, index) => {
+              const size = (widget.size ?? 'medium') as 'small' | 'medium' | 'large';
+              return (
               <motion.div
                 key={widget.id}
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: index * 0.05 }}
                 className={`${
-                  widget.size === 'large' ? 'col-span-3' :
-                  widget.size === 'medium' ? 'col-span-2' :
+                  size === 'large' ? 'col-span-3' :
+                  size === 'medium' ? 'col-span-2' :
                   'col-span-1'
                 }`}
               >
@@ -375,28 +408,29 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
                   onSelect={setSelectedWidget}
                 />
               </motion.div>
-            ))}
+              );
+            })}
           </div>
         ) : (
-          /* Empty State */
+          /* Empty state only when store has no pinned widgets — no fallback content */
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             className="flex items-center justify-center h-full"
           >
             <Card className="p-12 text-center max-w-md border-[#E5E9F0]">
-              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-[#F3F5F9] to-[#E5E9F0] flex items-center justify-center mx-auto mb-6">
+              <div className="w-20 h-20 rounded-2xl bg-linear-to-br from-[#F3F5F9] to-[#E5E9F0] flex items-center justify-center mx-auto mb-6">
                 <Pin className="w-10 h-10 text-[#9CA3AF]" />
               </div>
               <h3 className="text-xl font-bold text-[#111827] mb-3">
-                No Pinned Widgets Yet
+                {hasAnyWidgets ? 'No widgets in this dashboard' : 'No Pinned Widgets Yet'}
               </h3>
               <p className="text-sm text-[#6B7280] mb-6">
-                Start pinning charts and insights from the Analytics Studio to build your dashboard
+                {hasAnyWidgets ? 'Select another dashboard or pin analytics from the Query page.' : 'Start pinning charts and insights from the Analytics Studio to build your dashboard'}
               </p>
               <Button 
                 onClick={() => (onBack ? onBack() : onNavigate?.('analytics'))}
-                className="bg-gradient-to-r from-[#0052FF] to-[#00A3FF] hover:from-[#0041CC] hover:to-[#0082CC] text-white"
+                className="bg-linear-to-r from-[#0052FF] to-[#00A3FF] hover:from-[#0041CC] hover:to-[#0082CC] text-white"
               >
                 <Sparkles className="w-4 h-4 mr-2" />
                 Go to Analytics Studio
@@ -430,7 +464,7 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
                 <Button
                   onClick={() => setIsEditMode(false)}
                   size="sm"
-                  className="bg-gradient-to-r from-[#10B981] to-[#34D399] hover:from-[#059669] hover:to-[#10B981] text-white"
+                  className="bg-linear-to-r from-[#10B981] to-[#34D399] hover:from-[#059669] hover:to-[#10B981] text-white"
                 >
                   <CheckCircle2 className="w-4 h-4 mr-2" />
                   Done
@@ -459,7 +493,6 @@ function WidgetCard({
   onSelect: (id: string | null) => void;
 }) {
   const [showActions, setShowActions] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
 
   if (widget.type === 'kpi') {
     return (

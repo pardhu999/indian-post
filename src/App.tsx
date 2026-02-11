@@ -170,9 +170,14 @@ function NavigationWrapper({ children }: { children: (navigate: (page: string, p
   const handleNavigate = (page: string, params?: any) => {
     // Define pages that should show loading screen with their specific loaders
     const loadingPages = ['mlnotebook', 'agents', 'database'];
-    
-    // Build URL with params
+
+    // Analytics backend requires session_id in query - use from URL/params or backend response format
     let url = `/${page}`;
+    if (page === 'analytics') {
+      const fromUrl = new URLSearchParams(location.search).get('session_id');
+      const sid = params?.session_id ?? fromUrl ?? 'pg_sess';
+      params = { ...params, session_id: sid };
+    }
     if (params) {
       const searchParams = new URLSearchParams();
       Object.entries(params).forEach(([key, value]) => {

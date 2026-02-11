@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { 
@@ -19,7 +19,8 @@ import {
   Trash2,
   Info,
   LayoutDashboard,
-  ExternalLink
+  ExternalLink,
+  Table2
 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
@@ -316,12 +317,19 @@ interface Message {
   results: ResultCard[];
 }
 
+/** Modeling studio: per-db table selection for nlp-query-multi-db */
+export type DatabaseSelectionItem = { db_id: string; table_names: string[] };
+
 interface QuickInsightsWorkspaceProps {
   onNavigate?: (page: string, params?: any) => void;
   onBack?: () => void;
   selectedDbId?: string;
   metadataTableName?: string;
   sessionId?: string | null;
+  /** When set, use nlp-query-multi-db (modeling studio) instead of nlp-query-by-db-id */
+  databaseSelections?: DatabaseSelectionItem[];
+  /** Table names from extract-metadata-multi-db response; used for @ mention list on Query page */
+  metadataTableNames?: string[];
 }
 
 const WELCOME_MESSAGE: Message = {
@@ -332,12 +340,91 @@ const WELCOME_MESSAGE: Message = {
   results: []
 };
 
-export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metadataTableName, sessionId }: QuickInsightsWorkspaceProps = {}) {
-  const hasApiContext = Boolean(selectedDbId && metadataTableName);
-  const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
+const CHAT_STORAGE_KEY_PREFIX = 'analytics_studio_chat_';
+
+/** Chat storage key from backend session id only; no hardcoded default. */
+function getChatStorageKey(sessionId: string | null | undefined, isMultiDb: boolean): string {
+  return `${CHAT_STORAGE_KEY_PREFIX}${sessionId ?? ''}_${isMultiDb ? 'modeling' : 'quick'}`;
+}
+
+function restoreMessagesFromStorage(key: string): Message[] {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return [WELCOME_MESSAGE];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed) || parsed.length === 0) return [WELCOME_MESSAGE];
+    return parsed.map((m: Record<string, unknown>) => ({
+      id: String(m.id ?? ''),
+      type: (m.type === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
+      content: String(m.content ?? ''),
+      timestamp: m.timestamp ? new Date(m.timestamp as string) : new Date(),
+      results: Array.isArray(m.results) ? (m.results as ResultCard[]) : [],
+    }));
+  } catch {
+    return [WELCOME_MESSAGE];
+  }
+}
+
+export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metadataTableName, sessionId, databaseSelections, metadataTableNames }: QuickInsightsWorkspaceProps = {}) {
+  const isMultiDb = Boolean(databaseSelections && databaseSelections.length > 0 && metadataTableName);
+  const isSingleDb = Boolean(selectedDbId && metadataTableName);
+  const hasApiContext = isSingleDb || isMultiDb;
+  const chatStorageKey = getChatStorageKey(sessionId, isMultiDb);
+  const [messages, setMessages] = useState<Message[]>(() =>
+    restoreMessagesFromStorage(getChatStorageKey(sessionId, Boolean(databaseSelections?.length && metadataTableName)))
+  );
+
+  // Persist chat to sessionStorage when messages change (so Back from Pinned Dashboard shows old chat)
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(chatStorageKey, JSON.stringify(messages));
+    } catch {
+      // ignore
+    }
+  }, [chatStorageKey, messages]);
 
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const promptInputRef = useRef<HTMLInputElement>(null);
+
+  // @ list = second metadata tables (from Confirm when available). Query API uses first metadata (metadataTableName) only.
+  const mentionTables = isMultiDb
+    ? (metadataTableNames && metadataTableNames.length > 0
+        ? [...new Set(metadataTableNames)].filter(Boolean).sort()
+        : databaseSelections
+          ? [...new Set(databaseSelections.flatMap((d) => d.table_names || []))].filter(Boolean).sort() as string[]
+          : [])
+    : [];
+  const lastAt = inputValue.lastIndexOf('@');
+  const mentionFilter = lastAt >= 0 ? inputValue.slice(lastAt + 1) : '';
+  const mentionOpen = isMultiDb && lastAt >= 0;
+  const filteredMentionTables = mentionOpen
+    ? mentionTables.filter((t) => t.toLowerCase().includes(mentionFilter.toLowerCase()))
+    : [];
+
+  const handleInsertTableMention = (tableName: string) => {
+    if (lastAt < 0) return;
+    const before = inputValue.slice(0, lastAt);
+    const after = inputValue.slice(lastAt + 1 + mentionFilter.length);
+    const newValue = (before + tableName + ' ' + after).trimStart();
+    setInputValue(newValue);
+    setTimeout(() => promptInputRef.current?.focus(), 0);
+  };
+
+  const handlePromptKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (mentionOpen && e.key === 'Escape') {
+      setInputValue((v) => v.slice(0, lastAt));
+      return;
+    }
+    if (e.key === 'Enter') {
+      if (mentionOpen && filteredMentionTables.length > 0) {
+        handleInsertTableMention(filteredMentionTables[0]);
+        e.preventDefault();
+      } else {
+        handleSendMessage();
+      }
+    }
+  };
   const [explainPanelOpen, setExplainPanelOpen] = useState(false);
   const [selectedResultId, setSelectedResultId] = useState<string | null>(null);
   const [selectedResultTitle, setSelectedResultTitle] = useState<string>('');
@@ -367,6 +454,11 @@ export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metad
     const question = inputValue.trim();
     if (!question) return;
 
+    if (isMultiDb && (!metadataTableName || !databaseSelections?.length)) {
+      toast.error('Metadata not ready. Please go back to Table Selection and click Continue to Analysis.');
+      return;
+    }
+
     const userMessage: Message = {
       id: Date.now().toString(),
       type: 'user',
@@ -379,14 +471,34 @@ export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metad
     setInputValue('');
     setIsTyping(true);
 
-    if (hasApiContext && selectedDbId && metadataTableName) {
+    if (hasApiContext && metadataTableName) {
       try {
-        const response = await quickInsightsApi.nlpQueryByDbId(selectedDbId, metadataTableName, question, sessionId ?? undefined);
-        let rawResults = response.results ?? [];
-        const parsedFromAnswer = rawResults.length === 0 && response.answer ? parseAnswerToTable(response.answer) : null;
-        if (parsedFromAnswer && parsedFromAnswer.length > 0) rawResults = parsedFromAnswer;
+        // Modeling: nlp-query-multi-db only. Quick: nlp-query-by-db-id. Same result shape (output_type, results, x_axis, y_axis) for analytics rendering.
+        const response = isMultiDb && databaseSelections
+          ? await quickInsightsApi.nlpQueryMultiDb(
+              {
+                database_selections: databaseSelections,
+                metadata_table_name: metadataTableName,
+                question,
+                output_type: 'table',
+              },
+              sessionId ?? undefined
+            )
+          : await quickInsightsApi.nlpQueryByDbId(selectedDbId!, metadataTableName, question, sessionId ?? undefined);
+        const rawResults = response.results ?? [];
         const content = typeof response.answer === 'string' ? response.answer : '';
         const results: ResultCard[] = [];
+
+        if (!response.success) {
+          setMessages(prev => [...prev, {
+            id: (Date.now() + 1).toString(),
+            type: 'assistant',
+            content,
+            timestamp: new Date(),
+            results: []
+          }]);
+          if (content) toast.error(content);
+        } else {
         const keys0 = rawResults[0] ? Object.keys(rawResults[0]) : [];
         const xKey = response.x_axis || keys0[0] || '';
         const yKey = response.y_axis || (keys0.length > 1 ? keys0[1] : '');
@@ -450,20 +562,6 @@ export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metad
             xKey: 'name',
             yKey: 'count'
           });
-        } else if ((chartKind === 'pie' || chartKind === 'donut') && rawResults.length === 0 && response.answer) {
-          const simpleList = parseAnswerToSimpleList(response.answer);
-          if (simpleList && simpleList.length > 0) {
-            const pieData = simpleList.map((name) => ({ name, count: 1 }));
-            results.push({
-              id: `result-${Date.now()}`,
-              type: 'chart',
-              title: 'Result',
-              chartType: chartKind,
-              data: pieData,
-              xKey: 'name',
-              yKey: 'count'
-            });
-          }
         } else if (rawResults.length > 0 && keys0.length === 1) {
           const singleKey = keys0[0];
           const chartData = (rawResults as Record<string, unknown>[]).map((row) => ({
@@ -496,24 +594,37 @@ export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metad
         };
         setMessages(prev => [...prev, assistantMessage]);
         toast.success('Query processed successfully');
+        }
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : 'Query failed';
+        const isMetadataError = /metadata not found|invalid format|metadata.*invalid/i.test(errorMessage);
+        const suggestion = isMetadataError
+          ? ' Go back to Table Selection, click Confirm to refresh metadata, then Continue to Analysis and try again.'
+          : '';
         setMessages(prev => [...prev, {
           id: (Date.now() + 1).toString(),
           type: 'assistant',
-          content: `Sorry, I couldn't run that query: ${errorMessage}`,
+          content: `Sorry, I couldn't run that query: ${errorMessage}.${suggestion}`,
           timestamp: new Date(),
           results: []
         }]);
-        toast.error(errorMessage);
+        const friendlyToast = isMetadataError
+          ? 'Metadata issue. Please refresh Table Selection and try again.'
+          : /fetch|network|timeout|failed to load/i.test(errorMessage)
+            ? 'Could not run query. Please check your connection and try again.'
+            : errorMessage;
+        toast.error(friendlyToast);
       } finally {
         setIsTyping(false);
       }
     } else {
+      const noContextMessage = isMultiDb
+        ? 'Please go back to Table Selection and click Continue to Analysis. Then you can ask questions here.'
+        : 'Please go to Data Source and Table Selection first. Then you can ask questions here.';
       setMessages(prev => [...prev, {
         id: (Date.now() + 1).toString(),
         type: 'assistant',
-        content: 'Please go to Quick Insights and select a database and tables first. Then you can ask questions here.',
+        content: noContextMessage,
         timestamp: new Date(),
         results: []
       }]);
@@ -618,6 +729,11 @@ export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metad
             className="w-full h-9 text-xs"
             onClick={() => {
               setMessages([WELCOME_MESSAGE]);
+              try {
+                sessionStorage.setItem(chatStorageKey, JSON.stringify([WELCOME_MESSAGE]));
+              } catch {
+                // ignore
+              }
               toast.success('History cleared');
             }}
           >
@@ -796,13 +912,41 @@ export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metad
               </div>
             )}
 
-            {/* Input */}
+            {/* Modeling studio: when user types @, show tables in a small card above the input */}
+            {mentionOpen && (
+              <div className="mb-3 w-full max-w-sm min-h-[140px] p-4 rounded-xl border border-[#E5E9F0] bg-white shadow-sm flex flex-col">
+                <div className="flex items-center gap-2 mb-3 shrink-0">
+                  <Table2 className="w-4 h-4 text-[#0052FF] shrink-0" />
+                  <span className="text-xs font-semibold text-[#6B7280] uppercase tracking-wider">Tables — click to add to query</span>
+                </div>
+                <div className="flex flex-col gap-2 overflow-y-auto min-h-0 flex-1">
+                  {filteredMentionTables.length === 0 ? (
+                    <span className="text-xs text-[#9CA3AF]">No tables match</span>
+                  ) : (
+                    filteredMentionTables.map((tableName) => (
+                      <button
+                        key={tableName}
+                        type="button"
+                        onClick={() => handleInsertTableMention(tableName)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-[#111827] bg-[#F3F5F9] hover:bg-[#E0E7FF] hover:text-[#0052FF] border border-[#E5E9F0] hover:border-[#C7D2FE] transition-colors text-left w-full"
+                      >
+                        <Table2 className="w-3.5 h-3.5 text-[#0052FF] shrink-0" />
+                        {tableName}
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Input - Modeling studio: @ shows table list in card above */}
             <div className="flex items-center gap-3 px-4 py-3 bg-white border-2 border-[#E5E9F0] rounded-xl hover:border-[#D0DFFF] focus-within:border-[#0052FF] transition-colors shadow-sm">
               <input
+                ref={promptInputRef}
                 type="text"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
+                onKeyDown={handlePromptKeyDown}
                 placeholder="Ask anything about your data... (e.g., Show revenue by product category)"
                 className="flex-1 bg-transparent text-sm text-[#111827] placeholder:text-[#9CA3AF] outline-none"
               />
@@ -842,18 +986,13 @@ export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metad
 }
 
 function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId, setSelectedResultTitle, onPinToDashboard }: { result: ResultCard; setExplainPanelOpen: (open: boolean) => void; setSelectedResultId: (id: string | null) => void; setSelectedResultTitle: (title: string) => void; onPinToDashboard: (dashboardId: string, resultCard: ResultCard) => void }) {
-  const [showActions, setShowActions] = useState(false);
   const chartContainerRef = useRef<HTMLDivElement>(null);
 
   if (result.type === 'kpi') {
     return (
-      <Card
-        className="p-5 bg-white border-[#E5E9F0] hover:border-[#D0DFFF] hover:shadow-lg transition-all group"
-        onMouseEnter={() => setShowActions(true)}
-        onMouseLeave={() => setShowActions(false)}
-      >
-        <div ref={chartContainerRef} className="flex items-start justify-between">
-          <div>
+      <Card className="p-5 bg-white border-[#E5E9F0] hover:border-[#D0DFFF] hover:shadow-lg transition-all group">
+        <div className="flex items-start justify-between">
+          <div ref={chartContainerRef}>
             <div className="text-xs text-[#9CA3AF] font-medium uppercase tracking-wider mb-2">
               {result.title}
             </div>
@@ -869,28 +1008,18 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
               {result.data.change}
             </Badge>
           </div>
-          
-          <AnimatePresence>
-            {showActions && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                className="flex items-center gap-1"
-              >
-                <ActionButtons
-                  result={result}
-                  resultId={result.id}
-                  resultTitle={result.title}
-                  chartContainerRef={chartContainerRef}
-                  setExplainPanelOpen={setExplainPanelOpen}
-                  setSelectedResultId={setSelectedResultId}
-                  setSelectedResultTitle={setSelectedResultTitle}
-                  onPinToDashboard={onPinToDashboard}
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <div className="flex items-center gap-1 shrink-0">
+            <ActionButtons
+              result={result}
+              resultId={result.id}
+              resultTitle={result.title}
+              chartContainerRef={chartContainerRef}
+              setExplainPanelOpen={setExplainPanelOpen}
+              setSelectedResultId={setSelectedResultId}
+              setSelectedResultTitle={setSelectedResultTitle}
+              onPinToDashboard={onPinToDashboard}
+            />
+          </div>
         </div>
       </Card>
     );
@@ -900,29 +1029,41 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
     const keys = Object.keys(result.data[0] as object);
     return (
       <Card className="p-5 bg-white border-[#E5E9F0] hover:border-[#D0DFFF] transition-all group">
-        <div ref={chartContainerRef}>
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold text-[#111827]">{result.title}</h3>
-          </div>
-          <div className="overflow-x-auto max-h-64 overflow-y-auto">
-          <table className="w-full text-sm border-collapse">
-            <thead>
-              <tr className="bg-[#F9FAFB] border-b border-[#E5E9F0]">
-                {keys.map((k) => (
-                  <th key={k} className="px-3 py-2 text-left font-semibold text-[#6B7280]">{k}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {(result.data as Record<string, unknown>[]).map((row, i) => (
-                <tr key={i} className="border-b border-[#F3F5F9] hover:bg-[#FAFBFC]">
-                  {keys.map((k) => (
-                    <td key={k} className="px-3 py-2 text-[#374151]">{String(row[k] ?? '')}</td>
+        <div className="flex items-center justify-between mb-4">
+          <div ref={chartContainerRef} className="min-w-0 flex-1">
+            <h3 className="text-sm font-semibold text-[#111827] mb-2">{result.title}</h3>
+            <div className="overflow-x-auto max-h-64 overflow-y-auto">
+              <table className="w-full text-sm border-collapse">
+                <thead>
+                  <tr className="bg-[#F9FAFB] border-b border-[#E5E9F0]">
+                    {keys.map((k) => (
+                      <th key={k} className="px-3 py-2 text-left font-semibold text-[#6B7280]">{k}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(result.data as Record<string, unknown>[]).map((row, i) => (
+                    <tr key={i} className="border-b border-[#F3F5F9] hover:bg-[#FAFBFC]">
+                      {keys.map((k) => (
+                        <td key={k} className="px-3 py-2 text-[#374151]">{String(row[k] ?? '')}</td>
+                      ))}
+                    </tr>
                   ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div className="flex items-center gap-1 shrink-0 ml-2">
+            <ActionButtons
+              result={result}
+              resultId={result.id}
+              resultTitle={result.title}
+              chartContainerRef={chartContainerRef}
+              setExplainPanelOpen={setExplainPanelOpen}
+              setSelectedResultId={setSelectedResultId}
+              setSelectedResultTitle={setSelectedResultTitle}
+              onPinToDashboard={onPinToDashboard}
+            />
           </div>
         </div>
       </Card>
@@ -1198,26 +1339,18 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
     };
 
     return (
-      <Card
-        className="p-5 bg-white border-[#E5E9F0] hover:border-[#D0DFFF] hover:shadow-lg transition-all group"
-        onMouseEnter={() => setShowActions(true)}
-        onMouseLeave={() => setShowActions(false)}
-      >
-        <div ref={chartContainerRef}>
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold text-[#111827]">{result.title}</h3>
-            <AnimatePresence>
-              {showActions && (
-                <motion.div initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 10 }} className="flex items-center gap-1">
-                  <ActionButtons result={result} resultId={result.id} resultTitle={result.title} chartContainerRef={chartContainerRef} setExplainPanelOpen={setExplainPanelOpen} setSelectedResultId={setSelectedResultId} setSelectedResultTitle={setSelectedResultTitle} onPinToDashboard={onPinToDashboard} />
-                </motion.div>
-              )}
-            </AnimatePresence>
+      <Card className="p-5 bg-white border-[#E5E9F0] hover:border-[#D0DFFF] hover:shadow-lg transition-all group">
+        <div className="flex items-center justify-between mb-4">
+          <div ref={chartContainerRef} className="min-w-0 flex-1">
+            <h3 className="text-sm font-semibold text-[#111827] mb-2">{result.title}</h3>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                {renderChart()}
+              </ResponsiveContainer>
+            </div>
           </div>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              {renderChart()}
-            </ResponsiveContainer>
+          <div className="flex items-center gap-1 shrink-0 ml-2">
+            <ActionButtons result={result} resultId={result.id} resultTitle={result.title} chartContainerRef={chartContainerRef} setExplainPanelOpen={setExplainPanelOpen} setSelectedResultId={setSelectedResultId} setSelectedResultTitle={setSelectedResultTitle} onPinToDashboard={onPinToDashboard} />
           </div>
         </div>
       </Card>

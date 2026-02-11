@@ -28,13 +28,13 @@ function downloadBlob(blob: Blob, filename: string) {
   a.setAttribute('rel', 'noopener');
   document.body.appendChild(a);
   a.click();
-  // Allow browser time to start the download before removing link and revoking URL
+  // Allow browser time to complete the download before revoking (prevents "0 B" or cancelled download)
   setTimeout(() => {
     try {
       if (a.parentNode) document.body.removeChild(a);
     } catch (_) {}
     URL.revokeObjectURL(url);
-  }, 500);
+  }, 1500);
 }
 
 /** Chart SVG is SVGGraphicsElement (has getBBox). */
@@ -132,6 +132,7 @@ export function DownloadModal({
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadComplete, setDownloadComplete] = useState(false);
 
+  // Same formats for Quick Insights and Modeling — do not add other formats.
   const formats = [
     {
       id: 'png',
@@ -200,42 +201,40 @@ export function DownloadModal({
     };
 
     try {
-      if (selectedFormat === 'csv' && resultData != null) {
-        const rows = Array.isArray(resultData) ? resultData : [resultData];
+      if (selectedFormat === 'csv') {
+        const rows = resultData != null ? (Array.isArray(resultData) ? resultData : [resultData]) : [];
         const objs = rows as Record<string, unknown>[];
-        if (objs.length > 0 && typeof objs[0] === 'object' && objs[0] !== null) {
-          const keys = Object.keys(objs[0] as object);
-          const header = keys.join(',');
-          const body = objs.map((r) => keys.map((k) => JSON.stringify(r[k] ?? '')).join(',')).join('\n');
-          const csv = header + '\n' + body;
-          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-          downloadBlob(blob, `${safeTitle}.csv`);
-        }
+        const keys = objs.length > 0 && typeof objs[0] === 'object' && objs[0] !== null ? Object.keys(objs[0] as object) : [];
+        const header = keys.join(',');
+        const body = objs.map((r) => keys.map((k) => JSON.stringify(r[k] ?? '')).join(',')).join('\n');
+        const csv = '\uFEFF' + header + (body ? '\n' + body : '');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        downloadBlob(blob, `${safeTitle}.csv`);
         done();
         return;
       }
 
-      if (selectedFormat === 'json' && resultData != null) {
-        const json = JSON.stringify(resultData, null, 2);
+      if (selectedFormat === 'json') {
+        const json = resultData != null ? JSON.stringify(resultData, null, 2) : '[]';
         const blob = new Blob([json], { type: 'application/json' });
         downloadBlob(blob, `${safeTitle}.json`);
         done();
         return;
       }
 
-      if (selectedFormat === 'excel' && resultData != null) {
-        const rows = Array.isArray(resultData) ? resultData : [resultData];
+      if (selectedFormat === 'excel') {
+        const rows = resultData != null ? (Array.isArray(resultData) ? resultData : [resultData]) : [];
         const objs = rows as Record<string, unknown>[];
-        if (objs.length > 0 && typeof objs[0] === 'object' && objs[0] !== null) {
-          const ws = XLSX.utils.json_to_sheet(objs);
-          const wb = XLSX.utils.book_new();
-          XLSX.utils.book_append_sheet(wb, ws, 'Data');
-          const xlsxBlob = new Blob(
-            [XLSX.write(wb, { bookType: 'xlsx', type: 'array' })],
-            { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
-          );
-          downloadBlob(xlsxBlob, `${safeTitle}.xlsx`);
-        }
+        const sheet = objs.length > 0 && typeof objs[0] === 'object' && objs[0] !== null
+          ? XLSX.utils.json_to_sheet(objs)
+          : XLSX.utils.aoa_to_sheet([['No data']]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, sheet, 'Data');
+        const xlsxBlob = new Blob(
+          [XLSX.write(wb, { bookType: 'xlsx', type: 'array' })],
+          { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
+        );
+        downloadBlob(xlsxBlob, `${safeTitle}.xlsx`);
         done();
         return;
       }
@@ -279,17 +278,18 @@ export function DownloadModal({
       }
 
       if (selectedFormat === 'pdf') {
+        let pdfBlob: Blob | null = null;
         if (chartSvg) {
           const svgString = serializeSvgForDownload(chartSvg);
           const bbox = chartSvg.getBBox();
           const w = Math.max(bbox?.width || 800, 400);
           const h = Math.max(bbox?.height || 400, 300);
-          const blob = await svgToPngBlob(svgString, w, h);
+          const imgBlob = await svgToPngBlob(svgString, w, h);
           const dataUrl = await new Promise<string>((resolve, reject) => {
             const r = new FileReader();
             r.onload = () => resolve(r.result as string);
             r.onerror = reject;
-            r.readAsDataURL(blob);
+            r.readAsDataURL(imgBlob);
           });
           const pdf = new jsPDF({
             orientation: w > h ? 'landscape' : 'portrait',
@@ -297,17 +297,43 @@ export function DownloadModal({
             format: [w, h]
           });
           pdf.addImage(dataUrl, 'PNG', 0, 0, w, h);
-          pdf.save(`${safeTitle}.pdf`);
+          pdfBlob = pdf.output('blob');
         } else if (el) {
           const canvas = await html2canvas(el, { scale: 1, useCORS: true, logging: false });
-          const imgData = canvas.toDataURL('image/png');
-          const pdf = new jsPDF({
-            orientation: canvas.width > canvas.height ? 'landscape' : 'portrait',
-            unit: 'px',
-            format: [canvas.width, canvas.height]
-          });
-          pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
-          pdf.save(`${safeTitle}.pdf`);
+          const hasValidCapture = canvas.width > 50 && canvas.height > 50;
+          if (hasValidCapture) {
+            const imgData = canvas.toDataURL('image/png');
+            const pdf = new jsPDF({
+              orientation: canvas.width > canvas.height ? 'landscape' : 'portrait',
+              unit: 'px',
+              format: [canvas.width, canvas.height]
+            });
+            pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+            pdfBlob = pdf.output('blob');
+          } else if (resultData != null) {
+            const pdf = new jsPDF();
+            const rows = Array.isArray(resultData) ? resultData : [resultData];
+            const objs = rows as Record<string, unknown>[];
+            if (objs.length > 0 && typeof objs[0] === 'object' && objs[0] !== null) {
+              const keys = Object.keys(objs[0] as object);
+              const colW = 40;
+              const rowH = 6;
+              const margin = 10;
+              const pageH = pdf.internal.pageSize.getHeight();
+              pdf.setFontSize(10);
+              keys.forEach((k, i) => pdf.text(String(k), margin + i * colW, margin));
+              let y = margin + rowH;
+              objs.forEach((r) => {
+                if (y + rowH > pageH - margin) {
+                  pdf.addPage();
+                  y = margin;
+                }
+                keys.forEach((k, i) => pdf.text(String(r[k] ?? ''), margin + i * colW, y));
+                y += rowH;
+              });
+              pdfBlob = pdf.output('blob');
+            }
+          }
         } else if (resultData != null) {
           const pdf = new jsPDF();
           const rows = Array.isArray(resultData) ? resultData : [resultData];
@@ -329,8 +355,11 @@ export function DownloadModal({
               keys.forEach((k, i) => pdf.text(String(r[k] ?? ''), margin + i * colW, y));
               y += rowH;
             });
-            pdf.save(`${safeTitle}.pdf`);
+            pdfBlob = pdf.output('blob');
           }
+        }
+        if (pdfBlob) {
+          downloadBlob(pdfBlob, `${safeTitle}.pdf`);
         }
         done();
         return;
@@ -390,18 +419,20 @@ export function DownloadModal({
                     Select Format
                   </h3>
                   <div className="grid grid-cols-2 gap-3">
-                    {formats.filter(f => f.available).map((format) => {
+                    {formats.map((format) => {
                       const Icon = format.icon;
+                      const available = format.available;
                       return (
                         <button
                           key={format.id}
-                          onClick={() => setSelectedFormat(format.id)}
-                          disabled={!format.available}
+                          type="button"
+                          onClick={() => available && setSelectedFormat(format.id)}
+                          disabled={!available}
                           className={`p-4 rounded-xl border-2 transition-all text-left ${
                             selectedFormat === format.id
                               ? 'border-[#10B981] bg-[#D1FAE5]'
                               : 'border-[#E5E9F0] hover:border-[#A7F3D0] bg-white'
-                          } ${!format.available ? 'opacity-50 cursor-not-allowed' : ''}`}
+                          } ${!available ? 'opacity-50 cursor-not-allowed' : ''}`}
                         >
                           <div className="flex items-start gap-3">
                             <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${
@@ -459,7 +490,7 @@ export function DownloadModal({
                 </p>
                 <Button
                   onClick={handleDownload}
-                  disabled={!selectedFormat || isDownloading}
+                  disabled={!selectedFormat || isDownloading || !formats.find(f => f.id === selectedFormat)?.available}
                   className="bg-gradient-to-r from-[#10B981] to-[#34D399] hover:from-[#059669] hover:to-[#10B981] text-white"
                 >
                   {isDownloading ? (
