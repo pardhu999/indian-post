@@ -17,7 +17,7 @@ import {
   Eye
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { aiAgentApi, IntentUnderstandingResponse, RecommendedSource } from '../../api/services/aiAgentApi';
+import { aiAgentApi, IntentUnderstandingResponse, RecommendedSource } from '../../api/services/ai-ml/aiAgentApi';
 
 interface IntentUnderstandingScreenProps {
   onComplete: (data: any) => void;
@@ -56,8 +56,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
       setIntentResult(response);
       setIsProcessing(false);
       toast.success('Analysis complete!');
-    } catch (error) {
-      console.error('Error analyzing requirements:', error);
+    } catch {
       toast.error('Failed to analyze requirements. Please try again.');
       setIsProcessing(false);
       setCurrentView('input');
@@ -153,12 +152,10 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
                 </div>
                 <div className="flex items-center gap-2">
                   {[
-                    { id: 'app' as const, label: 'app', icon: null },
-                    { id: 'static' as const, label: 'static', icon: null },
-                    { id: 'agent' as const, label: 'agent', icon: null },
-                    { id: 'ai-powered' as const, label: 'AI-Powered', icon: Brain },
+                    { id: 'app' as const, label: 'app' },
+                    { id: 'static' as const, label: 'static' },
+                    { id: 'agent' as const, label: 'agent' },
                   ].map((opt) => {
-                    const Icon = opt.icon;
                     const isSelected = selectedAgentType === opt.id;
                     return (
                       <button
@@ -171,7 +168,6 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
                             : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
                         }`}
                       >
-                        {Icon && <Icon className="w-3 h-3 mr-1.5" />}
                         {opt.label}
                       </button>
                     );

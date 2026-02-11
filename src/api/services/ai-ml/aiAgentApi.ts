@@ -112,8 +112,6 @@ export const aiAgentApi = {
       );
       return response.data;
     } catch (error: unknown) {
-      const axiosError = error as { response?: { data?: unknown }; message?: string };
-      console.error('Error understanding intent:', axiosError.message, axiosError.response?.data);
       throw error;
     }
   },
@@ -140,8 +138,6 @@ export const aiAgentApi = {
       );
       return response.data;
     } catch (error: unknown) {
-      const axiosError = error as { response?: { data?: unknown }; message?: string };
-      console.error('Error generating planning:', axiosError.message, axiosError.response?.data);
       throw error;
     }
   },
@@ -167,8 +163,6 @@ export const aiAgentApi = {
       );
       return response.data;
     } catch (error: unknown) {
-      const axiosError = error as { response?: { data?: unknown }; message?: string };
-      console.error('Error generating code:', axiosError.message, axiosError.response?.data);
       throw error;
     }
   },
@@ -195,8 +189,6 @@ export const aiAgentApi = {
       );
       return response.data;
     } catch (error: unknown) {
-      const axiosError = error as { response?: { data?: unknown }; message?: string };
-      console.error('Error committing to SCM:', axiosError.message, axiosError.response?.data);
       throw error;
     }
   },

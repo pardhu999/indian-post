@@ -22,6 +22,13 @@ The India Post Intelligent Platform (IP²) is a unified web application that con
 - Real-time testing and deployment
 - Performance monitoring
 
+### 🤖 **AI Agent Builder** (PYX / end-to-end pipeline)
+- **Intent Understanding**: Natural language → requirements, suggested data sources (`aiAgentApi.understandIntent`, `generatePlanning`)
+- **Blueprint Planning**: Architecture and dependencies → code generation request
+- **Code Generation**: Generated source, config, deployment artifacts (`aiAgentApi.generateCode`)
+- **SCM Commit**: Commit to version control (`aiAgentApi.scmCommit`)
+- Screens: IntentUnderstandingScreen, BlueprintPlanningScreen, CodeGenerationScreen, SCMScreen (see `src/api/services/ai-ml/aiAgentApi.ts`)
+
 ### 🗄️ **Database Connections Hub**
 - Centralized database management
 - Real-time health monitoring
@@ -109,41 +116,66 @@ The India Post Intelligent Platform (IP²) is a unified web application that con
 
 ## Tech Stack
 
-- **Frontend**: React + TypeScript
-- **Styling**: Tailwind CSS v4.0
+- **Frontend**: React 18 + TypeScript
+- **Build**: Vite 6.x
+- **Styling**: Tailwind CSS v4.1
 - **Charts**: Recharts
-- **UI Components**: Shadcn/ui
+- **UI Components**: Shadcn/ui + Radix UI
 - **Icons**: Lucide React
+- **Routing**: React Router DOM v7
 
 ## Project Structure
 
 ```
-/
+src/
+├── api/                   # API integration layer
+│   ├── config/            # client, constants, serviceUrls
+│   ├── services/          # Domain-organized services
+│   │   ├── core/          # dashboard.service
+│   │   ├── ai-ml/         # agents.service, aiAgentApi (Agent Builder)
+│   │   ├── database/      # connections.service
+│   │   ├── credential/    # integrationapi
+│   │   ├── customer-hrms/ # complaints.service
+│   │   ├── rag/           # ragconsoleapi
+│   │   ├── mlnote/        # mlnotebookapi
+│   │   ├── gateway/       # serviceRegistry
+│   │   └── analyticsapi
+│   ├── hooks/             # useApi (useApiQuery, useApiMutation)
+│   ├── types/             # common.ts
+│   └── errors/            # handler.ts
 ├── components/
-│   ├── ip2/               # IP² specific components
-│   │   ├── KPICard.tsx
-│   │   ├── PageHeader.tsx
-│   │   ├── SearchBar.tsx
-│   │   ├── Sidebar.tsx
-│   │   └── StatusBadge.tsx
-│   └── ui/                # Shadcn UI components
-├── pages/                 # Main application pages
-│   ├── Dashboard.tsx
-│   ├── AIAgentStudio.tsx
-│   ├── DatabaseHub.tsx
-│   ├── ComplaintsDashboard.tsx
-│   ├── Analytics.tsx
-│   ├── DocumentGenerator.tsx
-│   ├── RAGConsole.tsx
-│   ├── FraudDetection.tsx
-│   ├── AppBuilder.tsx
-│   ├── Governance.tsx
-│   └── Settings.tsx
+│   ├── features/          # ai-agent/, ml-notebook/
+│   ├── ip2/               # KPICard, PageHeader, SearchBar, Sidebar, StatusBadge, etc.
+│   ├── layouts/           # MainLayout
+│   ├── loading/           # AIAgent, Database, MLNotebook loading screens
+│   ├── shared/            # DonutChart, LoadingScreen, ModuleLoader, PillButton, StepCard
+│   ├── ui/                # Shadcn UI components (50+ components)
+│   └── figma/             # ImageWithFallback
+├── pages/                 # Domain-organized pages
+│   ├── core/              # Dashboard, Analytics, Settings, Integrations
+│   ├── ai-ml/             # AIAgentStudio, AppBuilder, DocumentGenerator, FraudDetection,
+│   │                      # MLNotebook, MLNotebookIntegrated, PYXAgentBuilder, RAGConsole
+│   ├── ai-agent-builder/  # AIAgentsRedesign, IntentUnderstandingScreen, BlueprintPlanningScreen,
+│   │                      # CodeGenerationScreen, SCMScreen, BuildDeployScreen, etc.
+│   ├── auth/              # Login
+│   ├── database/          # DatabaseHub, DatabaseManagement, TableViewer
+│   ├── mail-logistics/    # FleetManagement, LastMileDelivery, MailSortingCenter, RouteOptimization
+│   ├── banking-finance/   # AccountServices, AuditCompliance, InsuranceServices, LoanDisbursement,
+│   │                      # RevenueCollection, TransactionProcessing
+│   ├── customer-hrms/     # ComplaintManagement, ComplaintsDashboard, CustomerEngagement,
+│   │                      # EmployeeOnboarding, FeedbackCollection, PerformanceReviews, QueryResolution
+│   └── governance/       # Governance, DepartmentDetail, PerformanceDetail
 ├── utils/
-│   └── designSystem.ts    # Design tokens and constants
+│   ├── designSystem.ts    # Design tokens and constants
+│   ├── clipboard.ts
+│   ├── credentialDefinitions.ts
+│   ├── databaseHierarchy.ts
+│   ├── oauth.ts
+│   └── performance.ts
 ├── styles/
-│   └── globals.css        # Global styles and CSS variables
-└── App.tsx                # Main application entry point
+│   └── globals.css
+├── App.tsx
+└── main.tsx
 ```
 
 ## Usage
@@ -187,14 +219,12 @@ The application uses a sidebar navigation system. Click on any menu item to navi
 
 ## Development
 
-This is a prototype/mockup application with simulated data. To extend it:
+The application integrates with backend APIs (see `API_INTEGRATION.md`, `API_UPDATE_SUMMARY.md`). To extend:
 
-1. Replace mock data with real API calls
-2. Implement backend integration
-3. Add authentication/authorization
-4. Connect to actual databases
-5. Deploy AI models
-6. Add real-time data streaming
+1. Add or update API services under `src/api/services/` (by domain)
+2. Use `useApiQuery` / `useApiMutation` from `src/api/hooks/useApi.ts` in components
+3. Add new pages under the appropriate domain in `src/pages/` and register routes in `App.tsx`
+4. Add navigation items in `components/ip2/Sidebar.tsx` as needed
 
 ## License
 

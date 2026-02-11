@@ -7,6 +7,7 @@ This document describes the API integration architecture for the India Post Inte
 The API layer is built with a **service-oriented architecture** that provides:
 
 - **Gateway-based routing** - Centralized API gateway at `http://192.168.100.212:8000`
+- **AI Agent Builder API** - Dedicated service at `http://20.62.136.115` for intent understanding, planning, code generation, and SCM
 - **Domain-driven services** - Services organized by business domain
 - **Type-safe integration** - Full TypeScript support with custom React hooks
 - **Centralized error handling** - Consistent error management across the platform
@@ -54,6 +55,7 @@ src/api/
 │   │   └── complaints.service.ts
 │   ├── credential/            # External integration services
 │   │   └── integrationapi.ts
+│   ├── aiAgentApi.ts          # AI Agent Builder APIs (intent, planning, codegen, scm)
 │   ├── rag/                   # RAG console services
 │   │   └── ragconsoleapi.ts
 │   ├── mlnote/                # ML Notebook services
@@ -157,6 +159,48 @@ export const agentsService = {
   }
 };
 ```
+
+#### AI Agent Builder API (aiAgentApi.ts)
+
+The AI Agent Builder uses a dedicated backend at `http://20.62.136.115` for the full agent creation pipeline:
+
+```typescript
+// Intent Understanding - Analyze natural language input
+await aiAgentApi.understandIntent({
+  natural_language_input: "A static campaign website...",
+  app_type: "static"  // app | static | agent | ai-powered
+});
+
+// Planning Generate - Create blueprint from agent + selected sources
+await aiAgentApi.generatePlanning({
+  agent_id: "...",
+  user_provided_inputs: [...],
+  app_type: "static"
+});
+
+// Code Generation - Generate code from blueprint
+await aiAgentApi.generateCode({
+  agent_id: "...",
+  blueprint_id: "...",
+  app_type: "static"
+});
+
+// SCM Commit - Commit generated code to repository
+await aiAgentApi.scmCommit({
+  generation_id: "...",
+  agent_id: "...",
+  commit_message: "{agent_id} initial codebase",
+  branch_name: "main"
+});
+```
+
+**Endpoints:**
+- `POST /intent/understand` - Analyze requirements from natural language
+- `POST /planning/generate` - Generate architectural blueprint
+- `POST /codegen/generate` - Generate source code and artifacts
+- `POST /scm/commit` - Commit code to version control
+
+**Context:** `tenant_id` and `user_id` are sourced from `localStorage` or env vars (`VITE_TENANT_ID`, `VITE_USER_ID`).
 
 ### 4. React Hooks Integration
 
@@ -370,6 +414,11 @@ interface ApiError {
 ```env
 # API Gateway
 VITE_API_BASE_URL=http://192.168.100.212:8000
+
+# AI Agent Builder API (intent, planning, codegen, scm)
+# Base URL is in aiAgentApi.ts: http://20.62.136.115
+VITE_TENANT_ID=23
+VITE_USER_ID=5
 
 # Authentication
 VITE_AUTH_TOKEN_KEY=auth_token

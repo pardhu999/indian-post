@@ -4,7 +4,7 @@ import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { FileCode2, ChevronRight, CheckCircle2, Eye, ChevronLeft, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { aiAgentApi } from '../../api/services/aiAgentApi';
+import { aiAgentApi } from '../../api/services/ai-ml/aiAgentApi';
 
 interface CodeGenerationScreenProps {
   agentData: any;

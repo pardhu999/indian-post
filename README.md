@@ -83,6 +83,7 @@ src/
 - **Integrations**: External system connections
 
 ### AI/ML Capabilities
+- **AI Agent Builder**: End-to-end agent creation from natural language—Intent Understanding → Blueprint Planning → Code Generation → SCM Commit
 - **AI Agent Studio**: Visual workflow builder for AI agents
 - **ML Notebook**: Integrated development environment
 - **Document Generator**: AI-powered document creation
@@ -124,6 +125,7 @@ src/
 
 - **[Project Structure](PROJECT_STRUCTURE.md)**: Detailed codebase organization
 - **[API Integration](API_INTEGRATION.md)**: API layer architecture and usage
+- **[API Update Summary](API_UPDATE_SUMMARY.md)**: Recent API changes (AI Agent Builder, Analytics)
 - **[Application Features](src/README.md)**: Feature overview and design system
 - **[API Services](src/api/README.md)**: Detailed API integration guide
 
@@ -147,6 +149,7 @@ src/
 
 - **Figma Design**: [Final Design of India Post](https://www.figma.com/design/XTixlPPjbEOvvvxopFet2M/Final-Design-of-India-post)
 - **API Gateway**: http://192.168.100.212:8000
+- **AI Agent Builder API**: http://20.62.136.115 (intent, planning, codegen, scm)
 
 ## 📄 License
 

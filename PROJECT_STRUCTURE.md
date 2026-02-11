@@ -17,14 +17,15 @@ india-post/
 │   │   ├── services/             # API service files organized by domain
 │   │   │   ├── core/             # Core services (dashboard)
 │   │   │   │   └── dashboard.service.ts
-│   │   │   ├── ai-ml/            # AI/ML services
-│   │   │   │   └── agents.service.ts
 │   │   │   ├── database/         # Database services
 │   │   │   │   └── connections.service.ts
 │   │   │   ├── customer-hrms/    # Customer & HRMS services
 │   │   │   │   └── complaints.service.ts
 │   │   │   ├── credential/       # External credential / integration APIs
 │   │   │   │   └── integrationapi.ts
+│   │   │   ├── ai-ml/            # AI/ML services
+│   │   │   │   ├── agents.service.ts
+│   │   │   │   └── aiAgentApi.ts # AI Agent Builder APIs (intent, planning, codegen, scm)
 │   │   │   ├── rag/              # RAG console integration APIs
 │   │   │   │   └── ragconsoleapi.ts
 │   │   │   ├── mlnote/           # ML Notebook APIs
@@ -125,6 +126,17 @@ india-post/
 │   │   │   ├── MLNotebookIntegrated.tsx
 │   │   │   ├── PYXAgentBuilder.tsx
 │   │   │   └── RAGConsole.tsx
+│   │   ├── ai-agent-builder/     # AI Agent Builder workflow
+│   │   │   ├── AgentBuilderFlow.tsx
+│   │   │   ├── AIAgentsRedesign.tsx      # Main orchestrator
+│   │   │   ├── IntentUnderstandingScreen.tsx
+│   │   │   ├── BlueprintPlanningScreen.tsx
+│   │   │   ├── CodeGenerationScreen.tsx
+│   │   │   ├── SCMScreen.tsx
+│   │   │   ├── BuildDeployScreen.tsx
+│   │   │   ├── DeploymentDetailsScreen.tsx
+│   │   │   ├── ObservabilityScreen.tsx
+│   │   │   └── InteractiveModeDialog.tsx
 │   │   ├── auth/                 # Authentication pages
 │   │   │   └── Login.tsx
 │   │   ├── database/             # Database management pages

@@ -5,7 +5,7 @@ import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { ChevronRight, ChevronLeft, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { aiAgentApi } from '../../api/services/aiAgentApi';
+import { aiAgentApi } from '../../api/services/ai-ml/aiAgentApi';
 
 interface BlueprintPlanningScreenProps {
   agentData: any;
@@ -60,7 +60,7 @@ function renderValue(value: unknown): ReactNode {
       </ul>
     );
   }
-  if (typeof value === 'object') {
+  if (typeof value === 'object' && value !== null) {
     return (
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
         {Object.entries(value).map(([k, v]) => {
