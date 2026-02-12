@@ -434,7 +434,8 @@ export const quickInsightsApi = {
     const xAxis = typeof raw.x_axis === 'string' ? raw.x_axis : null;
     const yAxis = typeof raw.y_axis === 'string' ? raw.y_axis : null;
     const outputType = typeof raw.output_type === 'string' ? raw.output_type : (typeof (raw.chart_type ?? raw.visualization_type ?? raw.chartType) === 'string' ? String(raw.chart_type ?? raw.visualization_type ?? raw.chartType) : '');
-    const rawResults = raw.results ?? raw.data ?? raw.rows;
+    const rawResults =
+      raw.results ?? raw.data ?? raw.rows ?? raw.result ?? raw.query_result ?? raw.records;
     const results: Record<string, unknown>[] | undefined =
       Array.isArray(rawResults) && rawResults.length > 0
         ? (rawResults as Record<string, unknown>[])

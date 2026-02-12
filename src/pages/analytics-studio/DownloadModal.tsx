@@ -19,7 +19,7 @@ interface DownloadModalProps {
   chartContainerRef?: RefObject<HTMLElement | null>;
 }
 
-function downloadBlob(blob: Blob, filename: string) {
+function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -28,13 +28,13 @@ function downloadBlob(blob: Blob, filename: string) {
   a.setAttribute('rel', 'noopener');
   document.body.appendChild(a);
   a.click();
-  // Allow browser time to complete the download before revoking (prevents "0 B" or cancelled download)
+  // Revoke after delay so the browser can start and complete the download (avoids 0 B or missing file)
   setTimeout(() => {
     try {
       if (a.parentNode) document.body.removeChild(a);
     } catch (_) {}
     URL.revokeObjectURL(url);
-  }, 1500);
+  }, 8000);
 }
 
 /** Chart SVG is SVGGraphicsElement (has getBBox). */
@@ -250,7 +250,9 @@ export function DownloadModal({
         return;
       }
       if (selectedFormat === 'svg' && !chartSvg) {
-        done();
+        setIsDownloading(false);
+        onClose();
+        setSelectedFormat(null);
         return;
       }
 
@@ -273,7 +275,9 @@ export function DownloadModal({
         return;
       }
       if (selectedFormat === 'png') {
-        done();
+        setIsDownloading(false);
+        onClose();
+        setSelectedFormat(null);
         return;
       }
 
@@ -360,8 +364,13 @@ export function DownloadModal({
         }
         if (pdfBlob) {
           downloadBlob(pdfBlob, `${safeTitle}.pdf`);
+          done();
+        } else {
+          setIsDownloading(false);
+          setDownloadComplete(false);
+          onClose();
+          setSelectedFormat(null);
         }
-        done();
         return;
       }
 

@@ -37,6 +37,9 @@ import {
   Cell,
   AreaChart,
   Area,
+  ScatterChart,
+  Scatter,
+  ZAxis,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -96,12 +99,25 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
     loadFromStore();
   }, []);
 
+  // Reload again after a tick so we pick up widgets just pinned from Query page (localStorage race)
+  useEffect(() => {
+    const t = setTimeout(() => loadFromStore(), 100);
+    return () => clearTimeout(t);
+  }, []);
+
+  // Reload when user returns to this tab (e.g. pinned from Query in another tab) so all pinned widgets show
+  useEffect(() => {
+    const onVisible = () => loadFromStore();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+
   const currentDashboard = dashboards.find((d) => d.id === selectedDashboard);
   const currentWidgetsRaw = selectedDashboard ? getWidgetsByDashboard(selectedDashboard) : [];
   const currentWidgets = currentWidgetsRaw.map((x) => ({
     ...x,
     data: x.data as Widget['data'],
-    size: 'medium' as const,
+    size: (x as { size?: 'small' | 'medium' | 'large' }).size ?? 'small',
     position: { x: 0, y: 0 },
   }));
   const hasAnyWidgets = getPinnedWidgets().length > 0;
@@ -113,6 +129,14 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
     loadFromStore();
     setRefreshedOnce(true);
   }, [currentDashboard?.widgetCount, currentWidgets.length, refreshedOnce]);
+
+  // When dashboard widget count doesn't match displayed list, reload so all pinned cards show
+  const countMismatch = Boolean(
+    currentDashboard && currentDashboard.widgetCount > 0 && currentWidgets.length !== currentDashboard.widgetCount
+  );
+  useEffect(() => {
+    if (countMismatch) loadFromStore();
+  }, [countMismatch]);
 
   const handleRefreshDashboard = () => {
     console.log('Refreshing dashboard...');
@@ -382,22 +406,22 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
         </div>
       </div>
 
-      {/* Main Dashboard Grid — only store data, no hardcoded widgets */}
-      <div className="flex-1 overflow-y-auto p-6">
+      {/* Main Dashboard Grid — only store data, no hardcoded widgets; min-h-0 so flex child scrolls and shows all cards */}
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-6">
         {hasAnyWidgets && currentWidgets.length > 0 ? (
-          <div className="grid grid-cols-3 gap-6 max-w-[1600px] mx-auto">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2 gap-6 w-full max-w-[1800px] mx-auto pb-6">
             {currentWidgets.map((widget, index) => {
-              const size = (widget.size ?? 'medium') as 'small' | 'medium' | 'large';
+              const size = (widget.size ?? 'small') as 'small' | 'medium' | 'large';
               return (
               <motion.div
-                key={widget.id}
+                key={`${widget.id}-${index}`}
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: index * 0.05 }}
                 className={`${
-                  size === 'large' ? 'col-span-3' :
-                  size === 'medium' ? 'col-span-2' :
-                  'col-span-1'
+                  size === 'large' ? 'sm:col-span-2' :
+                  size === 'medium' ? 'sm:col-span-2' :
+                  'sm:col-span-1'
                 }`}
               >
                 <WidgetCard
@@ -707,6 +731,21 @@ function WidgetCard({
                   </PieChart>
                 );
               }
+              if (kind === 'scatter' || kind === 'bubble') {
+                const thirdKey = firstRow && keys.length > 2 ? keys.find((k) => k !== xKey && k !== yKey) ?? null : null;
+                return (
+                  <ScatterChart margin={{ top: 12, right: 12, bottom: 0, left: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" />
+                    <XAxis dataKey={xKey} name={xKey} {...axisProps} />
+                    <YAxis dataKey={yKey} name={yKey} {...yAxisProps} />
+                    {kind === 'bubble' && thirdKey && <ZAxis dataKey={thirdKey} range={[50, 400]} name={thirdKey} />}
+                    <Tooltip {...tooltipProps} cursor={{ strokeDasharray: '3 3' }} />
+                    <Scatter name="Result" data={chartData} fill={CHART_BAR_COLORS[0]} fillOpacity={0.7}>
+                      {kind === 'bubble' && chartData.map((_, idx) => <Cell key={idx} fill={CHART_BAR_COLORS[idx % CHART_BAR_COLORS.length]} />)}
+                    </Scatter>
+                  </ScatterChart>
+                );
+              }
               return (
                 <BarChart data={chartData} barCategoryGap="20%" barGap={8} barSize={32}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#F3F5F9" vertical={false} />
@@ -726,6 +765,71 @@ function WidgetCard({
             })()}
           </ResponsiveContainer>
         </div>
+      </Card>
+    );
+  }
+
+  if (widget.type === 'table') {
+    const tableData = Array.isArray(widget.data) ? widget.data : [];
+    const keys = tableData.length > 0 && typeof tableData[0] === 'object' && tableData[0] !== null
+      ? Object.keys(tableData[0] as object)
+      : [];
+    return (
+      <Card
+        className={`p-5 bg-white border-[#E5E9F0] hover:shadow-xl transition-all cursor-pointer ${
+          isEditMode && isSelected ? 'ring-2 ring-[#0052FF] shadow-xl' : ''
+        } ${isEditMode ? 'hover:ring-2 hover:ring-[#D0DFFF]' : ''}`}
+        onMouseEnter={() => setShowActions(true)}
+        onMouseLeave={() => setShowActions(false)}
+        onClick={() => isEditMode && onSelect(widget.id)}
+      >
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex-1">
+            <h3 className="text-sm font-semibold text-[#111827] mb-1">{widget.title}</h3>
+            <Badge className="bg-[#F3F5F9] text-[#9CA3AF] border-[#E5E9F0] text-[10px]">
+              <Clock className="w-2.5 h-2.5 mr-1" />
+              Pinned {widget.pinnedAt}
+            </Badge>
+          </div>
+          <AnimatePresence>
+            {(showActions || isEditMode) && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                className="flex items-center gap-1"
+              >
+                <WidgetActions widget={widget} onRemove={onRemove} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+        {tableData.length > 0 && keys.length > 0 ? (
+          <div className="overflow-x-auto rounded-lg border border-[#E5E9F0] bg-[#FAFBFC]" style={{ maxHeight: 'min(16rem, 40vh)' }}>
+            <table className="w-full text-sm border-collapse">
+              <thead className="sticky top-0 z-10 bg-[#F9FAFB]">
+                <tr className="border-b border-[#E5E9F0]">
+                  {keys.map((k) => (
+                    <th key={k} className="px-3 py-2 text-left font-semibold text-[#6B7280] whitespace-nowrap">{k}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {(tableData as Record<string, unknown>[]).map((row, i) => (
+                  <tr key={i} className="border-b border-[#F3F5F9] hover:bg-white">
+                    {keys.map((k) => (
+                      <td key={k} className="px-3 py-2 text-[#374151]">{String(row[k] ?? '')}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="rounded-lg border border-[#E5E9F0] bg-[#F9FAFB] py-8 px-4 text-center">
+            <p className="text-sm text-[#6B7280]">No data — empty result was pinned.</p>
+          </div>
+        )}
       </Card>
     );
   }

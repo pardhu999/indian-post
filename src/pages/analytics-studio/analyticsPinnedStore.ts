@@ -45,7 +45,12 @@ function writeJson(key: string, value: unknown): void {
 
 export function getDashboards(): StoredDashboard[] {
   const list = readJson<StoredDashboard[]>(STORAGE_KEY_DASHBOARDS, []);
-  return Array.isArray(list) ? list : [];
+  const dashboards = Array.isArray(list) ? list : [];
+  const widgets = getPinnedWidgets();
+  return dashboards.map((d) => ({
+    ...d,
+    widgetCount: widgets.filter((w) => w.dashboardId === d.id).length,
+  }));
 }
 
 export function getPinnedWidgets(): StoredWidget[] {
@@ -76,7 +81,7 @@ export function addPinnedWidget(
   widget: Omit<StoredWidget, 'id' | 'dashboardId' | 'pinnedAt'>
 ): StoredWidget {
   const widgets = getPinnedWidgets();
-  const id = 'widget-' + Date.now();
+  const id = `widget-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
   const newWidget: StoredWidget = {
     ...widget,
     id,

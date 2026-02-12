@@ -90,6 +90,19 @@ function formatKeyForDisplay(key: string): string {
   return title;
 }
 
+/** True when result is a single row with one primary numeric value (e.g. COUNT, SUM) — show as KPI */
+function isSingleAggregateResult(rawResults: Record<string, unknown>[]): boolean {
+  if (!rawResults || rawResults.length !== 1) return false;
+  const row = rawResults[0] as Record<string, unknown>;
+  const keys = Object.keys(row);
+  if (keys.length === 0) return false;
+  const firstVal = row[keys[0]];
+  const isNumeric = typeof firstVal === 'number' || (typeof firstVal === 'string' && /^\d+(\.\d+)?$/.test(firstVal));
+  if (keys.length === 1) return isNumeric;
+  if (keys.length === 2) return isNumeric || typeof row[keys[1]] === 'number';
+  return false;
+}
+
 /** Format a value for display (numbers with locale, etc.) */
 function formatValueForDisplay(value: unknown): string {
   if (value == null) return '—';
@@ -485,8 +498,12 @@ export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metad
               sessionId ?? undefined
             )
           : await quickInsightsApi.nlpQueryByDbId(selectedDbId!, metadataTableName, question, sessionId ?? undefined);
-        const rawResults = response.results ?? [];
+        let rawResults = response.results ?? [];
         const content = typeof response.answer === 'string' ? response.answer : '';
+        if (rawResults.length === 0 && content && (response.x_axis || response.y_axis)) {
+          const fromAnswer = parseAnswerToTable(content);
+          if (fromAnswer?.length) rawResults = fromAnswer;
+        }
         const results: ResultCard[] = [];
 
         if (!response.success) {
@@ -511,11 +528,27 @@ export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metad
           results.push({
             id: `result-${Date.now()}`,
             type: 'kpi',
-            title: 'Result',
+            title: keys0[0] ? formatKeyForDisplay(keys0[0]) : 'Result',
             data: {
-              value: String(value ?? ''),
+              value: formatValueForDisplay(value ?? ''),
               change: String(row.change ?? row.delta ?? '—'),
-              trend: (row.trend as string) === 'down' ? 'down' : 'up'
+              trend: (row.trend as string) === 'down' ? 'down' : 'up',
+              accentColor: CHART_COLORS[0]
+            }
+          });
+        } else if (chartKind === 'table' && rawResults.length > 0 && isSingleAggregateResult(rawResults)) {
+          const row = rawResults[0] as Record<string, unknown>;
+          const valueKey = keys0[0];
+          const value = valueKey ? row[valueKey] : '';
+          results.push({
+            id: `result-${Date.now()}`,
+            type: 'kpi',
+            title: valueKey ? formatKeyForDisplay(valueKey) : 'Result',
+            data: {
+              value: formatValueForDisplay(value ?? ''),
+              change: String(row.change ?? row.delta ?? '—'),
+              trend: (row.trend as string) === 'down' ? 'down' : 'up',
+              accentColor: CHART_COLORS[0]
             }
           });
         } else if (chartKind === 'table' && rawResults.length > 0) {
@@ -584,6 +617,24 @@ export function QuickInsightsWorkspace({ onNavigate, onBack, selectedDbId, metad
             title: 'Result',
             data: rawResults
           });
+        } else if (
+          rawResults.length === 0 &&
+          (chartKind === 'pie' || chartKind === 'donut' || chartKind === 'bar' || chartKind === 'line') &&
+          content
+        ) {
+          const parsed = parseAnswerToSimpleList(content);
+          if (parsed && parsed.length > 0) {
+            const chartData = parsed.map((name) => ({ name, count: 1 }));
+            results.push({
+              id: `result-${Date.now()}`,
+              type: 'chart',
+              title: 'Result',
+              chartType: (chartKind === 'pie' || chartKind === 'donut') ? chartKind : (chartKind === 'line' ? 'line' : 'bar'),
+              data: chartData,
+              xKey: 'name',
+              yKey: 'count'
+            });
+          }
         }
         const assistantMessage: Message = {
           id: (Date.now() + 1).toString(),
@@ -989,11 +1040,13 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
   const chartContainerRef = useRef<HTMLDivElement>(null);
 
   if (result.type === 'kpi') {
+    const accentColor = (result.data as { accentColor?: string }).accentColor ?? CHART_COLORS[0];
     return (
-      <Card className="p-5 bg-white border-[#E5E9F0] hover:border-[#D0DFFF] hover:shadow-lg transition-all group">
-        <div className="flex items-start justify-between">
+      <Card className="p-5 bg-white border-[#E5E9F0] hover:border-[#D0DFFF] hover:shadow-lg transition-all group relative overflow-hidden">
+        <div className="absolute left-0 top-0 bottom-0 w-1 rounded-l" style={{ backgroundColor: accentColor }} />
+        <div className="flex items-start justify-between pl-3">
           <div ref={chartContainerRef}>
-            <div className="text-xs text-[#9CA3AF] font-medium uppercase tracking-wider mb-2">
+            <div className="text-xs font-medium uppercase tracking-wider mb-2" style={{ color: accentColor }}>
               {result.title}
             </div>
             <div className="text-3xl font-bold text-[#111827] mb-2">
@@ -1028,32 +1081,10 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
   if (result.type === 'table' && Array.isArray(result.data) && result.data.length > 0) {
     const keys = Object.keys(result.data[0] as object);
     return (
-      <Card className="p-5 bg-white border-[#E5E9F0] hover:border-[#D0DFFF] transition-all group">
-        <div className="flex items-center justify-between mb-4">
-          <div ref={chartContainerRef} className="min-w-0 flex-1">
-            <h3 className="text-sm font-semibold text-[#111827] mb-2">{result.title}</h3>
-            <div className="overflow-x-auto max-h-64 overflow-y-auto">
-              <table className="w-full text-sm border-collapse">
-                <thead>
-                  <tr className="bg-[#F9FAFB] border-b border-[#E5E9F0]">
-                    {keys.map((k) => (
-                      <th key={k} className="px-3 py-2 text-left font-semibold text-[#6B7280]">{k}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {(result.data as Record<string, unknown>[]).map((row, i) => (
-                    <tr key={i} className="border-b border-[#F3F5F9] hover:bg-[#FAFBFC]">
-                      {keys.map((k) => (
-                        <td key={k} className="px-3 py-2 text-[#374151]">{String(row[k] ?? '')}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <div className="flex items-center gap-1 shrink-0 ml-2">
+      <Card className="p-5 bg-white border-[#E5E9F0] hover:border-[#D0DFFF] transition-all group w-full">
+        <div className="flex items-center justify-between gap-3 mb-3">
+          <h3 className="text-sm font-semibold text-[#111827]">{result.title}</h3>
+          <div className="flex items-center gap-1 shrink-0">
             <ActionButtons
               result={result}
               resultId={result.id}
@@ -1065,6 +1096,26 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
               onPinToDashboard={onPinToDashboard}
             />
           </div>
+        </div>
+        <div ref={chartContainerRef} className="w-full overflow-auto rounded-lg border border-[#E5E9F0] bg-[#FAFBFC]" style={{ maxHeight: 'min(28rem, 65vh)' }}>
+          <table className="w-full text-sm border-collapse">
+            <thead className="sticky top-0 z-10 bg-[#F9FAFB] shadow-sm">
+              <tr className="border-b border-[#E5E9F0]">
+                {keys.map((k) => (
+                  <th key={k} className="px-4 py-3 text-left font-semibold text-[#6B7280] whitespace-nowrap">{k}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(result.data as Record<string, unknown>[]).map((row, i) => (
+                <tr key={i} className="border-b border-[#F3F5F9] hover:bg-white">
+                  {keys.map((k) => (
+                    <td key={k} className="px-4 py-2.5 text-[#374151] align-middle">{String(row[k] ?? '')}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </Card>
     );
@@ -1340,7 +1391,7 @@ function ResultCardComponent({ result, setExplainPanelOpen, setSelectedResultId,
 
     return (
       <Card className="p-5 bg-white border-[#E5E9F0] hover:border-[#D0DFFF] hover:shadow-lg transition-all group">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-start justify-between mb-4">
           <div ref={chartContainerRef} className="min-w-0 flex-1">
             <h3 className="text-sm font-semibold text-[#111827] mb-2">{result.title}</h3>
             <div className="h-64">
