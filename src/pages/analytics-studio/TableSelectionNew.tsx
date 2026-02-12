@@ -26,6 +26,12 @@ import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { quickInsightsApi } from '../../api/analytics/quickInsightsApi';
+import {
+  useTablesQuery,
+  useTablesMultiDbQuery,
+  useExtractMetadataByDbIdQuery,
+  useExtractMetadataMultiDbQuery,
+} from '../../api/analytics/quickInsightsQueries';
 
 /** For modeling multi-db: which tables belong to which db (used by nlp-query-multi-db) */
 export type DatabaseSelectionItem = { db_id: string; table_names: string[] };
@@ -47,12 +53,24 @@ interface TableSelectionProps {
   selectedDbType?: string | null;
   selectedDatabase?: string;
   sessionId?: string | null;
+  /** When user navigates back from Studio, pass previous selection so it is restored */
+  initialSelectedTables?: string[];
+  initialDatabaseSelections?: DatabaseSelectionItem[];
 }
 
 type PreviewColumn = { name: string; type: string; sample: string; description: string; category: string };
 
 const DEFAULT_PREVIEW_COLUMNS: PreviewColumn[] = [];
 const DEFAULT_PREVIEW_ROWS: string[][] = [];
+
+function flattenDatabaseSelections(
+  selections: DatabaseSelectionItem[] | undefined
+): Array<{ dbId: string; tableName: string }> {
+  if (!selections?.length) return [];
+  return selections.flatMap((s) =>
+    (s.table_names || []).map((tableName) => ({ dbId: s.db_id, tableName }))
+  );
+}
 
 export function TableSelection({ 
   onComplete, 
@@ -65,11 +83,15 @@ export function TableSelection({
   selectedDbType = null,
   selectedDatabase = '',
   sessionId,
+  initialSelectedTables,
+  initialDatabaseSelections,
 }: TableSelectionProps) {
   const [expandedSchemas, setExpandedSchemas] = useState<string[]>(['public', 'analytics']);
   const [selectedTable, setSelectedTable] = useState<string | null>(null);
-  const [selectedTables, setSelectedTables] = useState<string[]>([]);
-  const [selectedTablesWithDb, setSelectedTablesWithDb] = useState<Array<{ dbId: string; tableName: string }>>([]);
+  const [selectedTables, setSelectedTables] = useState<string[]>(() => initialSelectedTables ?? []);
+  const [selectedTablesWithDb, setSelectedTablesWithDb] = useState<Array<{ dbId: string; tableName: string }>>(
+    () => flattenDatabaseSelections(initialDatabaseSelections)
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [tableSearchQuery, setTableSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -77,22 +99,14 @@ export function TableSelection({
   const [editedDescriptions, setEditedDescriptions] = useState<{ [key: number]: string }>({});
   const [saveDescriptionLoading, setSaveDescriptionLoading] = useState(false);
 
-  const [apiTables, setApiTables] = useState<string[]>([]);
-  const [apiDatabases, setApiDatabases] = useState<Array<{ db_id: string; tables: string[] }>>([]);
-  const [apiTablesLoading, setApiTablesLoading] = useState(false);
-  const [extractMetadataLoading, setExtractMetadataLoading] = useState(false);
   const [previewTableName, setPreviewTableName] = useState<string>('');
   const [previewColumns, setPreviewColumns] = useState<PreviewColumn[]>(DEFAULT_PREVIEW_COLUMNS);
   const [previewRows, setPreviewRows] = useState<string[][]>(DEFAULT_PREVIEW_ROWS);
   const [previewLoading, setPreviewLoading] = useState(false);
-  const [extractedMetadataTableName, setExtractedMetadataTableName] = useState<string | null>(null);
-  const [metadataTableNames, setMetadataTableNames] = useState<string[]>([]);
   /** Second metadata: table list from Confirm extract; used for @ mention on Query page. First metadata name is used for nlp-query-multi-db. */
   const [secondMetadataTableNames, setSecondMetadataTableNames] = useState<string[]>([]);
   const [confirmLoading, setConfirmLoading] = useState(false);
   const [hasConfirmedOnce, setHasConfirmedOnce] = useState(false);
-  const [tablesLoadError, setTablesLoadError] = useState<string | null>(null);
-  const [extractMetadataError, setExtractMetadataError] = useState<string | null>(null);
   /** Per-table metadata from API (columns/row counts) after Confirm - no fallback data */
   const [tableMeta, setTableMeta] = useState<Record<string, { columnCount: number; rowCount: number }>>({});
   /** Per-table preview data (columns + sample rows) for Live Preview - all selected tables */
@@ -102,6 +116,68 @@ export function TableSelection({
 
   const isModelingMultiDb = mode === 'modeling' && selectedDbIds.length > 0;
   const effectiveDbId = selectedDbId || (isModelingMultiDb ? selectedDbIds[0] : '');
+
+  const tablesQuery = useTablesQuery(
+    isModelingMultiDb ? null : selectedDbId || null,
+    sessionId
+  );
+  const tablesMultiDbQuery = useTablesMultiDbQuery(
+    isModelingMultiDb ? selectedDbIds : [],
+    sessionId
+  );
+  const extractByDbIdQuery = useExtractMetadataByDbIdQuery(
+    mode === 'quick' && selectedDbId ? selectedDbId : null,
+    sessionId
+  );
+  const extractMultiDbQuery = useExtractMetadataMultiDbQuery(
+    mode === 'modeling' && isModelingMultiDb && selectedDbType
+      ? {
+          db_type: selectedDbType,
+          database_selections: selectedDbIds.map((db_id) => ({ db_id, table_names: [] })),
+        }
+      : null,
+    sessionId
+  );
+
+  const apiTables = isModelingMultiDb ? [] : (tablesQuery.data?.tables ?? []);
+  const apiDatabases = isModelingMultiDb ? (tablesMultiDbQuery.data?.databases ?? []) : [];
+  const apiTablesLoading = isModelingMultiDb
+    ? tablesMultiDbQuery.isPending
+    : tablesQuery.isPending;
+  const tablesLoadError = isModelingMultiDb
+    ? (tablesMultiDbQuery.isError
+        ? (tablesMultiDbQuery.error instanceof Error
+            ? tablesMultiDbQuery.error.message
+            : 'Could not load tables. Please check your connection and try again.')
+        : !apiTablesLoading && apiDatabases.length === 0 && selectedDbIds.length > 0
+          ? 'No tables found for the selected database(s).'
+          : null)
+    : (tablesQuery.isError
+        ? (tablesQuery.error instanceof Error
+            ? tablesQuery.error.message
+            : 'Could not load tables. Please check your connection and try again.')
+        : !apiTablesLoading && apiTables.length === 0 && selectedDbId
+          ? 'No tables found for this database.'
+          : null);
+
+  const extractedMetadataTableName =
+    mode === 'quick'
+      ? (extractByDbIdQuery.data?.metadata_table_name ?? null)
+      : (extractMultiDbQuery.data?.metadata_table_name ?? null);
+  const metadataTableNames =
+    mode === 'quick'
+      ? []
+      : (extractMultiDbQuery.data?.tables ?? []).map((t) => t.table_name);
+  const extractMetadataLoading =
+    mode === 'quick' ? extractByDbIdQuery.isPending : extractMultiDbQuery.isPending;
+  const extractMetadataError =
+    mode === 'quick'
+      ? (extractByDbIdQuery.isError
+          ? 'Could not load metadata. Please try again or go back and reconnect.'
+          : null)
+      : (extractMultiDbQuery.isError
+          ? 'Could not load metadata. Please try again or go back and reconnect.'
+          : null);
 
   const databases = isModelingMultiDb
     ? apiDatabases.map((db) => ({
@@ -125,77 +201,16 @@ export function TableSelection({
       })).filter((db) => db.schemas.length > 0)
     : databases;
 
-  // Select Tables page: API 1 — load tables for selected DB(s). Only this and the extract-metadata effect run on page open.
   useEffect(() => {
-    setTablesLoadError(null);
-    if (isModelingMultiDb) {
-      setApiTablesLoading(true);
-      quickInsightsApi
-        .getTablesMultiDb(selectedDbIds, sessionId ?? undefined)
-        .then((res) => {
-          setApiDatabases(res.databases || []);
-          if (!res.databases?.length) setTablesLoadError('No tables found for the selected database(s).');
-        })
-        .catch(() => {
-          setApiDatabases([]);
-          setTablesLoadError('Could not load tables. Please check your connection and try again.');
-          toast.error('Could not load tables. Please check your connection and try again.');
-        })
-        .finally(() => setApiTablesLoading(false));
-    } else if (selectedDbId) {
-      setApiTablesLoading(true);
-      quickInsightsApi
-        .getTables(selectedDbId, sessionId ?? undefined)
-        .then((res) => {
-          setApiTables(res.tables || []);
-          setApiDatabases([]);
-          if (!res.tables?.length) setTablesLoadError('No tables found for this database.');
-        })
-        .catch(() => {
-          setApiTables([]);
-          setApiDatabases([]);
-          setTablesLoadError('Could not load tables. Please check your connection and try again.');
-          toast.error('Could not load tables. Please check your connection and try again.');
-        })
-        .finally(() => setApiTablesLoading(false));
+    if (tablesQuery.isError || tablesMultiDbQuery.isError) {
+      toast.error('Could not load tables. Please check your connection and try again.');
     }
-  }, [selectedDbId, selectedDbIds.join(','), isModelingMultiDb, sessionId]);
-
-  // Select Tables page: API 2 — extract metadata. This metadata_table_name is passed to the Query page and used for nlp-query-multi-db only there.
+  }, [tablesQuery.isError, tablesMultiDbQuery.isError]);
   useEffect(() => {
-    setExtractMetadataError(null);
-    if (mode === 'modeling' && isModelingMultiDb && selectedDbIds.length > 0 && selectedDbType) {
-      setExtractMetadataLoading(true);
-      const database_selections = selectedDbIds.map((db_id) => ({ db_id, table_names: [] }));
-      quickInsightsApi
-        .extractMetadataMultiDb(
-          { db_type: selectedDbType, database_selections },
-          sessionId ?? undefined
-        )
-        .then((res) => {
-          setExtractedMetadataTableName(res.metadata_table_name ?? null);
-          setMetadataTableNames((res.tables ?? []).map((t) => t.table_name));
-        })
-        .catch(() => {
-          setExtractedMetadataTableName(null);
-          setMetadataTableNames([]);
-          setExtractMetadataError('Could not load metadata. Please try again or go back and reconnect.');
-          toast.error('Could not load metadata. Please try again or go back and reconnect.');
-        })
-        .finally(() => setExtractMetadataLoading(false));
-    } else if (selectedDbId && mode === 'quick') {
-      setExtractMetadataLoading(true);
-      quickInsightsApi
-        .extractMetadataByDbId(selectedDbId, sessionId ?? undefined)
-        .then((res) => setExtractedMetadataTableName(res.metadata_table_name ?? null))
-        .catch(() => {
-          setExtractedMetadataTableName(null);
-          setExtractMetadataError('Could not load metadata. Please try again or go back and reconnect.');
-          toast.error('Could not load metadata. Please try again or go back and reconnect.');
-        })
-        .finally(() => setExtractMetadataLoading(false));
+    if (extractByDbIdQuery.isError || extractMultiDbQuery.isError) {
+      toast.error('Could not load metadata. Please try again or go back and reconnect.');
     }
-  }, [selectedDbId, selectedDbIds.join(','), selectedDbType, isModelingMultiDb, mode, sessionId]);
+  }, [extractByDbIdQuery.isError, extractMultiDbQuery.isError]);
 
   // For modeling multi-db, expand all db sections when loaded
   useEffect(() => {
@@ -548,7 +563,7 @@ export function TableSelection({
               </div>
             </div>
           )}
-          {(mode === 'quick' || isModelingMultiDb) && apiTablesLoading && (
+          {(mode === 'quick' || isModelingMultiDb) && apiTablesLoading && (isModelingMultiDb ? apiDatabases.length === 0 : apiTables.length === 0) && (
             <div className="px-2 py-2 text-xs text-[#6B7280]">Loading tables...</div>
           )}
           {tablesLoadError && !apiTablesLoading && (
@@ -782,7 +797,7 @@ export function TableSelection({
               </div>
               {/* Selected tables: click to view columns, description & sample data for that table */}
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-[#6B7280] uppercase tracking-wider shrink-0">Selected tables</span>
+               
                 <div className="flex flex-wrap items-center gap-2">
                   {effectiveSelectedTables.map((tableName) => {
                     const isActive = activePreviewTable === tableName;
@@ -819,9 +834,7 @@ export function TableSelection({
 
             {/* Column Metadata */}
             <div className="mb-6">
-              {!previewData.table && effectiveSelectedTables.length > 0 && (
-                <p className="text-sm text-[#9CA3AF] mb-4">Click Confirm above to load column metadata and sample data for all selected tables, then choose a table to view.</p>
-              )}
+              
               <div className="flex items-center justify-between mb-4">
                 <div className="text-xs font-semibold text-[#9CA3AF] uppercase tracking-wider">
                   Column Metadata ({filteredColumns.length} of {previewData.columns.length})

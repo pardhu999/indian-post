@@ -283,6 +283,8 @@ export default function AnalyticsStudio({ onNavigate, initialSessionId }: Analyt
         selectedDbType={selectedDbType}
         selectedDatabase={selectedDatabase}
         sessionId={sessionId}
+        initialSelectedTables={selectedTables.length > 0 ? selectedTables : undefined}
+        initialDatabaseSelections={databaseSelections.length > 0 ? databaseSelections : undefined}
       />
     );
   }
