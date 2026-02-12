@@ -344,6 +344,8 @@ const databases = [
   type?: string;
 } */
 
+const DATABASE_SESSION_KEY = 'database_session_id';
+
 // Active connections interface (UI model)
 interface Connection {
   id: string;
@@ -360,6 +362,7 @@ interface Connection {
   createdAt: number;
   lastTestedAt?: number;
   connectionString?: string;
+  session_id?: string;
 }
 
 // Connection test result interface
@@ -734,10 +737,16 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
   useEffect(() => {
     const loadConnections = async () => {
       try {
-        const apiConnections = await connectionsService.getAll();
+        const sessionId = localStorage.getItem(DATABASE_SESSION_KEY) ?? undefined;
+        const apiConnections = await connectionsService.getAll(
+          sessionId ? { session_id: sessionId } : undefined
+        );
 
         const mapped: Connection[] = apiConnections.map((conn: ApiConnection) => {
           const dbDef = databases.find(d => d.id === conn.db_type.toLowerCase());
+          if (conn.session_id) {
+            localStorage.setItem(DATABASE_SESSION_KEY, conn.session_id);
+          }
           return {
             id: conn.id,
             dbType: dbDef?.name || conn.db_type,
@@ -745,12 +754,13 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
             dbName: conn.name,
             host: 'N/A',
             port: dbDef?.defaultPort || '0',
-            username: '', // backend summary does not expose username
+            username: '',
             status: conn.status === 'connected' ? 'active' : 'error',
             lastSync: 'Just now',
             health: conn.status === 'connected' ? 100 : 0,
             useSSL: dbDef?.requiresSSL ?? false,
             createdAt: Date.now(),
+            session_id: conn.session_id,
           };
         });
 
@@ -1102,6 +1112,10 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
 
       const created = await connectionsService.create(payload);
 
+      if (created.session_id) {
+        localStorage.setItem(DATABASE_SESSION_KEY, created.session_id);
+      }
+
       // Generate connection string (sanitized for display)
       const connectionString = generateConnectionString();
 
@@ -1120,6 +1134,7 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
         createdAt: Date.now(),
         lastTestedAt: testResult ? Date.now() : undefined,
         connectionString,
+        session_id: created.session_id,
       };
 
       setActiveConnections(prev => [newConnection, ...prev]);
@@ -1221,6 +1236,7 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
         dbTypeId: connection.dbTypeId,
         host: connection.host,
         port: connection.port,
+        session_id: connection.session_id,
       });
     }
   };
@@ -1231,7 +1247,8 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
     const connection = activeConnections.find(c => c.id === connectionId);
 
     try {
-      await connectionsService.delete(connectionId);
+      const sessionId = connection?.session_id ?? localStorage.getItem(DATABASE_SESSION_KEY) ?? undefined;
+      await connectionsService.delete(connectionId, sessionId ? { session_id: sessionId } : undefined);
       setActiveConnections(activeConnections.filter(c => c.id !== connectionId));
       toast.success('Connection removed', {
         description: `${connection?.dbName} has been disconnected`,
