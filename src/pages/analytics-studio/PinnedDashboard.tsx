@@ -139,8 +139,12 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
   }, [countMismatch]);
 
   const handleRefreshDashboard = () => {
-    console.log('Refreshing dashboard...');
+    loadFromStore();
   };
+
+  useEffect(() => {
+    if (selectedDashboard) loadFromStore();
+  }, [selectedDashboard]);
 
   const handleDeleteDashboard = (e: React.MouseEvent, dashboardId: string, dashboardName: string) => {
     e.stopPropagation();
@@ -155,7 +159,7 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
   };
 
   const handleExportDashboard = () => {
-    console.log('Exporting dashboard...');
+    // Export dashboard: trigger download or share
   };
 
   const refreshFromStore = () => {
@@ -428,6 +432,7 @@ export function PinnedDashboard({ onNavigate, onBack }: PinnedDashboardProps = {
                   widget={widget}
                   isEditMode={isEditMode}
                   onRemove={handleRemoveWidget}
+                  onRefresh={loadFromStore}
                   isSelected={selectedWidget === widget.id}
                   onSelect={setSelectedWidget}
                 />
@@ -507,12 +512,14 @@ function WidgetCard({
   widget,
   isEditMode,
   onRemove,
+  onRefresh,
   isSelected,
   onSelect
 }: {
   widget: Widget;
   isEditMode: boolean;
   onRemove: (id: string) => void;
+  onRefresh?: () => void;
   isSelected: boolean;
   onSelect: (id: string | null) => void;
 }) {
@@ -560,7 +567,7 @@ function WidgetCard({
                 exit={{ opacity: 0, scale: 0.9 }}
                 className="flex items-center gap-1"
               >
-                <WidgetActions widget={widget} onRemove={onRemove} />
+                <WidgetActions widget={widget} onRemove={onRemove} onRefresh={onRefresh} />
               </motion.div>
             )}
           </AnimatePresence>
@@ -596,7 +603,7 @@ function WidgetCard({
                 exit={{ opacity: 0, x: 10 }}
                 className="flex items-center gap-1"
               >
-                <WidgetActions widget={widget} onRemove={onRemove} />
+                <WidgetActions widget={widget} onRemove={onRemove} onRefresh={onRefresh} />
               </motion.div>
             )}
           </AnimatePresence>
@@ -799,7 +806,7 @@ function WidgetCard({
                 exit={{ opacity: 0, scale: 0.9 }}
                 className="flex items-center gap-1"
               >
-                <WidgetActions widget={widget} onRemove={onRemove} />
+                <WidgetActions widget={widget} onRemove={onRemove} onRefresh={onRefresh} />
               </motion.div>
             )}
           </AnimatePresence>
@@ -840,10 +847,12 @@ function WidgetCard({
 // Widget Actions Component
 function WidgetActions({
   widget,
-  onRemove
+  onRemove,
+  onRefresh
 }: {
   widget: Widget;
   onRemove: (id: string) => void;
+  onRefresh?: () => void;
 }) {
   return (
     <>
@@ -854,7 +863,7 @@ function WidgetActions({
         title="Refresh data"
         onClick={(e) => {
           e.stopPropagation();
-          console.log('Refresh widget:', widget.id);
+          onRefresh?.();
         }}
       >
         <RefreshCw className="w-3.5 h-3.5" />
@@ -866,7 +875,6 @@ function WidgetActions({
         title="Expand"
         onClick={(e) => {
           e.stopPropagation();
-          console.log('Expand widget:', widget.id);
         }}
       >
         <Maximize2 className="w-3.5 h-3.5" />
@@ -878,7 +886,6 @@ function WidgetActions({
         title="View source"
         onClick={(e) => {
           e.stopPropagation();
-          console.log('View source:', widget.id);
         }}
       >
         <ExternalLink className="w-3.5 h-3.5" />

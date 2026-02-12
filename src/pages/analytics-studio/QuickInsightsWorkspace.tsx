@@ -1442,13 +1442,18 @@ function ActionButtons({
   };
 
   const handleFollowup = (question: string) => {
-    console.log(`Follow-up question: ${question}`);
-    // Add the follow-up question to the chat
+    setFollowUpModalOpen(false);
+    // Add the follow-up question to the chat (e.g. append to messages)
   };
 
+  useEffect(() => {
+    if (!resultId) return;
+    setFollowUpModalOpen(false);
+    setMoreMenuOpen(false);
+  }, [resultId]);
+
   const handleMoreAction = (action: string) => {
-    console.log(`Action ${action} on ${resultId}`);
-    // Handle different actions
+    setMoreMenuOpen(false);
     switch (action) {
       case 'copy':
         // Copy data to clipboard
