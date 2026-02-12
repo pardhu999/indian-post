@@ -36,11 +36,19 @@ import {
   Wrench,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { aiAgentService } from '../../api/services/ai-ml/aiAgent.service';
-import type {
-  GeneratePromptTemplateRequest,
-  GenerateCodeRequest,
-} from '../../api/services/ai-ml/aiAgent.service';
+
+// Local stub for disabled PYX Agent backend integration
+const aiAgentService = {
+  async extractRequirements() {
+    throw new Error('PYX Agent backend integration is disabled');
+  },
+  async generatePromptTemplate() {
+    throw new Error('PYX Agent backend integration is disabled');
+  },
+  async generateCode() {
+    throw new Error('PYX Agent backend integration is disabled');
+  },
+};
 
 interface PhaseStatus {
   id: number;
@@ -301,7 +309,7 @@ export function AIAgentStudio() {
 
     try {
       // Reuse the same filtered requirements logic as "Send to Prompt Design"
-      const requirements: GeneratePromptTemplateRequest['requirements'] = {
+    const requirements = {
         libraries_required: {
           python_packages:
             backendRequirements.libraries_required?.python_packages?.filter((pkg) =>
@@ -340,7 +348,7 @@ export function AIAgentStudio() {
               selectedRequirements.tools.includes(t)
             ) || [],
         },
-      };
+    } as any;
 
       const resp = await aiAgentService.generatePromptTemplate({
         requirements,
@@ -385,7 +393,7 @@ export function AIAgentStudio() {
     setIsGeneratingCode(true);
 
     try {
-      const payload: GenerateCodeRequest = {
+    const payload = {
         user_request: userRequest,
         requirements: backendRequirements,
         prompt_template: {
@@ -396,7 +404,7 @@ export function AIAgentStudio() {
           error_handling_rules: promptTemplate.error_handling_rules,
           output_format_spec: promptTemplate.output_format_spec,
         },
-      };
+      } as any;
 
       const resp = await aiAgentService.generateCode(payload);
 
@@ -998,7 +1006,7 @@ export function AIAgentStudio() {
                             try {
                               setIsSendingToPromptDesign(true);
                               // Build requirements payload based on selected items
-                              const requirements: GeneratePromptTemplateRequest['requirements'] = {
+                          const requirements = {
                                 libraries_required: {
                                   python_packages:
                                     backendRequirements.libraries_required?.python_packages?.filter((pkg) =>
@@ -1037,7 +1045,7 @@ export function AIAgentStudio() {
                                       selectedRequirements.tools.includes(t)
                                     ) || [],
                                 },
-                              };
+                              } as any;
 
                               const resp = await aiAgentService.generatePromptTemplate({ requirements });
 

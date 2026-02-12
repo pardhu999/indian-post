@@ -970,271 +970,7 @@ export default function Integrations() {
     toast.error('Integration API unavailable', {
       description: 'Credential refresh is not available. Integration API has been removed.'
     });
-    // All API calls removed - integration service unavailable
-    /* 
-    try {
-      const [credentials, googleCredentials] = await Promise.all([
-        getAllCredentials(),
-        getAllGoogleCredentials().catch(() => [])
-      ]);
-      
-      // Map backend credentials to SavedCredential format
-      const mappedCredentials: SavedCredential[] = credentials.map((cred: BackendCredential, index: number) => {
-        const credNameLower = (cred.credential_name || '').toLowerCase();
-        const providerLower = (cred.provider || '').toLowerCase();
-        
-        const providerToCredentialId: Record<string, string> = {
-          'oauth': 'oauth2-generic',
-          'oauth2': 'oauth2-generic',
-          'gmail': 'gmail-oauth2',
-          'slack': 'slack-oauth2',
-          'discord': 'discord-oauth2',
-          'whatsapp': 'whatsapp-oauth',
-          'notion': 'notion-oauth2',
-          'airtable': 'airtable-oauth2',
-          'monday': 'monday-oauth2',
-          'google': 'google-oauth2',
-          'google-drive': 'google-drive-oauth2',
-          'google-sheets': 'google-sheets-oauth2',
-          'google-calendar': 'google-calendar-oauth2',
-          'google-docs': 'google-docs-oauth2',
-          'google-slides': 'google-slides-oauth2',
-          'pipedrive': 'pipedrive-oauth2',
-          'linkedin': 'linkedin-oauth2',
-          'github': 'github-oauth2',
-          'gitlab': 'gitlab-oauth2',
-          'microsoft': 'microsoft-oauth2',
-          'outlook-mail': 'outlook-mail-oauth2',
-          'outlook-calendar': 'outlook-calendar-oauth2',
-          'onedrive': 'onedrive-oauth2',
-          'microsoft-word': 'microsoft-word-oauth2',
-          'microsoft-excel': 'microsoft-excel-oauth2',
-          'microsoft-teams': 'microsoft-teams-oauth2',
-          'microsoft-tasks': 'microsoft-tasks-oauth2',
-          'sharepoint': 'sharepoint-oauth2',
-          'zoho': 'zoho-oauth2',
-          'zendesk': 'zendesk-oauth2',
-          'helpscout': 'helpscout-oauth2',
-          'highlevel': 'highlevel-oauth2',
-          'trello': 'trello-api',
-          'anthropic': 'anthropic',
-          'openai': 'openai',
-          'groq': 'groq',
-          'deepseek': 'deepseek',
-          'huggingface': 'huggingface',
-          'twilio': 'twilio-api',
-          'smtp': 'smtp',
-          'telegram': 'telegram-api',
-          'airtable-api': 'airtable-api',
-          'jwt': 'jwt-auth',
-          'paypal': 'paypal-api',
-          'facebook': 'facebook-graph',
-          'asana': 'asana-api',
-          'ollama': 'ollama',
-          'figma': 'figma-api',
-          'github-api': 'github-api',
-          'gitlab-api': 'gitlab-api',
-        };
-        
-        let definition = providerLower && providerToCredentialId[providerLower]
-          ? credentialDefinitions.find(c => c.id === providerToCredentialId[providerLower])
-          : null;
-        
-        if (!definition) {
-          definition = credentialDefinitions.find(c => {
-            const defNameLower = c.name.toLowerCase();
-            const defIdLower = c.id.toLowerCase();
-            
-            return defNameLower.includes(providerLower) || 
-                   providerLower.includes(defNameLower) ||
-                   credNameLower.includes(defIdLower) ||
-                   defIdLower.includes(providerLower) ||
-                   defIdLower.includes(credNameLower);
-          });
-        }
-        
-        if (!definition && (providerLower.includes('oauth') || credNameLower.includes('oauth'))) {
-          definition = credentialDefinitions.find(c => c.id === 'oauth2-generic');
-        }
-        
-        if (!definition) {
-          definition = credentialDefinitions[0];
-        }
-        
-        // Extract ALL actual data from API response - store everything except metadata fields
-        const credentialData: Record<string, any> = {};
-        
-        // Extract all fields that exist in the API response
-        Object.keys(cred).forEach(key => {
-          // Skip metadata fields (but keep auth_type for form display)
-          if (['id', 'credential_name', 'created_at', 'last_used', 'status', 'provider'].includes(key)) {
-            return;
-          }
-          
-          // Map backend field names to form field names
-          let formKey = key;
-          
-          // Handle field name mappings
-          if (key === 'auth_type') formKey = 'auth_type'; // Keep auth_type as is
-          else if (key === 'secret_key') formKey = 'secretKey';
-          else if (key === 'bot_token') formKey = 'botToken';
-          else if (key === 'api_key') formKey = 'apiKey';
-          else if (key === 'api_token') formKey = 'apiToken';
-          else if (key === 'account_sid') formKey = 'accountSid';
-          else if (key === 'auth_token') formKey = 'authToken';
-          else if (key === 'client_id') formKey = 'clientId';
-          else if (key === 'client_secret') formKey = 'clientSecret';
-          else if (key === 'oauth_scopes') formKey = 'scope';
-          else if (key === 'access_token') formKey = 'accessToken';
-          else if (key === 'personal_access_token') formKey = 'accessToken';
-          else if (key === 'user') formKey = 'user';
-          else if (key === 'username') formKey = 'user'; // SMTP uses 'user' field
-          else if (key === 'server') formKey = 'server';
-          else if (key === 'serverUrl') formKey = 'server';
-          else if (key === 'base_url') formKey = 'baseUrl';
-          else if (key === 'model_name') formKey = 'modelName';
-          else if (key === 'organizationId') formKey = 'organizationId';
-          
-          // Store the value
-          const value = cred[key];
-          if (value !== null && value !== undefined && value !== '') {
-            // Handle payload - convert object to JSON string if needed
-            if (key === 'payload' && typeof value === 'object') {
-              credentialData[formKey] = JSON.stringify(value, null, 2);
-            } else {
-              credentialData[formKey] = value;
-            }
-          }
-        });
-        
-        // Build a unique ID per credential using provider + backend ID
-        const uniqueIdParts = [
-          (cred.provider || 'credential').toString().toLowerCase(),
-          cred.id?.toString() || `${Date.now()}-${index}`,
-        ];
-
-        return {
-          id: uniqueIdParts.join(':'),
-          name: cred.credential_name || 'Unnamed Credential',
-          type: definition.id,
-          definition: definition,
-          createdAt: cred.created_at ? (cred.created_at.split('T')[0] || cred.created_at) : new Date().toISOString().split('T')[0],
-          lastUsed: cred.last_used ? (cred.last_used.split('T')[0] || cred.last_used) : undefined,
-          status: (cred.status as 'active' | 'expired' | 'error') || 'active',
-          data: Object.keys(credentialData).length > 0 ? credentialData : undefined
-        };
-      });
-
-      // Map Google credentials to SavedCredential format
-      const mappedGoogleCredentials: SavedCredential[] = googleCredentials.map((cred: BackendCredential, index: number) => {
-        const credNameLower = (cred.credential_name || '').toLowerCase();
-        const providerLower = (cred.provider || cred.service_key || '').toLowerCase();
-        
-        // Map Google service keys to credential IDs
-        const googleServiceToCredentialId: Record<string, string> = {
-          'gmail': 'gmail-oauth2',
-          'oauth2': 'google-oauth2',
-          'drive': 'google-drive-oauth2',
-          'sheets': 'google-sheets-oauth2',
-          'calendar': 'google-calendar-oauth2',
-          'docs': 'google-docs-oauth2',
-          'slides': 'google-slides-oauth2',
-          'bigquery': 'google-bigquery-oauth2',
-          'nlp': 'google-nlp-oauth2',
-          'firestore': 'google-firestore-oauth2',
-          'admin': 'google-admin-oauth2',
-          'business': 'google-business-oauth2',
-          'perspective': 'google-perspective-oauth2',
-          'ads': 'google-ads-oauth2',
-          'analytics': 'google-analytics-oauth2',
-          'contacts': 'google-contacts-oauth2',
-          'tasks': 'google-tasks-oauth2',
-        };
-        
-        // Try to find definition by provider/service_key mapping
-        let definition = providerLower && googleServiceToCredentialId[providerLower]
-          ? credentialDefinitions.find(c => c.id === googleServiceToCredentialId[providerLower])
-          : null;
-        
-        // If not found, try matching by name/ID
-        if (!definition) {
-          definition = credentialDefinitions.find(c => {
-            const defNameLower = c.name.toLowerCase();
-            const defIdLower = c.id.toLowerCase();
-            
-            return defNameLower.includes(providerLower) || 
-                   providerLower.includes(defNameLower) ||
-                   credNameLower.includes(defIdLower) ||
-                   defIdLower.includes(providerLower) ||
-                   defIdLower.includes(credNameLower);
-          });
-        }
-        
-        // Fallback to google-oauth2 if it's a Google credential but no match found
-        if (!definition && (providerLower.includes('google') || credNameLower.includes('google'))) {
-          definition = credentialDefinitions.find(c => c.id === 'google-oauth2');
-        }
-        
-        // Final fallback
-        if (!definition) {
-          definition = credentialDefinitions.find(c => c.id === 'google-oauth2') || credentialDefinitions[0];
-        }
-        
-        // Extract ALL actual data from API response
-        const credentialData: Record<string, any> = {};
-        
-        Object.keys(cred).forEach(key => {
-          // Skip metadata fields (but keep auth_type for form display)
-          if (['id', 'credential_name', 'created_at', 'last_used', 'status', 'provider', 'service_key'].includes(key)) {
-            return;
-          }
-          
-          // Map backend field names to form field names
-          let formKey = key;
-          
-          if (key === 'auth_type') formKey = 'auth_type'; // Keep auth_type as is
-          else if (key === 'client_id') formKey = 'clientId';
-          else if (key === 'client_secret') formKey = 'clientSecret';
-          else if (key === 'oauth_scopes' || key === 'scopes') formKey = 'scope';
-          
-          const value = cred[key];
-          if (value !== null && value !== undefined && value !== '') {
-            credentialData[formKey] = value;
-          }
-        });
-        
-        // Build a unique ID per credential using provider + backend ID
-        const uniqueIdParts = [
-          'google',
-          (cred.provider || cred.service_key || 'credential').toString().toLowerCase(),
-          cred.id?.toString() || `${Date.now()}-${index}`,
-        ];
-
-        return {
-          id: uniqueIdParts.join(':'),
-          name: cred.credential_name || 'Unnamed Google Credential',
-          type: definition.id,
-          definition: definition,
-          createdAt: cred.created_at ? (cred.created_at.split('T')[0] || cred.created_at) : new Date().toISOString().split('T')[0],
-          lastUsed: cred.last_used ? (cred.last_used.split('T')[0] || cred.last_used) : undefined,
-          status: (cred.status as 'active' | 'expired' | 'error') || 'active',
-          data: Object.keys(credentialData).length > 0 ? credentialData : undefined
-        };
-      });
-      
-      // Merge all credentials together
-      const allCredentials = [...mappedCredentials, ...mappedGoogleCredentials];
-      
-      setSavedCredentials(allCredentials);
-      toast.success('Refresh complete', {
-        description: 'Credentials refreshed from backend.'
-      });
-    } catch (error) {
-      toast.error('Refresh failed', {
-        description: 'Could not refresh credentials from backend.'
-      });
-    }
-    */
+ 
   };
 
   const getCategoryIcon = (category: string) => {
@@ -1278,13 +1014,13 @@ export default function Integrations() {
   });
 
   return (
-    <div className="flex flex-col h-full bg-gradient-to-br from-gray-50 to-gray-100 min-h-screen">
+    <div className="flex flex-col h-full bg-linear-to-br from-gray-50 to-gray-100 min-h-screen">
         {/* Header */}
         <div className="bg-white border-b border-gray-200 px-8 py-6">
           <div className="flex items-start justify-between">
             <div>
               <div className="flex items-center gap-3 mb-2">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#C21807] to-[#8B1505] flex items-center justify-center shadow-lg">
+                <div className="w-12 h-12 rounded-xl bg-linear-to-br from-[#C21807] to-[#8B1505] flex items-center justify-center shadow-lg">
                   <Key className="w-6 h-6 text-white" />
                 </div>
                 <div>
@@ -1326,7 +1062,7 @@ export default function Integrations() {
               />
               <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button className="bg-gradient-to-r from-[#C21807] to-[#8B1505] hover:from-[#A01406] hover:to-[#6B1004] text-white shadow-lg">
+                  <Button className="bg-linear-to-r from-[#C21807] to-[#8B1505] hover:from-[#A01406] hover:to-[#6B1004] text-white shadow-lg">
                     <Plus className="w-4 h-4 mr-2" />
                     New Credential
                   </Button>
@@ -1361,7 +1097,7 @@ export default function Integrations() {
                             className="p-4 border border-gray-200 rounded-lg hover:border-[#C21807] hover:shadow-md transition-all text-left group"
                           >
                             <div className="flex items-start gap-3">
-                              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center group-hover:from-[#C21807]/10 group-hover:to-[#8B1505]/10 transition-colors">
+                              <div className="w-10 h-10 rounded-lg bg-linear-to-br from-gray-100 to-gray-200 flex items-center justify-center group-hover:from-[#C21807]/10 group-hover:to-[#8B1505]/10 transition-colors">
                                 {getCategoryIcon(cred.category)}
                               </div>
                               <div className="flex-1 min-w-0">
@@ -1417,7 +1153,7 @@ export default function Integrations() {
 
           {/* Stats */}
           <div className="grid grid-cols-4 gap-4 mt-6">
-            <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-4 border border-blue-200">
+            <div className="bg-linear-to-br from-blue-50 to-blue-100 rounded-xl p-4 border border-blue-200">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-blue-600 text-sm">Total Credentials</p>
@@ -1426,7 +1162,7 @@ export default function Integrations() {
                 <Key className="w-8 h-8 text-blue-500/30" />
               </div>
             </div>
-            <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-4 border border-green-200">
+            <div className="bg-linear-to-br from-green-50 to-green-100 rounded-xl p-4 border border-green-200">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-green-600 text-sm">Active</p>
@@ -1435,7 +1171,7 @@ export default function Integrations() {
                 <Shield className="w-8 h-8 text-green-500/30" />
               </div>
             </div>
-            <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-4 border border-purple-200">
+            <div className="bg-linear-to-br from-purple-50 to-purple-100 rounded-xl p-4 border border-purple-200">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-purple-600 text-sm">Available Services</p>
@@ -1444,7 +1180,7 @@ export default function Integrations() {
                 <Cloud className="w-8 h-8 text-purple-500/30" />
               </div>
             </div>
-            <div className="bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl p-4 border border-orange-200">
+            <div className="bg-linear-to-br from-orange-50 to-orange-100 rounded-xl p-4 border border-orange-200">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-orange-600 text-sm">Categories</p>
@@ -1481,7 +1217,7 @@ export default function Integrations() {
                       className="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:border-[#C21807] hover:shadow-md transition-all group"
                     >
                       <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center group-hover:from-[#C21807]/10 group-hover:to-[#8B1505]/10 transition-colors">
+                        <div className="w-12 h-12 rounded-lg bg-linear-to-br from-gray-100 to-gray-200 flex items-center justify-center group-hover:from-[#C21807]/10 group-hover:to-[#8B1505]/10 transition-colors">
                           {getCategoryIcon(cred.definition.category)}
                         </div>
                         <div>
@@ -1558,7 +1294,7 @@ export default function Integrations() {
                       className="p-4 border border-gray-200 rounded-lg hover:border-[#C21807] hover:shadow-md transition-all group"
                     >
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center group-hover:from-[#C21807]/10 group-hover:to-[#8B1505]/10 transition-colors flex-shrink-0">
+                        <div className="w-10 h-10 rounded-lg bg-linear-to-br from-gray-100 to-gray-200 flex items-center justify-center group-hover:from-[#C21807]/10 group-hover:to-[#8B1505]/10 transition-colors shrink-0">
                           {getCategoryIcon(cred.category)}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -1984,7 +1720,7 @@ function CredentialForm({
       </Button>
 
       {/* Credential Info */}
-      <div className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-lg p-4 border border-gray-200">
+      <div className="bg-linear-to-br from-gray-50 to-gray-100 rounded-lg p-4 border border-gray-200">
         <div className="flex items-start gap-4">
           <div className="w-12 h-12 rounded-lg bg-white flex items-center justify-center shadow-sm">
             <Key className="w-6 h-6 text-[#C21807]" />
@@ -2182,7 +1918,7 @@ function CredentialForm({
         <Button
           onClick={handleSave}
           disabled={!credentialName.trim()}
-          className="flex-1 bg-gradient-to-r from-[#C21807] to-[#8B1505] hover:from-[#A01406] hover:to-[#6B1004] text-white"
+          className="flex-1 bg-linear-to-r from-[#C21807] to-[#8B1505] hover:from-[#A01406] hover:to-[#6B1004] text-white"
         >
           {editingCredential ? 'Update Credential' : 'Save Credential'}
         </Button>

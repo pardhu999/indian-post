@@ -80,7 +80,7 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
   return (
     <div className={`min-h-screen ${activePage === 'mlnotebook' ? 'bg-[#0B1B34]' : 'bg-[#F4F6FA]'}`}>
       {/* Top Navigation Bar */}
-      <nav className="bg-white shadow-sm sticky top-0 z-50">
+      <nav className="bg-white shadow-sm fixed top-0 left-0 right-0 z-50">
         <div className="flex items-center justify-between px-3 sm:px-6 h-[72px]">
           {/* Logo */}
           <div className="flex items-center gap-2 sm:gap-3">
@@ -172,7 +172,7 @@ export function MainLayout({ children, activePage, onPageChange }: MainLayoutPro
         </div>
       </nav>
 
-        <div className={`flex ${activePage === 'mlnotebook' ? 'min-h-[calc(100vh-72px)] overflow-hidden' : ''}`}>
+        <div className={`flex pt-[72px] ${activePage === 'mlnotebook' ? 'min-h-[calc(100vh-72px)] overflow-hidden' : ''}`}>
           {/* Left Sidebar - Desktop Only (fixed only on ML Notebook page so other pages keep normal behavior) */}
           <aside className={`hidden sm:flex w-16 bg-white shadow-sm h-[calc(100vh-72px)] shrink-0 overflow-y-auto scrollbar-hide ${
             activePage === 'mlnotebook' ? 'fixed left-0 top-[72px] z-50' : 'sticky top-[72px]'
