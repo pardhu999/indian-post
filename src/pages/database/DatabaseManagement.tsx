@@ -187,6 +187,8 @@ type SelectedObject = {
 // MAIN COMPONENT
 // ============================================================================
 
+const DATABASE_SESSION_KEY = 'database_session_id';
+
 interface DatabaseManagementProps {
   onNavigate?: (page: string, params?: any) => void;
   connectionId?: string;
@@ -195,6 +197,7 @@ interface DatabaseManagementProps {
   dbTypeId?: string;
   host?: string;
   port?: string;
+  session_id?: string;
 }
 
 const DatabaseManagement: React.FC<DatabaseManagementProps> = ({ 
@@ -202,9 +205,9 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
   connectionId, 
   connectionName, 
   dbType, 
-  // dbTypeId, 
   host, 
-  port 
+  port,
+  session_id: sessionIdProp,
 }) => {
   // ==================== STATE ====================
   // View Mode: 'landing' for connection form, 'manager' for database manager
@@ -317,7 +320,8 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
       if (!connectionId) return;
 
       try {
-        const objects: DatabaseObjectsResponse = await connectionsService.getObjects(connectionId);
+        const sessionId = sessionIdProp ?? localStorage.getItem(DATABASE_SESSION_KEY) ?? undefined;
+        const objects: DatabaseObjectsResponse = await connectionsService.getObjects(connectionId, sessionId ? { session_id: sessionId } : undefined);
 
         const schemasFromApi: Schema[] = Object.entries(objects.schemas).map(
           ([schemaName, details]) => ({
@@ -377,7 +381,7 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
     };
 
     initConnection();
-  }, [connectionId, connectionName, dbType, host, port]);
+  }, [connectionId, connectionName, dbType, host, port, sessionIdProp]);
 
   // ==================== HANDLERS ====================
 
@@ -645,9 +649,11 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
     // For tables, fetch live column metadata from backend if available
     if (type === 'table' && connectionId) {
       try {
+        const sessionId = sessionIdProp ?? localStorage.getItem(DATABASE_SESSION_KEY) ?? undefined;
         const details: TableDetailsResponse = await connectionsService.getTableDetails(
           connectionId,
-          data.name
+          data.name,
+          sessionId ? { session_id: sessionId } : undefined
         );
 
         const mappedTable: DatabaseTable = {
@@ -660,7 +666,7 @@ const DatabaseManagement: React.FC<DatabaseManagementProps> = ({
             name: col.name,
             type: col.type,
             nullable: col.nullable,
-            primaryKey: col.constraints?.includes('PRIMARY KEY') ?? false,
+            primaryKey: col.constraints?.includes('PRIMARY_KEY') ?? false,
             defaultValue: col.default || undefined,
           })),
           indexes: [],

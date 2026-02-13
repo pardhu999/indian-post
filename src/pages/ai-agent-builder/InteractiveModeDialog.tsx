@@ -198,7 +198,7 @@ export function InteractiveModeDialog({ isOpen, onClose, onComplete, initialProm
                 <div key={index} className="flex items-center gap-2">
                   <Input
                     value={goal}
-                    onChange={(e) => handleGoalChange(index, e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleGoalChange(index, e.target.value)}
                     placeholder={`Goal ${index + 1}: e.g., Handle 100+ customer queries per day`}
                     className="flex-1 bg-white border-gray-300"
                   />
@@ -251,7 +251,7 @@ export function InteractiveModeDialog({ isOpen, onClose, onComplete, initialProm
                 <div key={index} className="flex items-center gap-2">
                   <Input
                     value={constraint}
-                    onChange={(e) => handleConstraintChange(index, e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleConstraintChange(index, e.target.value)}
                     placeholder={`Constraint ${index + 1}: e.g., Response time < 2 seconds`}
                     className="flex-1 bg-white border-gray-300"
                   />
@@ -306,7 +306,7 @@ export function InteractiveModeDialog({ isOpen, onClose, onComplete, initialProm
                     <div className="flex-1 space-y-2">
                       <Input
                         value={task.name}
-                        onChange={(e) => handleTaskChange(index, 'name', e.target.value)}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleTaskChange(index, 'name', e.target.value)}
                         placeholder={`Task ${index + 1}: e.g., Query Classification`}
                         className="bg-gray-50 border-gray-300"
                       />

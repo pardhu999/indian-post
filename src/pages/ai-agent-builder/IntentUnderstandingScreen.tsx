@@ -3,1052 +3,811 @@ import { Button } from '../../components/ui/button';
 import { Textarea } from '../../components/ui/textarea';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
-import { Sparkles, CheckCircle2, AlertCircle, Database, FileText, Globe, Activity, ArrowRight, Check } from 'lucide-react';
+import { 
+  Sparkles, 
+  CheckCircle2, 
+  Database, 
+  ArrowRight, 
+  Zap,
+  Target,
+  Shield,
+  List,
+  Brain,
+  ChevronLeft,
+  Eye
+} from 'lucide-react';
 import { toast } from 'sonner';
+import { aiAgentApi, IntentUnderstandingResponse, RecommendedSource } from '../../api/services/ai-ml/aiAgentApi';
 
 interface IntentUnderstandingScreenProps {
   onComplete: (data: any) => void;
+  onBack?: () => void;
 }
 
-// Workflow Steps Component
-function WorkflowStepper({ currentStep }: { currentStep: number }) {
-  const steps = [
-    { id: 1, name: 'Intent Understanding', status: 'IN PROGRESS' },
-    { id: 2, name: 'Blueprint Planning', status: 'PENDING' },
-    { id: 3, name: 'Policy Validation', status: 'PENDING' },
-    { id: 4, name: 'Code Generation', status: 'PENDING' },
-    { id: 5, name: 'SCM Operations', status: 'PENDING' },
-    { id: 6, name: 'Build & Deploy', status: 'PENDING' },
-    { id: 7, name: 'Deployment Details', status: 'PENDING' },
-  ];
-
-  return (
-    <div className="bg-white border-b border-gray-200 px-18 py-12">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex items-center justify-between">
-          {steps.map((step, index) => (
-            <div key={step.id} className="flex items-center flex-1">
-              <div className="flex flex-col items-center gap-2 relative">
-                {/* Step Circle */}
-                <div
-                  className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all ${
-                    step.id === currentStep
-                      ? 'border-[#3B82F6] bg-[#3B82F6] text-white shadow-lg shadow-[#3B82F6]/30'
-                      : step.id < currentStep
-                      ? 'border-[#10B981] bg-[#10B981] text-white'
-                      : 'border-gray-300 bg-white text-gray-400'
-                  }`}
-                >
-                  {step.id < currentStep ? (
-                    <Check className="w-5 h-5" />
-                  ) : (
-                    <span className="text-sm font-semibold">{step.id}</span>
-                  )}
-                </div>
-                
-                {/* Step Label */}
-                <div className="absolute top-12 w-32 text-center">
-                  <div
-                    className={`text-xs font-medium mb-0.5 ${
-                      step.id === currentStep ? 'text-[#3B82F6]' : 'text-gray-600'
-                    }`}
-                  >
-                    {step.name}
-                  </div>
-                  <div
-                    className={`text-[10px] uppercase tracking-wider ${
-                      step.id === currentStep ? 'text-[#3B82F6]' : 'text-gray-400'
-                    }`}
-                  >
-                    {step.status}
-                  </div>
-                </div>
-              </div>
-              
-              {/* Connector Line */}
-              {index < steps.length - 1 && (
-                <div className="flex-1 h-0.5 mx-2 bg-gray-200 relative top-[1px]">
-                  <div
-                    className={`h-full transition-all ${
-                      step.id < currentStep ? 'bg-[#10B981]' : 'bg-gray-200'
-                    }`}
-                    style={{ width: step.id < currentStep ? '100%' : '0%' }}
-                  />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function IntentUnderstandingScreen({ onComplete }: IntentUnderstandingScreenProps) {
+export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUnderstandingScreenProps) {
   const [prompt, setPrompt] = useState('');
-  const [intentResult, setIntentResult] = useState<any>(null);
+  const [intentResult, setIntentResult] = useState<IntentUnderstandingResponse | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [showConfirmation, setShowConfirmation] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
-  const [isDiscoveringInputs, setIsDiscoveringInputs] = useState(false);
-  const [discoveredInputs, setDiscoveredInputs] = useState<any>(null);
-  const [inputMode, setInputMode] = useState<'standard' | 'interactive'>('standard');
+  const [discoveredInputs, setDiscoveredInputs] = useState<RecommendedSource[] | null>(null);
+  const [currentView, setCurrentView] = useState<'input' | 'analysis' | 'sources' | 'review'>('input');
+  const [selectedSourcePreview, setSelectedSourcePreview] = useState<RecommendedSource | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedAgentType, setSelectedAgentType] = useState<'app' | 'static' | 'agent' | 'ai-powered'>('app');
 
-  const handleStandardMode = async () => {
+  const handleAnalyze = async () => {
     if (!prompt.trim()) {
       toast.error('Please enter a description for your agent');
       return;
     }
 
     setIsProcessing(true);
-    toast.info('Processing intent...');
+    setCurrentView('analysis');
+    toast.info('Analyzing your requirements...');
 
-    // Simulate API call to /intent/understand
-    setTimeout(() => {
-      const mockResult = {
-        intent_id: `intent_${Date.now()}`,
-        agent_id: `agent_${Date.now()}`,
-        summary: 'Intelligent customer support agent for India Post services',
-        goals: [
-          'Handle customer queries about postal services',
-          'Track shipment status in real-time',
-          'Provide information on postal rates and timings',
-          'Escalate complex issues to human agents'
-        ],
-        constraints: [
-          'Must comply with India Post data policies',
-          'Response time < 2 seconds',
-          'Support English and Hindi languages'
-        ],
-        tasks: [
-          { name: 'Query Classification', priority: 'high' },
-          { name: 'Shipment Tracking', priority: 'high' },
-          { name: 'Rate Calculation', priority: 'medium' },
-          { name: 'Issue Escalation', priority: 'high' }
-        ],
-        complexity: 'Medium',
-        confidence: 0.92
-      };
-
-      setIntentResult(mockResult);
-      setIsProcessing(false);
-      toast.success('Intent understood successfully');
-      
-      // Auto-discover input sources after intent is understood
-      setTimeout(() => {
-        handleDiscoverInputs();
-      }, 500);
-    }, 2000);
-  };
-
-  const handleDiscoverInputs = () => {
-    setIsDiscoveringInputs(true);
-    toast.info('Discovering input sources...');
-
-    // Simulate API call to /inputs/discover
-    setTimeout(() => {
-      const mockInputs = {
-        databases: [
-          { id: 'db1', name: 'India Post CRM Database', type: 'PostgreSQL', status: 'available' },
-          { id: 'db2', name: 'Shipment Tracking DB', type: 'MongoDB', status: 'available' }
-        ],
-        apis: [
-          { id: 'api1', name: 'India Post API', type: 'REST', status: 'available' },
-          { id: 'api2', name: 'Payment Gateway API', type: 'REST', status: 'available' }
-        ],
-        files: [
-          { id: 'file1', name: 'Postal Rates CSV', type: 'CSV', status: 'available' },
-          { id: 'file2', name: 'Customer Data JSON', type: 'JSON', status: 'available' }
-        ],
-        others: [
-          { id: 'other1', name: 'Email Support Inbox', type: 'Email', status: 'available' },
-          { id: 'other2', name: 'Customer Calendar', type: 'Calendar', status: 'available' }
-        ]
-      };
-
-      setDiscoveredInputs(mockInputs);
-      setIsDiscoveringInputs(false);
-      toast.success('Input sources discovered');
-    }, 1500);
-  };
-
-  const toggleSource = (sourceId: string) => {
-    setSelectedSources(prev => 
-      prev.includes(sourceId) 
-        ? prev.filter(id => id !== sourceId)
-        : [...prev, sourceId]
-    );
-  };
-
-  const handleProceedToConfirmation = () => {
-    setShowConfirmation(true);
-    toast.info('Review your configuration before proceeding');
-  };
-
-  const handleConfirmAndProceed = () => {
-    if (intentResult) {
-      toast.success('Configuration confirmed! Proceeding to Blueprint Planning');
-      onComplete({
-        intentId: intentResult.intent_id,
-        agentId: intentResult.agent_id,
-        summary: intentResult.summary,
-        goals: intentResult.goals,
-        constraints: intentResult.constraints,
-        tasks: intentResult.tasks,
-        complexity: intentResult.complexity,
-        selectedInputs: selectedSources
+    try {
+      const response = await aiAgentApi.understandIntent({
+        natural_language_input: prompt,
+        tenant_id: '23',
+        user_id: '5',
+        app_type: selectedAgentType,
       });
+      
+      setIntentResult(response);
+      setIsProcessing(false);
+      toast.success('Analysis complete!');
+    } catch {
+      toast.error('Failed to analyze requirements. Please try again.');
+      setIsProcessing(false);
+      setCurrentView('input');
     }
   };
 
-  const handleBackToIntent = () => {
-    setShowConfirmation(false);
+  const handleDiscoverInputs = () => {
+    const recommended = intentResult?.ai_suggested_inputs?.recommended_sources ?? [];
+    setDiscoveredInputs(recommended.length > 0 ? recommended : null);
+    setSelectedSources([]);
+    setSelectedSourcePreview(null);
+    setCurrentView('sources');
+    if (recommended.length > 0) toast.success('Select data sources from the analysis');
   };
 
-  const handlePreview = () => {
-    setShowPreview(true);
-    toast.info('Previewing your configuration');
+  const toggleSource = (sourceId: string) => {
+    const isCurrentlySelected = selectedSources.includes(sourceId);
+    setSelectedSources(prev =>
+      prev.includes(sourceId) ? prev.filter(id => id !== sourceId) : [...prev, sourceId]
+    );
+    const source = discoveredInputs?.find(s => s.id === sourceId);
+    if (source && !isCurrentlySelected) setSelectedSourcePreview(source);
+    else if (isCurrentlySelected) setSelectedSourcePreview(null);
   };
 
-  const handleBackToSources = () => {
-    setShowPreview(false);
+  const handleProceed = () => {
+    const hasSources = discoveredInputs && discoveredInputs.length > 0;
+    if (hasSources && selectedSources.length === 0) {
+      toast.error('Please select at least one data source');
+      return;
+    }
+    setCurrentView('review');
   };
 
-  // Confirmation Page View
-  if (showConfirmation) {
+  const handleConfirmAndProceed = async () => {
+    if (!intentResult) return;
+    setIsSubmitting(true);
+    try {
+      const user_provided_inputs = (discoveredInputs ?? []).filter((s) => selectedSources.includes(s.id));
+      const planningResponse = await aiAgentApi.generatePlanning({
+        agent_id: intentResult.agent_id,
+        user_provided_inputs,
+        app_type: selectedAgentType,
+      });
+      toast.success('Configuration confirmed! Proceeding to Blueprint Planning');
+      onComplete({
+        intentId: intentResult.agent_id,
+        agentId: intentResult.agent_id,
+        summary: intentResult.description,
+        goals: intentResult.success_criteria || [],
+        constraints: intentResult.constraints || [],
+        tasks: intentResult.requirements || [],
+        complexity: intentResult.estimated_complexity,
+        selectedInputs: selectedSources,
+        planningResponse,
+        app_type: selectedAgentType,
+      });
+    } catch (error) {
+      const err = error as { response?: { data?: { detail?: string } }; message?: string };
+      const msg = typeof err.response?.data?.detail === 'string' ? err.response.data.detail : err.message;
+      toast.error(msg || 'Failed to generate planning. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // INPUT VIEW
+  if (currentView === 'input') {
     return (
-      <div className="h-full overflow-y-auto bg-gray-50">
-        <div className="max-w-4xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-          <div>
-            <h2 className="text-gray-900 text-3xl font-semibold mb-2">Configuration Review</h2>
-            <p className="text-gray-600">
-              Please review and confirm your agent configuration before proceeding to Blueprint Planning
+      <div className="h-full overflow-y-auto bg-gradient-to-br from-slate-50 via-white to-blue-50/20">
+        <div className="max-w-5xl mx-auto px-8 py-6">
+          {/* Hero Section */}
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-500 mb-4 shadow-xl shadow-blue-500/20">
+              <Sparkles className="w-7 h-7 text-white" />
+            </div>
+            <h1 className="text-2xl font-bold text-slate-900 mb-2 tracking-tight">
+              Describe Your AI Agent
+            </h1>
+            <p className="text-sm text-slate-600 max-w-2xl mx-auto">
+              Tell us what you want your agent to do. Our AI will analyze your requirements 
+              and design the perfect solution.
             </p>
           </div>
 
-          <div className="space-y-4">
-            {/* Agent ID & Intent ID */}
-            <Card className="bg-white border-gray-200 p-6 shadow-sm">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Main Input Card */}
+          <Card className="border-0 shadow-xl shadow-slate-200/50 rounded-2xl overflow-hidden bg-white/80 backdrop-blur-sm mb-6">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-4">
                 <div>
-                  <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-2">Intent ID</div>
-                  <div className="text-[#3B82F6] font-mono text-base">{intentResult.intent_id}</div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-0.5">Agent Description</h3>
+                  <p className="text-xs text-slate-500">Be as detailed as possible for best results</p>
                 </div>
-                <div>
-                  <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-2">Agent ID</div>
-                  <div className="text-[#3B82F6] font-mono text-base">{intentResult.agent_id}</div>
-                </div>
-              </div>
-            </Card>
-
-            {/* Summary */}
-            <Card className="bg-white border-gray-200 p-6 shadow-sm">
-              <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-3">Summary</div>
-              <p className="text-gray-900 leading-relaxed">{intentResult.summary}</p>
-            </Card>
-
-            {/* Goals */}
-            <Card className="bg-white border-gray-200 p-6 shadow-sm">
-              <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-4">Goals</div>
-              <div className="space-y-3">
-                {intentResult.goals.map((goal: string, idx: number) => (
-                  <div key={idx} className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-[#3B82F6] mt-0.5 flex-shrink-0" />
-                    <span className="text-gray-700">{goal}</span>
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            {/* Constraints */}
-            <Card className="bg-white border-gray-200 p-6 shadow-sm">
-              <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-4">Constraints</div>
-              <div className="space-y-3">
-                {intentResult.constraints.map((constraint: string, idx: number) => (
-                  <div key={idx} className="flex items-start gap-3">
-                    <AlertCircle className="w-5 h-5 text-amber-500 mt-0.5 flex-shrink-0" />
-                    <span className="text-gray-700">{constraint}</span>
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            {/* Tasks */}
-            <Card className="bg-white border-gray-200 p-6 shadow-sm">
-              <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-4">Tasks</div>
-              <div className="space-y-3">
-                {intentResult.tasks.map((task: any, idx: number) => (
-                  <div key={idx} className="flex items-center justify-between px-4 py-3 bg-gray-50 rounded-lg border border-gray-200">
-                    <span className="text-gray-700 font-medium">{task.name}</span>
-                    <Badge className={`${
-                      task.priority === 'high' 
-                        ? 'bg-red-500/20 text-red-600 border-red-500/30' 
-                        : 'bg-amber-500/20 text-amber-600 border-amber-500/30'
-                    }`}>
-                      {task.priority}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            {/* Complexity & Confidence */}
-            <Card className="bg-white border-gray-200 p-6 shadow-sm">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-2">Complexity</div>
-                  <Badge className="bg-[#3B82F6]/20 text-[#3B82F6] border-[#3B82F6]/30 text-base px-4 py-2">
-                    {intentResult.complexity}
-                  </Badge>
-                </div>
-                <div>
-                  <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-2">Confidence</div>
-                  <div className="text-gray-900 font-semibold text-2xl">{(intentResult.confidence * 100).toFixed(0)}%</div>
-                </div>
-              </div>
-            </Card>
-
-            {/* Selected Input Sources */}
-            {selectedSources.length > 0 && (
-              <Card className="bg-white border-gray-200 p-6 shadow-sm">
-                <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-4">Selected Input Sources ({selectedSources.length})</div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {selectedSources.map((sourceId: string) => {
-                    const allSources = [
-                      ...(discoveredInputs?.databases || []),
-                      ...(discoveredInputs?.apis || []),
-                      ...(discoveredInputs?.files || []),
-                      ...(discoveredInputs?.others || [])
-                    ];
-                    const source = allSources.find(s => s.id === sourceId);
-                    
-                    return source ? (
-                      <div key={sourceId} className="flex items-center gap-3 px-4 py-3 bg-[#3B82F6]/5 rounded-lg border border-[#3B82F6]/30">
-                        <CheckCircle2 className="w-5 h-5 text-[#3B82F6] flex-shrink-0" />
-                        <div className="flex-1">
-                          <div className="text-sm font-medium text-gray-900">{source.name}</div>
-                          <div className="text-xs text-gray-600">{source.type}</div>
-                        </div>
-                      </div>
-                    ) : null;
+                <div className="flex items-center gap-2">
+                  {[
+                    { id: 'app' as const, label: 'app' },
+                    { id: 'static' as const, label: 'static' },
+                    { id: 'agent' as const, label: 'agent' },
+                  ].map((opt) => {
+                    const isSelected = selectedAgentType === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setSelectedAgentType(opt.id)}
+                        className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium border-2 transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-blue-50 text-blue-600 border-blue-200'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
                   })}
                 </div>
-              </Card>
-            )}
-
-            {/* Action Buttons */}
-            <div className="flex items-center justify-between pt-6 sticky bottom-0 bg-gray-50 pb-6">
-              <Button
-                onClick={handleBackToIntent}
-                className="bg-gray-200 text-gray-700 hover:bg-gray-300 h-12 px-8"
-              >
-                Back to Intent
-              </Button>
-              <Button
-                onClick={handleConfirmAndProceed}
-                className="bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white h-12 px-8"
-              >
-                Confirm & Proceed to Blueprint
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Preview Page View
-  if (showPreview) {
-    return (
-      <div className="h-full overflow-y-auto bg-gray-50">
-        <div className="max-w-4xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-          <div>
-            <h2 className="text-gray-900 text-3xl font-semibold mb-2">Configuration Preview</h2>
-            <p className="text-gray-600">
-              Preview your agent configuration before confirming
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            {/* Agent ID & Intent ID */}
-            <Card className="bg-white border-gray-200 p-6 shadow-sm">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-2">Intent ID</div>
-                  <div className="text-[#3B82F6] font-mono text-base">{intentResult.intent_id}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-2">Agent ID</div>
-                  <div className="text-[#3B82F6] font-mono text-base">{intentResult.agent_id}</div>
-                </div>
               </div>
-            </Card>
 
-            {/* Summary */}
-            <Card className="bg-white border-gray-200 p-6 shadow-sm">
-              <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-3">Summary</div>
-              <p className="text-gray-900 leading-relaxed">{intentResult.summary}</p>
-            </Card>
+              <Textarea
+                value={prompt}
+                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setPrompt(e.target.value)}
+                placeholder="Example: Create an intelligent customer support agent for India Post that can handle queries, track shipments, provide rate information, and escalate complex issues to human agents. It should support English and Hindi, respond within 2 seconds, and comply with data policies."
+                className="min-h-[200px] bg-slate-50 border-slate-200 text-slate-900 placeholder:text-slate-400 resize-none text-sm leading-relaxed rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+              />
 
-            {/* Goals */}
-            <Card className="bg-white border-gray-200 p-6 shadow-sm">
-              <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-4">Goals</div>
-              <div className="space-y-3">
-                {intentResult.goals.map((goal: string, idx: number) => (
-                  <div key={idx} className="flex items-start gap-3">
-                    <CheckCircle2 className="w-5 h-5 text-[#3B82F6] mt-0.5 flex-shrink-0" />
-                    <span className="text-gray-700">{goal}</span>
+              <div className="mt-4 flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                    <div className={`w-1.5 h-1.5 rounded-full ${prompt.length > 100 ? 'bg-green-500' : 'bg-slate-300'}`} />
+                    <span>{prompt.length} characters</span>
                   </div>
-                ))}
-              </div>
-            </Card>
-
-            {/* Constraints */}
-            <Card className="bg-white border-gray-200 p-6 shadow-sm">
-              <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-4">Constraints</div>
-              <div className="space-y-3">
-                {intentResult.constraints.map((constraint: string, idx: number) => (
-                  <div key={idx} className="flex items-start gap-3">
-                    <AlertCircle className="w-5 h-5 text-amber-500 mt-0.5 flex-shrink-0" />
-                    <span className="text-gray-700">{constraint}</span>
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            {/* Tasks */}
-            <Card className="bg-white border-gray-200 p-6 shadow-sm">
-              <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-4">Tasks</div>
-              <div className="space-y-3">
-                {intentResult.tasks.map((task: any, idx: number) => (
-                  <div key={idx} className="flex items-center justify-between px-4 py-3 bg-gray-50 rounded-lg border border-gray-200">
-                    <span className="text-gray-700 font-medium">{task.name}</span>
-                    <Badge className={`${
-                      task.priority === 'high' 
-                        ? 'bg-red-500/20 text-red-600 border-red-500/30' 
-                        : 'bg-amber-500/20 text-amber-600 border-amber-500/30'
-                    }`}>
-                      {task.priority}
+                  {prompt.length > 100 && (
+                    <Badge className="bg-green-50 text-green-600 border-green-200 text-xs">
+                      <CheckCircle2 className="w-3 h-3 mr-1" />
+                      Ready
                     </Badge>
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            {/* Complexity & Confidence */}
-            <Card className="bg-white border-gray-200 p-6 shadow-sm">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-2">Complexity</div>
-                  <Badge className="bg-[#3B82F6]/20 text-[#3B82F6] border-[#3B82F6]/30 text-base px-4 py-2">
-                    {intentResult.complexity}
-                  </Badge>
+                  )}
                 </div>
-                <div>
-                  <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-2">Confidence</div>
-                  <div className="text-gray-900 font-semibold text-2xl">{(intentResult.confidence * 100).toFixed(0)}%</div>
-                </div>
-              </div>
-            </Card>
 
-            {/* Selected Input Sources */}
-            {selectedSources.length > 0 && (
-              <Card className="bg-white border-gray-200 p-6 shadow-sm">
-                <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-4">Selected Input Sources ({selectedSources.length})</div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {selectedSources.map((sourceId: string) => {
-                    const allSources = [
-                      ...(discoveredInputs?.databases || []),
-                      ...(discoveredInputs?.apis || []),
-                      ...(discoveredInputs?.files || []),
-                      ...(discoveredInputs?.others || [])
-                    ];
-                    const source = allSources.find(s => s.id === sourceId);
-                    
-                    return source ? (
-                      <div key={sourceId} className="flex items-center gap-3 px-4 py-3 bg-[#3B82F6]/5 rounded-lg border border-[#3B82F6]/30">
-                        <CheckCircle2 className="w-5 h-5 text-[#3B82F6] flex-shrink-0" />
-                        <div className="flex-1">
-                          <div className="text-sm font-medium text-gray-900">{source.name}</div>
-                          <div className="text-xs text-gray-600">{source.type}</div>
-                        </div>
-                      </div>
-                    ) : null;
-                  })}
-                </div>
-              </Card>
-            )}
-
-            {/* Action Buttons */}
-            <div className="flex items-center justify-between pt-6 sticky bottom-0 bg-gray-50 pb-6">
-              <Button
-                onClick={handleBackToSources}
-                className="bg-gray-200 text-gray-700 hover:bg-gray-300 h-12 px-8"
-              >
-                Back to Sources
-              </Button>
-              <Button
-                onClick={handleConfirmAndProceed}
-                className="bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white h-12 px-8"
-              >
-                Confirm & Proceed to Blueprint
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Main Intent Understanding View
-  return (
-    <div className="h-full flex flex-col bg-gradient-to-br from-gray-50 via-white to-blue-50/30">
-      {/* Workflow Stepper */}
-      <WorkflowStepper currentStep={1} />
-
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-      {/* Left Panel - Prompt Input */}
-      <div className="lg:w-1/2 border-b lg:border-b-0 lg:border-r border-gray-200 p-6 lg:p-10 overflow-y-auto bg-white/80 backdrop-blur-sm">
-        <div className="max-w-2xl mx-auto space-y-6">
-          {/* Header with Icon */}
-          <div className="relative">
-            <div className="absolute -left-3 top-0 w-1 h-16 bg-gradient-to-b from-[#3B82F6] to-[#2563EB] rounded-full" />
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#3B82F6] to-[#2563EB] flex items-center justify-center shadow-lg shadow-[#3B82F6]/30">
-                <Sparkles className="w-6 h-6 text-white" />
-              </div>
-              <div className="flex-1">
-                <h2 className="text-gray-900 text-2xl font-bold mb-1">Intent Understanding</h2>
-                <p className="text-gray-600 text-sm leading-relaxed">
-                  Describe your AI agent's purpose and our system will extract all requirements automatically.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Prompt Input */}
-          <Card className="bg-white border-gray-200 p-6 shadow-sm">
-            {/* Mode Toggle */}
-            <div className="flex items-center justify-between mb-4">
-              <label className="text-gray-900 text-sm font-medium">
-                Agent Description
-              </label>
-              <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-lg">
-                <button
-                  onClick={() => setInputMode('standard')}
-                  className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${
-                    inputMode === 'standard'
-                      ? 'bg-white text-[#3B82F6] shadow-sm'
-                      : 'text-gray-600 hover:text-gray-900'
-                  }`}
+                <Button
+                  onClick={handleAnalyze}
+                  disabled={isProcessing || prompt.length < 10}
+                  className="bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-500 hover:from-blue-600 hover:via-indigo-600 hover:to-violet-600 text-white px-6 py-5 text-sm font-semibold rounded-xl shadow-lg shadow-blue-500/25 transition-all hover:shadow-xl hover:shadow-blue-500/30 disabled:opacity-50"
                 >
-                  Standard
-                </button>
-                <button
-                  onClick={() => setInputMode('interactive')}
-                  className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${
-                    inputMode === 'interactive'
-                      ? 'bg-white text-[#3B82F6] shadow-sm'
-                      : 'text-gray-600 hover:text-gray-900'
-                  }`}
-                >
-                  Interactive
-                </button>
+                  {isProcessing ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
+                      Analyzing...
+                    </>
+                  ) : (
+                    <>
+                      <Zap className="w-4 h-4 mr-2" />
+                      Analyze Requirements
+                      <ArrowRight className="w-4 h-4 ml-2" />
+                    </>
+                  )}
+                </Button>
               </div>
-            </div>
-
-            <Textarea
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Example: Create an intelligent customer support agent for India Post that can handle queries, track shipments, provide rate information, and escalate complex issues to human agents. It should support English and Hindi, respond within 2 seconds, and comply with data policies."
-              className="min-h-[240px] bg-gray-50 border-gray-300 text-gray-900 placeholder:text-gray-400 resize-none font-mono text-sm focus:border-[#3B82F6] focus:ring-[#3B82F6]"
-            />
-
-            <div className="mt-4 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs text-gray-500">
-                <Sparkles className="w-4 h-4" />
-                <span>{prompt.length} characters</span>
-              </div>
-              {prompt.length > 50 && (
-                <Badge className="bg-[#3B82F6]/20 text-[#3B82F6] border-[#3B82F6]/30">
-                  Ready to process
-                </Badge>
-              )}
             </div>
           </Card>
 
-          {/* Mode Selection */}
-          <div className="space-y-3">
-            <label className="text-gray-900 text-sm font-medium block">Processing Mode</label>
-            
-            <Button
-              onClick={handleStandardMode}
-              disabled={isProcessing || !prompt.trim()}
-              className="w-full bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white border-0 h-12 justify-center font-medium"
-            >
-              {isProcessing ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-3" />
-                  Processing...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-5 h-5 mr-3" />
-                  Start
-                </>
-              )}
-            </Button>
-          </div>
-
           {/* Quick Templates */}
           <div>
-            <label className="text-gray-500 text-xs font-medium mb-2 block uppercase tracking-wider">
-              Quick Templates
-            </label>
-            <div className="space-y-2">
+            <div className="text-center mb-4">
+              <h3 className="text-xs font-semibold text-slate-900 mb-1">Quick Start Templates</h3>
+              <p className="text-[10px] text-slate-500">Click to use a pre-built template</p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {[
-                'Customer support agent for India Post',
-                'Banking transaction assistant with fraud detection',
-                'Document processing and classification agent'
+                {
+                  title: 'Customer Support Agent',
+                  desc: 'Handle customer inquiries and support tickets',
+                  template: 'Create a customer support agent for India Post that can handle queries about postal services, track shipments, provide rate information, and escalate complex issues.'
+                },
+                {
+                  title: 'Data Analysis Agent',
+                  desc: 'Analyze data and generate insights',
+                  template: 'Build a data analysis agent that can process customer data, generate reports, identify trends, and provide actionable insights for India Post operations.'
+                },
+                {
+                  title: 'Document Processor',
+                  desc: 'Process and classify documents automatically',
+                  template: 'Design a document processing agent that can automatically classify, extract data from, and route India Post documents like shipping labels and invoices.'
+                }
               ].map((template, idx) => (
                 <button
                   key={idx}
-                  onClick={() => setPrompt(template)}
-                  className="w-full px-3 py-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-lg text-left text-gray-700 text-xs transition-all"
+                  onClick={() => setPrompt(template.template)}
+                  className="p-4 bg-white border-2 border-slate-200 hover:border-blue-300 rounded-xl text-left transition-all hover:shadow-md hover:shadow-blue-500/10 group"
                 >
-                  {template}
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                    <Sparkles className="w-4 h-4 text-blue-600" />
+                  </div>
+                  <h4 className="font-semibold text-slate-900 mb-1.5 text-sm">{template.title}</h4>
+                  <p className="text-xs text-slate-500">{template.desc}</p>
                 </button>
               ))}
             </div>
           </div>
         </div>
       </div>
+    );
+  }
 
-      {/* Right Panel - Intent Output & Input Sources */}
-      <div className="lg:w-1/2 p-4 sm:p-6 lg:p-8 overflow-y-auto bg-gray-50">
-        <div className="max-w-2xl mx-auto space-y-4 sm:space-y-6">
-          <div>
-            <h2 className="text-gray-900 text-2xl font-semibold mb-2">Intent Analysis</h2>
-            <p className="text-gray-600 text-sm">
-              AI-extracted requirements and agent configuration
+  // ANALYSIS VIEW
+  if (currentView === 'analysis') {
+    if (!intentResult) {
+      return (
+        <div className="h-full flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-blue-50/20">
+          <div className="text-center">
+            <div className="relative w-24 h-24 mx-auto mb-6">
+              <div className="absolute inset-0 rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 animate-ping opacity-20" />
+              <div className="relative w-24 h-24 rounded-full bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-500 flex items-center justify-center">
+                <Brain className="w-12 h-12 text-white animate-pulse" />
+              </div>
+            </div>
+            <h3 className="text-2xl font-bold text-slate-900 mb-2">Analyzing Requirements</h3>
+            <p className="text-slate-600">AI is processing your description...</p>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="h-full overflow-y-auto bg-gradient-to-br from-slate-50 via-white to-blue-50/20">
+        <div className="max-w-6xl mx-auto px-8 py-12">
+          {/* Success Header */}
+          <div className="text-center mb-12">
+            <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-green-500 to-emerald-500 mb-6 shadow-2xl shadow-green-500/25">
+              <CheckCircle2 className="w-10 h-10 text-white" />
+            </div>
+            <h1 className="text-4xl font-bold text-slate-900 mb-4 tracking-tight">
+              Analysis Complete!
+            </h1>
+            <p className="text-lg text-slate-600">
+              We've extracted {(intentResult.success_criteria?.length || 0) + (intentResult.requirements?.length || 0)} requirements from your description
             </p>
           </div>
 
-          {!intentResult ? (
-            <Card className="bg-white border-gray-200 p-12 shadow-sm">
-              <div className="text-center space-y-4">
-                <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mx-auto">
-                  <Sparkles className="w-8 h-8 text-gray-400" />
+          {/* Agent IDs */}
+          <div className="grid grid-cols-2 gap-6 mb-8">
+            <Card className="border-0 shadow-lg rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 p-6">
+              <div className="text-xs font-semibold text-blue-600 uppercase tracking-wider mb-2">Agent ID</div>
+              <div className="text-blue-900 font-mono text-lg font-bold">{intentResult.agent_id}</div>
+            </Card>
+            <Card className="border-0 shadow-lg rounded-2xl bg-gradient-to-br from-violet-50 to-purple-50 p-6">
+              <div className="text-xs font-semibold text-violet-600 uppercase tracking-wider mb-2">Intent Type</div>
+              <div className="text-violet-900 font-mono text-lg font-bold">{intentResult.intent_type}</div>
+            </Card>
+          </div>
+
+          {/* Summary */}
+          <Card className="border-0 shadow-xl rounded-3xl bg-white mb-6 overflow-hidden">
+            <div className="bg-gradient-to-r from-blue-500 to-indigo-500 px-6 py-4">
+              <div className="flex items-center gap-3">
+                <Target className="w-5 h-5 text-white" />
+                <h3 className="text-white font-bold text-lg">Agent Summary</h3>
+              </div>
+            </div>
+            <div className="p-6">
+              <p className="text-slate-700 text-lg leading-relaxed">{intentResult.description}</p>
+            </div>
+          </Card>
+
+          {/* Goals & Constraints Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            {/* Goals */}
+            <Card className="border-0 shadow-xl rounded-3xl bg-white overflow-hidden">
+              <div className="bg-gradient-to-r from-green-500 to-emerald-500 px-6 py-4">
+                <div className="flex items-center gap-3">
+                  <Target className="w-5 h-5 text-white" />
+                  <h3 className="text-white font-bold text-lg">Success Criteria</h3>
+                  <Badge className="ml-auto bg-white/20 text-white border-white/30">
+                    {intentResult.success_criteria?.length || 0}
+                  </Badge>
                 </div>
-                <div>
-                  <p className="text-gray-600">No intent processed yet</p>
-                  <p className="text-gray-400 text-sm mt-1">Enter a description and click Start</p>
+              </div>
+              <div className="p-6">
+                <div className="space-y-3">
+                  {intentResult.success_criteria?.map((criteria: string, idx: number) => (
+                    <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-green-50 border border-green-100">
+                      <div className="w-6 h-6 rounded-lg bg-green-500 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <CheckCircle2 className="w-4 h-4 text-white" />
+                      </div>
+                      <span className="text-slate-700 leading-relaxed">{criteria}</span>
+                    </div>
+                  )) || []}
                 </div>
               </div>
             </Card>
-          ) : (
-            <>
-              <div className="space-y-4">
-                {/* Agent ID & Intent ID */}
-              <Card className="bg-white border-gray-200 p-5 shadow-sm">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-1">Intent ID</div>
-                    <div className="text-[#3B82F6] font-mono text-sm">{intentResult.intent_id}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-1">Agent ID</div>
-                    <div className="text-[#3B82F6] font-mono text-sm">{intentResult.agent_id}</div>
-                  </div>
+
+            {/* Constraints */}
+            <Card className="border-0 shadow-xl rounded-3xl bg-white overflow-hidden">
+              <div className="bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-4">
+                <div className="flex items-center gap-3">
+                  <Shield className="w-5 h-5 text-white" />
+                  <h3 className="text-white font-bold text-lg">Constraints</h3>
+                  <Badge className="ml-auto bg-white/20 text-white border-white/30">
+                    {intentResult.constraints?.length || 0}
+                  </Badge>
                 </div>
-              </Card>
-
-              {/* Summary */}
-              <Card className="bg-white border-gray-200 p-5 shadow-sm">
-                <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-3">Summary</div>
-                <p className="text-gray-900 text-sm leading-relaxed">{intentResult.summary}</p>
-              </Card>
-
-              {/* Goals */}
-              <Card className="bg-white border-gray-200 p-5 shadow-sm">
-                <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-3">Goals</div>
-                <div className="space-y-2">
-                  {intentResult.goals.map((goal: string, idx: number) => (
-                    <div key={idx} className="flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#3B82F6] mt-0.5 flex-shrink-0" />
-                      <span className="text-gray-700 text-sm">{goal}</span>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-
-              {/* Constraints */}
-              <Card className="bg-white border-gray-200 p-5 shadow-sm">
-                <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-3">Constraints</div>
-                <div className="space-y-2">
-                  {intentResult.constraints.map((constraint: string, idx: number) => (
-                    <div key={idx} className="flex items-start gap-2">
-                      <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
-                      <span className="text-gray-700 text-sm">{constraint}</span>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-
-              {/* Tasks */}
-              <Card className="bg-white border-gray-200 p-5 shadow-sm">
-                <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-3">Tasks</div>
-                <div className="space-y-2">
-                  {intentResult.tasks.map((task: any, idx: number) => (
-                    <div key={idx} className="flex items-center justify-between px-3 py-2 bg-gray-50 rounded border border-gray-200">
-                      <span className="text-gray-700 text-sm">{task.name}</span>
-                      <Badge className={`${
-                        task.priority === 'high' 
-                          ? 'bg-red-500/20 text-red-600 border-red-500/30' 
-                          : 'bg-amber-500/20 text-amber-600 border-amber-500/30'
-                      }`}>
-                        {task.priority}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-
-              {/* Complexity & Confidence */}
-              <Card className="bg-white border-gray-200 p-5 shadow-sm">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-2">Complexity</div>
-                    <Badge className="bg-[#3B82F6]/20 text-[#3B82F6] border-[#3B82F6]/30">
-                      {intentResult.complexity}
-                    </Badge>
-                  </div>
-                  <div>
-                    <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-2">Confidence</div>
-                    <div className="text-gray-900 font-semibold">{(intentResult.confidence * 100).toFixed(0)}%</div>
-                  </div>
-                </div>
-              </Card>
-
-              {/* Input Sources Section - Only show when not in preview mode */}
-              {!showPreview && (
-                <div className="pt-6 border-t-2 border-gray-200">
-                  <div className="mb-4">
-                    <h3 className="text-gray-900 text-xl font-semibold mb-1">Input Sources</h3>
-                    <p className="text-gray-600 text-sm">
-                      Select data sources for your agent to access
-                    </p>
-                  </div>
-
-                {isDiscoveringInputs ? (
-                  <Card className="bg-white border-gray-200 p-8 shadow-sm">
-                    <div className="text-center space-y-3">
-                      <div className="w-12 h-12 border-4 border-[#3B82F6]/30 border-t-[#3B82F6] rounded-full animate-spin mx-auto" />
-                      <p className="text-gray-600 text-sm">Discovering input sources...</p>
-                    </div>
-                  </Card>
-                ) : !discoveredInputs ? (
-                  <Card className="bg-white border-gray-200 p-8 shadow-sm">
-                    <div className="text-center space-y-4">
-                      <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto">
-                        <Database className="w-6 h-6 text-gray-400" />
-                      </div>
-                      <p className="text-gray-600 text-sm">Waiting for input discovery...</p>
-                    </div>
-                  </Card>
-                ) : (
-                  <div className="space-y-4">
-                    {/* Databases */}
-                    {discoveredInputs.databases.length > 0 && (
-                      <Card className="bg-white border-gray-200 p-4 shadow-sm">
-                        <div className="flex items-center gap-2 mb-3">
-                          <Database className="w-4 h-4 text-[#3B82F6]" />
-                          <span className="text-xs text-gray-500 font-medium uppercase tracking-wider">
-                            Databases ({discoveredInputs.databases.length})
-                          </span>
-                        </div>
-                        <div className="space-y-2">
-                          {discoveredInputs.databases.map((db: any) => (
-                            <button
-                              key={db.id}
-                              onClick={() => toggleSource(db.id)}
-                              className={`w-full p-3 rounded-lg border-2 transition-all text-left ${
-                                selectedSources.includes(db.id)
-                                  ? 'border-[#3B82F6] bg-[#3B82F6]/5'
-                                  : 'border-gray-200 hover:border-gray-300 bg-gray-50'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between">
-                                <div className="flex-1">
-                                  <div className="text-sm font-medium text-gray-900">{db.name}</div>
-                                  <div className="text-xs text-gray-500 mt-0.5">{db.type}</div>
-                                </div>
-                                {selectedSources.includes(db.id) && (
-                                  <CheckCircle2 className="w-5 h-5 text-[#3B82F6]" />
-                                )}
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                      </Card>
-                    )}
-
-                    {/* APIs */}
-                    {discoveredInputs.apis.length > 0 && (
-                      <Card className="bg-white border-gray-200 p-4 shadow-sm">
-                        <div className="flex items-center gap-2 mb-3">
-                          <Globe className="w-4 h-4 text-[#3B82F6]" />
-                          <span className="text-xs text-gray-500 font-medium uppercase tracking-wider">
-                            APIs ({discoveredInputs.apis.length})
-                          </span>
-                        </div>
-                        <div className="space-y-2">
-                          {discoveredInputs.apis.map((api: any) => (
-                            <button
-                              key={api.id}
-                              onClick={() => toggleSource(api.id)}
-                              className={`w-full p-3 rounded-lg border-2 transition-all text-left ${
-                                selectedSources.includes(api.id)
-                                  ? 'border-[#3B82F6] bg-[#3B82F6]/5'
-                                  : 'border-gray-200 hover:border-gray-300 bg-gray-50'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between">
-                                <div className="flex-1">
-                                  <div className="text-sm font-medium text-gray-900">{api.name}</div>
-                                  <div className="text-xs text-gray-500 mt-0.5">{api.type}</div>
-                                </div>
-                                {selectedSources.includes(api.id) && (
-                                  <CheckCircle2 className="w-5 h-5 text-[#3B82F6]" />
-                                )}
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                      </Card>
-                    )}
-
-                    {/* Files */}
-                    {discoveredInputs.files.length > 0 && (
-                      <Card className="bg-white border-gray-200 p-4 shadow-sm">
-                        <div className="flex items-center gap-2 mb-3">
-                          <FileText className="w-4 h-4 text-[#3B82F6]" />
-                          <span className="text-xs text-gray-500 font-medium uppercase tracking-wider">
-                            Files ({discoveredInputs.files.length})
-                          </span>
-                        </div>
-                        <div className="space-y-2">
-                          {discoveredInputs.files.map((file: any) => (
-                            <button
-                              key={file.id}
-                              onClick={() => toggleSource(file.id)}
-                              className={`w-full p-3 rounded-lg border-2 transition-all text-left ${
-                                selectedSources.includes(file.id)
-                                  ? 'border-[#3B82F6] bg-[#3B82F6]/5'
-                                  : 'border-gray-200 hover:border-gray-300 bg-gray-50'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between">
-                                <div className="flex-1">
-                                  <div className="text-sm font-medium text-gray-900">{file.name}</div>
-                                  <div className="text-xs text-gray-500 mt-0.5">{file.type}</div>
-                                </div>
-                                {selectedSources.includes(file.id) && (
-                                  <CheckCircle2 className="w-5 h-5 text-[#3B82F6]" />
-                                )}
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                      </Card>
-                    )}
-
-                    {/* Others */}
-                    {discoveredInputs.others.length > 0 && (
-                      <Card className="bg-white border-gray-200 p-4 shadow-sm">
-                        <div className="flex items-center gap-2 mb-3">
-                          <Activity className="w-4 h-4 text-[#3B82F6]" />
-                          <span className="text-xs text-gray-500 font-medium uppercase tracking-wider">
-                            Other Sources ({discoveredInputs.others.length})
-                          </span>
-                        </div>
-                        <div className="space-y-2">
-                          {discoveredInputs.others.map((other: any) => (
-                            <button
-                              key={other.id}
-                              onClick={() => toggleSource(other.id)}
-                              className={`w-full p-3 rounded-lg border-2 transition-all text-left ${
-                                selectedSources.includes(other.id)
-                                  ? 'border-[#3B82F6] bg-[#3B82F6]/5'
-                                  : 'border-gray-200 hover:border-gray-300 bg-gray-50'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between">
-                                <div className="flex-1">
-                                  <div className="text-sm font-medium text-gray-900">{other.name}</div>
-                                  <div className="text-xs text-gray-500 mt-0.5">{other.type}</div>
-                                </div>
-                                {selectedSources.includes(other.id) && (
-                                  <CheckCircle2 className="w-5 h-5 text-[#3B82F6]" />
-                                )}
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                      </Card>
-                    )}
-
-                    {/* Proceed Button */}
-                    <div className="pt-4">
-                      <Button
-                        onClick={handlePreview}
-                        disabled={selectedSources.length === 0}
-                        className="w-full bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white h-12 disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        Proceed to Next Step
-                        {selectedSources.length > 0 && (
-                          <span className="ml-2 bg-white/20 px-2 py-0.5 rounded-full text-xs">
-                            {selectedSources.length} selected
-                          </span>
-                        )}
-                      </Button>
-                      {selectedSources.length === 0 && (
-                        <p className="text-xs text-gray-500 mt-2 text-center">
-                          Select at least one input source to proceed
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                )}
               </div>
+              <div className="p-6">
+                <div className="space-y-3">
+                  {intentResult.constraints?.map((constraint: string, idx: number) => (
+                    <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-amber-50 border border-amber-100">
+                      <div className="w-6 h-6 rounded-lg bg-amber-500 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <Shield className="w-4 h-4 text-white" />
+                      </div>
+                      <span className="text-slate-700 leading-relaxed">{constraint}</span>
+                    </div>
+                  )) || []}
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          {/* Tasks */}
+          <Card className="border-0 shadow-xl rounded-3xl bg-white overflow-hidden mb-6">
+            <div className="bg-gradient-to-r from-violet-500 to-purple-500 px-6 py-4">
+              <div className="flex items-center gap-3">
+                <List className="w-5 h-5 text-white" />
+                <h3 className="text-white font-bold text-lg">Requirements</h3>
+                <Badge className="ml-auto bg-white/20 text-white border-white/30">
+                  {intentResult.requirements?.length || 0}
+                </Badge>
+              </div>
+            </div>
+            <div className="p-6">
+              <div className="space-y-3">
+                {intentResult.requirements?.map((requirement: string, idx: number) => (
+                  <div key={idx} className="flex items-start gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="w-1.5 h-1.5 bg-purple-400 rounded-full mt-2 flex-shrink-0" />
+                    <span className="text-slate-700 leading-relaxed">{requirement}</span>
+                  </div>
+                )) || []}
+              </div>
+            </div>
+          </Card>
+
+          {/* Metrics & Resource Requirements from API response */}
+          <div className="grid grid-cols-2 gap-6 mb-6">
+            <Card className="border-0 shadow-lg rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 p-6">
+              <div className="text-sm font-semibold text-blue-600 mb-2">Complexity</div>
+              <div className="text-3xl font-bold text-blue-900">{intentResult.estimated_complexity}</div>
+            </Card>
+            <Card className="border-0 shadow-lg rounded-2xl bg-gradient-to-br from-green-50 to-emerald-50 p-6">
+              <div className="text-sm font-semibold text-green-600 mb-2">Validation Status</div>
+              <div className="text-3xl font-bold text-green-900">{intentResult.validation_status}</div>
+            </Card>
+          </div>
+          {intentResult.resource_requirements && (
+            <Card className="border-0 shadow-lg rounded-2xl bg-slate-50 border border-slate-200 p-6 mb-6">
+              <div className="text-sm font-semibold text-slate-700 mb-3">Resource Requirements</div>
+              <div className="grid grid-cols-3 gap-4 text-sm">
+                <div><span className="text-slate-500">CPU:</span> <span className="font-semibold text-slate-900">{intentResult.resource_requirements.cpu_cores} cores</span></div>
+                <div><span className="text-slate-500">Memory:</span> <span className="font-semibold text-slate-900">{intentResult.resource_requirements.memory_gb} GB</span></div>
+                <div><span className="text-slate-500">Storage:</span> <span className="font-semibold text-slate-900">{intentResult.resource_requirements.storage_gb} GB</span></div>
+              </div>
+            </Card>
+          )}
+          {intentResult.gaps_identified && intentResult.gaps_identified.length > 0 && (
+            <Card className="border-0 shadow-lg rounded-2xl bg-amber-50 border border-amber-200 p-6 mb-6">
+              <div className="text-sm font-semibold text-amber-800 mb-2">Gaps Identified</div>
+              <ul className="list-disc list-inside text-slate-700 text-sm space-y-1">
+                {intentResult.gaps_identified.map((gap: string, idx: number) => (
+                  <li key={idx}>{gap}</li>
+                ))}
+              </ul>
+            </Card>
           )}
 
-              {/* Preview Section - Shows below Intent Analysis when active */}
-              {showPreview && (
-                <div className="pt-6 border-t-2 border-[#3B82F6]">
-                  <div className="mb-4">
-                    <h3 className="text-gray-900 text-xl font-semibold mb-1">Configuration Preview</h3>
-                    <p className="text-gray-600 text-sm">
-                      Review your configuration before confirming
-                    </p>
+          {/* AI Suggested Inputs from API response */}
+          {intentResult.ai_suggested_inputs && (
+            <Card className="border-0 shadow-xl rounded-3xl bg-white overflow-hidden mb-6">
+              <div className="bg-gradient-to-r from-indigo-500 to-violet-500 px-6 py-4">
+                <div className="flex items-center gap-3">
+                  <Brain className="w-5 h-5 text-white" />
+                  <h3 className="text-white font-bold text-lg">AI Suggested Inputs</h3>
+                  {intentResult.ai_suggested_inputs.recommended_sources?.length > 0 && (
+                    <Badge className="ml-auto bg-white/20 text-white border-white/30">
+                      {intentResult.ai_suggested_inputs.recommended_sources.length} sources
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              <div className="p-6">
+                {intentResult.ai_suggested_inputs.reasoning && (
+                  <div className="mb-6">
+                    <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Reasoning</h4>
+                    <p className="text-slate-700 text-sm leading-relaxed">{intentResult.ai_suggested_inputs.reasoning}</p>
                   </div>
-
+                )}
+                {intentResult.ai_suggested_inputs.recommended_sources && intentResult.ai_suggested_inputs.recommended_sources.length > 0 ? (
                   <div className="space-y-4">
-                    {/* Summary Preview */}
-                    <Card className="bg-gradient-to-br from-blue-50 to-indigo-50 border-[#3B82F6]/30 p-5 shadow-sm">
-                      <div className="text-xs text-[#3B82F6] font-semibold uppercase tracking-wider mb-3">Summary</div>
-                      <p className="text-gray-900 text-sm leading-relaxed">{intentResult.summary}</p>
-                    </Card>
-
-                    {/* Goals Preview */}
-                    <Card className="bg-white border-gray-200 p-5 shadow-sm">
-                      <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-3">Goals ({intentResult.goals.length})</div>
-                      <div className="space-y-2">
-                        {intentResult.goals.slice(0, 3).map((goal: string, idx: number) => (
-                          <div key={idx} className="flex items-start gap-2">
-                            <CheckCircle2 className="w-4 h-4 text-[#3B82F6] mt-0.5 flex-shrink-0" />
-                            <span className="text-gray-700 text-sm">{goal}</span>
-                          </div>
-                        ))}
-                        {intentResult.goals.length > 3 && (
-                          <p className="text-xs text-gray-500 ml-6">+{intentResult.goals.length - 3} more...</p>
-                        )}
-                      </div>
-                    </Card>
-
-                    {/* Tasks Preview */}
-                    <Card className="bg-white border-gray-200 p-5 shadow-sm">
-                      <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-3">Tasks ({intentResult.tasks.length})</div>
-                      <div className="space-y-2">
-                        {intentResult.tasks.slice(0, 3).map((task: any, idx: number) => (
-                          <div key={idx} className="flex items-center justify-between px-3 py-2 bg-gray-50 rounded border border-gray-200">
-                            <span className="text-gray-700 text-sm">{task.name}</span>
-                            <Badge className={`${
-                              task.priority === 'high' 
-                                ? 'bg-red-500/20 text-red-600 border-red-500/30' 
-                                : 'bg-amber-500/20 text-amber-600 border-amber-500/30'
-                            }`}>
-                              {task.priority}
-                            </Badge>
-                          </div>
-                        ))}
-                        {intentResult.tasks.length > 3 && (
-                          <p className="text-xs text-gray-500 ml-3">+{intentResult.tasks.length - 3} more...</p>
-                        )}
-                      </div>
-                    </Card>
-
-                    {/* Selected Sources Preview */}
-                    <Card className="bg-white border-gray-200 p-5 shadow-sm">
-                      <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-3">Selected Input Sources ({selectedSources.length})</div>
-                      <div className="space-y-2">
-                        {selectedSources.slice(0, 4).map((sourceId: string) => {
-                          const allSources = [
-                            ...(discoveredInputs?.databases || []),
-                            ...(discoveredInputs?.apis || []),
-                            ...(discoveredInputs?.files || []),
-                            ...(discoveredInputs?.others || [])
-                          ];
-                          const source = allSources.find(s => s.id === sourceId);
-                          
-                          return source ? (
-                            <div key={sourceId} className="flex items-center gap-2 px-3 py-2 bg-[#3B82F6]/5 rounded-lg border border-[#3B82F6]/30">
-                              <CheckCircle2 className="w-4 h-4 text-[#3B82F6] flex-shrink-0" />
-                              <div className="flex-1">
-                                <div className="text-sm font-medium text-gray-900">{source.name}</div>
+                    <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Recommended Sources</h4>
+                    <div className="grid gap-4">
+                      {intentResult.ai_suggested_inputs.recommended_sources.map((source: RecommendedSource) => (
+                        <div
+                          key={source.id}
+                          className="p-4 rounded-xl border-2 border-slate-200 bg-slate-50/50 hover:border-indigo-200 hover:bg-indigo-50/30 transition-all"
+                        >
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-2">
+                                <span className="text-xs font-mono text-slate-500">ID: {source.id}</span>
+                                <Badge variant="secondary" className="text-xs">
+                                  Relevance: {Math.round((source.relevance_score ?? 0) * 100)}%
+                                </Badge>
                               </div>
+                              <div className="font-semibold text-slate-900 mb-1">{source.title}</div>
+                              <p className="text-sm text-slate-600 leading-relaxed mb-3">{source.description}</p>
+                              {source.use_cases && source.use_cases.length > 0 && (
+                                <div className="mb-2">
+                                  <span className="text-xs font-semibold text-slate-500 uppercase">Use cases: </span>
+                                  <span className="text-sm text-slate-700">{source.use_cases.join(', ')}</span>
+                                </div>
+                              )}
+                              {source.technical_requirements && source.technical_requirements.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {source.technical_requirements.map((req: string, idx: number) => (
+                                    <Badge key={idx} variant="outline" className="text-xs">{req}</Badge>
+                                  ))}
+                                </div>
+                              )}
                             </div>
-                          ) : null;
-                        })}
-                        {selectedSources.length > 4 && (
-                          <p className="text-xs text-gray-500 ml-3">+{selectedSources.length - 4} more...</p>
-                        )}
-                      </div>
-                    </Card>
-
-                    {/* Complexity & Confidence */}
-                    <Card className="bg-white border-gray-200 p-5 shadow-sm">
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-2">Complexity</div>
-                          <Badge className="bg-[#3B82F6]/20 text-[#3B82F6] border-[#3B82F6]/30">
-                            {intentResult.complexity}
-                          </Badge>
+                          </div>
                         </div>
-                        <div>
-                          <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-2">Confidence</div>
-                          <div className="text-gray-900 font-semibold">{(intentResult.confidence * 100).toFixed(0)}%</div>
-                        </div>
-                      </div>
-                    </Card>
-
-                    {/* Action Buttons */}
-                    <div className="flex flex-col gap-3 pt-4 pb-4">
-                      <Button
-                        onClick={handleProceedToConfirmation}
-                        className="w-full bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] text-white h-12 font-semibold shadow-lg"
-                      >
-                        <CheckCircle2 className="w-5 h-5 mr-2" />
-                        Proceed to Confirm
-                      </Button>
-                      <Button
-                        onClick={handleBackToSources}
-                        className="w-full bg-gray-200 text-gray-700 hover:bg-gray-300 h-10"
-                      >
-                        Back to Input Sources
-                      </Button>
+                      ))}
                     </div>
                   </div>
-                </div>
-              )}
+                ) : (
+                  <p className="text-sm text-slate-500">No recommended sources from analysis.</p>
+                )}
+              </div>
+            </Card>
+          )}
+
+          {/* Continue to Select Data Sources */}
+          <div className="flex justify-center">
+            <Button
+              onClick={handleDiscoverInputs}
+              className="bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-500 hover:from-blue-600 hover:via-indigo-600 hover:to-violet-600 text-white px-8 py-6 text-base font-semibold rounded-xl shadow-lg shadow-blue-500/25 transition-all hover:shadow-xl"
+            >
+              Continue
+              <ArrowRight className="w-5 h-5 ml-2" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // SOURCES VIEW
+  if (currentView === 'sources') {
+    return (
+      <div className="h-full overflow-y-auto bg-gradient-to-br from-slate-50 via-white to-blue-50/20">
+        <div className="max-w-6xl mx-auto px-8 py-6">
+          {/* Header */}
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-500 mb-4 shadow-xl shadow-blue-500/20">
+              <Database className="w-7 h-7 text-white" />
             </div>
-          </>
+            <h1 className="text-2xl font-bold text-slate-900 mb-2 tracking-tight">
+              Select Data Sources
+            </h1>
+            <p className="text-sm text-slate-600">
+              Choose the data sources your agent will use
+            </p>
+          </div>
+
+          {!discoveredInputs || discoveredInputs.length === 0 ? (
+            <div className="text-center py-12">
+              <Database className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+              <h3 className="text-xl font-bold text-slate-900 mb-2">No recommended sources</h3>
+              <p className="text-sm text-slate-600">The analysis did not return any data sources. You can still continue to the next step.</p>
+              <Button
+                onClick={handleProceed}
+                className="mt-6 bg-gradient-to-r from-blue-500 to-indigo-500 text-white"
+              >
+                Continue without sources
+                <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            </div>
+          ) : (
+            <>
+              {/* Selection Summary - from API recommended_sources */}
+              <div className="mb-6">
+                <Card className="border-0 shadow-lg rounded-xl bg-gradient-to-r from-blue-500 to-indigo-500 p-4">
+                  <div className="flex items-center justify-between text-white">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
+                        <CheckCircle2 className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="text-xs opacity-90">Selected Sources</div>
+                        <div className="text-xl font-bold">{selectedSources.length} / {discoveredInputs.length}</div>
+                      </div>
+                    </div>
+                    <Button
+                      onClick={handleProceed}
+                      disabled={selectedSources.length === 0}
+                      className="bg-white text-blue-600 hover:bg-white/90 font-semibold px-6 py-2 text-sm rounded-lg shadow-md disabled:opacity-50"
+                    >
+                      Continue
+                      <ArrowRight className="w-4 h-4 ml-2" />
+                    </Button>
+                  </div>
+                </Card>
+              </div>
+
+              {/* Recommended sources from API response */}
+              <Card className="border-0 shadow-lg rounded-2xl bg-white overflow-hidden mb-6">
+                <div className="bg-gradient-to-r from-blue-500 to-indigo-500 px-4 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <Database className="w-4 h-4 text-white" />
+                    <h3 className="text-white font-bold text-sm">Recommended Data Sources</h3>
+                    <Badge className="ml-auto bg-white/20 text-white border-white/30 text-xs">
+                      {discoveredInputs.length}
+                    </Badge>
+                  </div>
+                </div>
+                <div className="p-4">
+                  <div className="space-y-3">
+                    {discoveredInputs.map((source) => (
+                      <button
+                        key={source.id}
+                        onClick={() => toggleSource(source.id)}
+                        className={`w-full p-4 rounded-xl border-2 transition-all text-left ${
+                          selectedSources.includes(source.id)
+                            ? 'border-blue-500 bg-blue-50 shadow-md shadow-blue-500/10'
+                            : 'border-slate-200 hover:border-slate-300 bg-white hover:shadow-sm'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 flex-1 min-w-0">
+                            <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                              selectedSources.includes(source.id) ? 'bg-blue-500' : 'bg-slate-100'
+                            }`}>
+                              <Database className={`w-5 h-5 ${
+                                selectedSources.includes(source.id) ? 'text-white' : 'text-slate-600'
+                              }`} />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="font-semibold text-slate-900 text-sm">{source.title}</div>
+                              <div className="text-xs text-slate-600 mt-1 line-clamp-2">{source.description}</div>
+                              <div className="flex items-center gap-2 mt-2">
+                                <Badge variant="secondary" className="text-[10px]">
+                                  Relevance: {Math.round((source.relevance_score ?? 0) * 100)}%
+                                </Badge>
+                                {source.use_cases?.length > 0 && (
+                                  <span className="text-[10px] text-slate-500">
+                                    Use cases: {source.use_cases.join(', ')}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            {selectedSources.includes(source.id) && (
+                              <CheckCircle2 className="w-5 h-5 text-blue-500 flex-shrink-0" />
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </Card>
+
+              {/* Preview: selected source details from API response */}
+              {selectedSourcePreview && (
+                <Card className="border-0 shadow-lg rounded-2xl bg-white overflow-hidden border border-slate-200">
+                  <div className="px-6 py-4 border-b border-slate-200 bg-white">
+                    <div className="flex items-center gap-2.5">
+                      <Eye className="w-5 h-5 text-slate-700" />
+                      <h3 className="text-slate-900 font-bold text-base">Source Details</h3>
+                    </div>
+                  </div>
+                  <div className="px-6 py-4 bg-slate-50/50 border-b border-slate-200">
+                    <div className="font-semibold text-slate-900">{selectedSourcePreview.title}</div>
+                    <div className="text-xs text-slate-500 mt-1">ID: {selectedSourcePreview.id}</div>
+                  </div>
+                  <div className="p-6 space-y-4">
+                    <div>
+                      <h4 className="text-slate-500 font-semibold text-xs uppercase tracking-wider mb-2">Description</h4>
+                      <p className="text-sm text-slate-700 leading-relaxed">{selectedSourcePreview.description}</p>
+                    </div>
+                    {selectedSourcePreview.use_cases && selectedSourcePreview.use_cases.length > 0 && (
+                      <div>
+                        <h4 className="text-slate-500 font-semibold text-xs uppercase tracking-wider mb-2">Use Cases</h4>
+                        <div className="flex flex-wrap gap-2">
+                          {selectedSourcePreview.use_cases.map((uc: string, idx: number) => (
+                            <Badge key={idx} variant="secondary" className="text-xs">{uc}</Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {selectedSourcePreview.technical_requirements && selectedSourcePreview.technical_requirements.length > 0 && (
+                      <div>
+                        <h4 className="text-slate-500 font-semibold text-xs uppercase tracking-wider mb-2">Technical Requirements</h4>
+                        <div className="flex flex-wrap gap-2">
+                          {selectedSourcePreview.technical_requirements.map((req: string, idx: number) => (
+                            <Badge key={idx} variant="outline" className="text-xs">{req}</Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              )}
+            </>
           )}
         </div>
       </div>
-    </div>
-    </div>
-  );
+    );
+  }
+
+  // REVIEW VIEW
+  if (currentView === 'review') {
+    return (
+      <div className="h-full overflow-y-auto bg-gradient-to-br from-slate-50 via-white to-blue-50/20">
+        <div className="max-w-5xl mx-auto px-8 py-12">
+          {/* Header */}
+          <div className="text-center mb-12">
+            <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-green-500 to-emerald-500 mb-6 shadow-2xl shadow-green-500/25">
+              <CheckCircle2 className="w-10 h-10 text-white" />
+            </div>
+            <h1 className="text-4xl font-bold text-slate-900 mb-4 tracking-tight">
+              Review Configuration
+            </h1>
+            <p className="text-lg text-slate-600">
+              Confirm your settings before proceeding to Blueprint Planning
+            </p>
+          </div>
+
+          {/* Summary Card */}
+          <Card className="border-0 shadow-2xl rounded-3xl bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-500 p-8 mb-8 text-white">
+            <div className="grid grid-cols-3 gap-6">
+              <div>
+                <div className="text-sm opacity-80 mb-2">Goals</div>
+                <div className="text-4xl font-bold">{intentResult?.success_criteria?.length || 0}</div>
+              </div>
+              <div>
+                <div className="text-sm opacity-80 mb-2">Data Sources</div>
+                <div className="text-4xl font-bold">{selectedSources.length}</div>
+              </div>
+              <div>
+                <div className="text-sm opacity-80 mb-2">Complexity</div>
+                <div className="text-4xl font-bold">{intentResult?.estimated_complexity || 'N/A'}</div>
+              </div>
+            </div>
+          </Card>
+
+          {/* Quick Summary */}
+          <Card className="border-0 shadow-xl rounded-3xl bg-white p-8 mb-8">
+            <h3 className="text-xl font-bold text-slate-900 mb-4">Agent Summary</h3>
+            <p className="text-slate-700 text-lg leading-relaxed">{intentResult?.description || 'No description available'}</p>
+          </Card>
+
+          {/* Goals Preview */}
+          <Card className="border-0 shadow-xl rounded-3xl bg-white p-8 mb-8">
+            <h3 className="text-xl font-bold text-slate-900 mb-6">Key Goals</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {(intentResult?.success_criteria || []).slice(0, 4).map((goal: string, idx: number) => (
+                <div key={idx} className="flex items-start gap-3 p-4 rounded-xl bg-green-50 border border-green-100">
+                  <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+                  <span className="text-slate-700">{goal}</span>
+                </div>
+              ))}
+            </div>
+            {(intentResult?.success_criteria?.length || 0) > 4 && (
+              <p className="text-sm text-slate-500 mt-4 text-center">
+                +{(intentResult?.success_criteria?.length || 0) - 4} more goals
+              </p>
+            )}
+          </Card>
+
+          {/* Selected Sources - full card details from API recommended_sources */}
+          <Card className="border-0 shadow-xl rounded-3xl bg-white p-8 mb-8">
+            <h3 className="text-xl font-bold text-slate-900 mb-6">Selected Data Sources</h3>
+            <div className="space-y-6">
+              {selectedSources.map((sourceId: string) => {
+                const source = discoveredInputs?.find((s) => s.id === sourceId);
+                return source ? (
+                  <div key={sourceId} className="p-5 rounded-xl border-2 border-blue-200 bg-blue-50/50 hover:border-blue-300 transition-all">
+                    <div className="flex items-start gap-3">
+                      <CheckCircle2 className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="text-xs font-mono text-slate-500">ID: {source.id}</span>
+                          <Badge variant="secondary" className="text-xs">
+                            Relevance: {Math.round((source.relevance_score ?? 0) * 100)}%
+                          </Badge>
+                        </div>
+                        <div className="font-semibold text-slate-900 mb-2">{source.title}</div>
+                        <p className="text-sm text-slate-600 leading-relaxed mb-3">{source.description}</p>
+                        {source.use_cases && source.use_cases.length > 0 && (
+                          <div className="mb-2">
+                            <span className="text-xs font-semibold text-slate-500 uppercase">Use cases: </span>
+                            <span className="text-sm text-slate-700">{source.use_cases.join(', ')}</span>
+                          </div>
+                        )}
+                        {source.technical_requirements && source.technical_requirements.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            <span className="text-xs font-semibold text-slate-500 uppercase self-center mr-1">Technical: </span>
+                            {source.technical_requirements.map((req: string, idx: number) => (
+                              <Badge key={idx} variant="outline" className="text-xs">{req}</Badge>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ) : null;
+              })}
+            </div>
+          </Card>
+
+          {/* Action Buttons */}
+          <div className="flex items-center justify-between pt-8">
+            <Button
+              variant="outline"
+              onClick={() => setCurrentView('sources')}
+              className="px-8 py-6 text-base border-2 border-slate-300 hover:bg-slate-100"
+            >
+              <ChevronLeft className="w-5 h-5 mr-2" />
+              Back to Sources
+            </Button>
+
+            <Button
+              onClick={handleConfirmAndProceed}
+              disabled={isSubmitting}
+              className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white px-12 py-6 text-base font-bold rounded-xl shadow-2xl shadow-green-500/30 transition-all hover:shadow-3xl hover:scale-105 disabled:opacity-70"
+            >
+              {isSubmitting ? (
+                <>
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
+                  Generating...
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-5 h-5 mr-2" />
+                  Confirm & Proceed
+                  <ArrowRight className="w-5 h-5 ml-2" />
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
 }

@@ -71,7 +71,7 @@ import { toast } from 'sonner';
 import { Progress } from '../../components/ui/progress';
 import { Switch } from '../../components/ui/switch';
 import { TreeView } from '../../components/ip2/TreeView';
-import { generateDatabaseHierarchy, HierarchyNode } from '../../utils/databaseHierarchy';
+import { HierarchyNode } from '../../utils/databaseHierarchy';
 import { Textarea } from '../../components/ui/textarea';
 import {
   connectionsService,
@@ -340,6 +340,8 @@ const databases = [
   },
 ];
 
+const DATABASE_SESSION_KEY = 'database_session_id';
+
 interface Connection {
   id: string;
   dbType: string;
@@ -352,6 +354,7 @@ interface Connection {
   status: 'connected' | 'disconnected';
   lastSync: string;
   health: number;
+  session_id?: string;
 }
 
 interface TestResult {
@@ -420,10 +423,16 @@ export function DatabaseHubSplitPane() {
   useEffect(() => {
     const loadConnections = async () => {
       try {
-        const apiConnections = await connectionsService.getAll();
+        const sessionId = localStorage.getItem(DATABASE_SESSION_KEY) ?? undefined;
+        const apiConnections = await connectionsService.getAll(
+          sessionId ? { session_id: sessionId } : undefined
+        );
 
         const mapped: Connection[] = apiConnections.map((conn: ApiConnection) => {
           const dbDef = databases.find(d => d.id === conn.db_type.toLowerCase());
+          if (conn.session_id) {
+            localStorage.setItem(DATABASE_SESSION_KEY, conn.session_id);
+          }
           return {
             id: conn.id,
             dbType: dbDef?.name || conn.db_type,
@@ -436,6 +445,7 @@ export function DatabaseHubSplitPane() {
             status: conn.status === 'connected' ? 'connected' : 'disconnected',
             lastSync: 'Just now',
             health: conn.status === 'connected' ? 100 : 0,
+            session_id: conn.session_id,
           };
         });
 
@@ -563,6 +573,10 @@ export function DatabaseHubSplitPane() {
 
       const created = await connectionsService.create(payload);
 
+      if (created.session_id) {
+        localStorage.setItem(DATABASE_SESSION_KEY, created.session_id);
+      }
+
       const newConnection: Connection = {
         id: created.dbId,
         dbType: selectedDatabase.name,
@@ -575,6 +589,7 @@ export function DatabaseHubSplitPane() {
         status: created.success ? 'connected' : 'disconnected',
         lastSync: 'Just now',
         health: created.success ? 100 : 0,
+        session_id: created.session_id,
       };
 
       setActiveConnections(prev => [...prev, newConnection]);
@@ -616,8 +631,8 @@ export function DatabaseHubSplitPane() {
       let hierarchy: HierarchyNode | null = null;
 
       try {
-        // Try to load real objects from backend first
-        const objects: DatabaseObjectsResponse = await connectionsService.getObjects(connection.id);
+        const sessionId = connection.session_id ?? localStorage.getItem(DATABASE_SESSION_KEY) ?? undefined;
+        const objects: DatabaseObjectsResponse = await connectionsService.getObjects(connection.id, sessionId ? { session_id: sessionId } : undefined);
 
         hierarchy = {
           id: `db-${connection.id}`,
@@ -637,8 +652,10 @@ export function DatabaseHubSplitPane() {
           })),
         };
       } catch {
-        // Fallback to simulated hierarchy if backend objects are not available
-        hierarchy = generateDatabaseHierarchy(connection.dbTypeId, connection.dbName);
+        setHierarchyData(null);
+        toast.error('Failed to load database schema', { id: toastId });
+        setIsLoadingHierarchy(false);
+        return;
       }
 
       setHierarchyData(hierarchy);
@@ -677,17 +694,18 @@ export function DatabaseHubSplitPane() {
         throw new Error('No active connection');
       }
 
-      // Fetch live table schema; backend currently does not provide row data
+      const sessionId = currentConnection.session_id ?? localStorage.getItem(DATABASE_SESSION_KEY) ?? undefined;
       const details: TableDetailsResponse = await connectionsService.getTableDetails(
         currentConnection.id,
-        tableName
+        tableName,
+        sessionId ? { session_id: sessionId } : undefined
       );
 
       const columns = details.columns.map((col) => ({
         name: col.name,
         type: col.type,
         nullable: col.nullable,
-        primaryKey: col.constraints?.includes('PRIMARY KEY') ?? false,
+        primaryKey: col.constraints?.includes('PRIMARY_KEY') ?? false,
       }));
 
       setTableColumns(columns);
