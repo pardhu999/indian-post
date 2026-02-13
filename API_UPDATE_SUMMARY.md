@@ -1,6 +1,49 @@
 # API Update Summary
 
 ## Overview
+
+This document summarizes recent API integration updates for the India Post Intelligent Platform.
+
+---
+
+## AI Agent Builder API Integration (Latest)
+
+### Overview
+Integrated the full AI Agent Builder pipeline with backend APIs at `http://20.62.136.115`, enabling end-to-end agent creation from natural language input to committed code.
+
+### New Service: aiAgentApi.ts
+
+**Location:** `src/api/services/ai-ml/aiAgentApi.ts`
+
+| Method | Endpoint | Purpose |
+|--------|----------|---------|
+| `understandIntent` | POST `/intent/understand` | Analyze natural language, extract requirements, suggest data sources |
+| `generatePlanning` | POST `/planning/generate` | Generate architectural blueprint from agent + selected sources |
+| `generateCode` | POST `/codegen/generate` | Generate source code, config files, deployment artifacts |
+| `scmCommit` | POST `/scm/commit` | Commit generated code to version control |
+
+### Request/Response Flow
+
+1. **Intent Understanding** (`natural_language_input`, `app_type`, `tenant_id`, `user_id`) → Returns `agent_id`, requirements, `ai_suggested_inputs`
+2. **Planning Generate** (`agent_id`, `user_provided_inputs`, `app_type`) → Returns `blueprint_id`, architecture, dependencies
+3. **Code Generation** (`agent_id`, `blueprint_id`, `app_type`) → Returns `generation_id`, `configuration_files`, `deployment_artifacts`
+4. **SCM Commit** (`generation_id`, `agent_id`, `commit_message`, `branch_name`) → Returns `commit_id`, `repository_path`, `files_committed`
+
+### Screens Updated
+
+- **IntentUnderstandingScreen** – Calls `understandIntent`, `generatePlanning`; passes `app_type` (app | static | agent | ai-powered)
+- **BlueprintPlanningScreen** – Calls `generateCode` on Approve; passes blueprint response
+- **CodeGenerationScreen** – Displays `configuration_files`, `deployment_artifacts`; calls `scmCommit` on Commit to SCM
+- **SCMScreen** – Displays `repository_path`, `files_committed`, commit metadata from API response
+
+### Context Management
+
+`tenant_id` and `user_id` are sourced from `localStorage` or environment variables (`VITE_TENANT_ID`, `VITE_USER_ID`) via `getIntentRequestContext()`.
+
+---
+
+## Analytics API (Previous Update)
+
 Updated the Analytics API integration to support comprehensive database connection parameters across all database types.
 
 ## Changes Made

@@ -2,7 +2,7 @@
 
 /**
  * Base API URL for gateway
- * Gateway URL: http://192.168.100.202:8000
+ * Gateway URL: http://192.168.100.150:8000
  * This is used to fetch service URLs from the gateway
  */
 export const BASE_API_URL = 'http://48.194.126.185:8000';

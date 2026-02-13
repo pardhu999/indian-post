@@ -170,6 +170,53 @@ export const mlNotebookApi = {
     return parseJsonSafe(response);
   },
 
+  async deleteNotebook(
+    notebookId: string | number,
+    config?: MLNotebookApiConfig
+  ): Promise<{ status?: string; notebook_id?: string | number; [key: string]: any }> {
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/notebook/${notebookId}`;
+
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: { Accept: 'application/json' },
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Delete notebook failed (${response.status}): ${await response.text()}`
+      );
+    }
+
+    return parseJsonSafe(response);
+  },
+
+  async updateKernel(
+    sessionId: string,
+    kernelServerUrl: string,
+    config?: MLNotebookApiConfig
+  ): Promise<{ status?: string; kernel_server_url?: string; [key: string]: any }> {
+    const base = await resolveBaseUrl(config);
+    const url = `${base}/api/session/${sessionId}/kernel`;
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ kernel_server_url: kernelServerUrl }),
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Update kernel failed (${response.status}): ${await response.text()}`
+      );
+    }
+
+    return parseJsonSafe(response);
+  },
+
   /* -------- Notebooks -------- */
 
   async getNotebooks(

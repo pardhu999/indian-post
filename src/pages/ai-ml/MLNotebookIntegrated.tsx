@@ -36,6 +36,8 @@ export function MLNotebookIntegrated() {
   const [leftTab, setLeftTab] = useState('notebooks');
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [notebookMetadata, setNotebookMetadata] = useState<any>(null);
+  const [kernelServerUrl, setKernelServerUrl] = useState('');
+  const [kernelStatus, setKernelStatus] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [notebookName] = useState('');
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -940,6 +942,35 @@ export function MLNotebookIntegrated() {
     }, 0);
   };
 
+  const handleUpdateKernel = async () => {
+    const trimmedUrl = kernelServerUrl.trim();
+    if (!trimmedUrl) {
+      setKernelStatus('Kernel URL required');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const notebookSession = await getOrCreateSession();
+      const sessionId = notebookSession.session_id || currentSessionId;
+
+      if (!sessionId) {
+        throw new Error('No active session');
+      }
+
+      const response = await mlNotebookApi.updateKernel(sessionId, trimmedUrl);
+      setKernelStatus(
+        response?.status
+          ? `Kernel ${response.status}`
+          : 'Kernel updated'
+      );
+    } catch (error: any) {
+      setKernelStatus(error?.message || 'Kernel update failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSaveTitle = async () => {
     if (!editingTitle.trim()) {
       setIsEditingTitle(false);
@@ -1085,7 +1116,7 @@ export function MLNotebookIntegrated() {
   const handleDeleteNotebook = async (notebook: NotebookItem, e: React.MouseEvent) => {
     e.stopPropagation(); // Prevent triggering notebook load
 
-    if (!notebook.session_id) {
+    if (!notebook.session_id && !notebook.id) {
       // Remove from local list anyway
       setNotebooks((prev) => prev.filter((n) => n.id !== notebook.id));
       return;
@@ -1099,8 +1130,12 @@ export function MLNotebookIntegrated() {
     try {
       setLoading(true);
 
-      // Delete session via API
-      await mlNotebookApi.deleteSession(notebook.session_id);
+      // Prefer deleting by notebook id if available, fallback to session id
+      if (notebook.id !== undefined && notebook.id !== null) {
+        await mlNotebookApi.deleteNotebook(notebook.id);
+      } else if (notebook.session_id) {
+        await mlNotebookApi.deleteSession(notebook.session_id);
+      }
 
       // Remove from notebooks list
       setNotebooks((prev) => prev.filter((n) => n.id !== notebook.id));
@@ -1670,7 +1705,9 @@ export function MLNotebookIntegrated() {
               <div className="flex flex-col">
                 <div className="flex items-center gap-2">
                   <span
-                    className="text-gray-300 font-medium px-2 py-1"
+                    className="text-gray-300 font-medium px-2 py-1 cursor-pointer hover:text-white transition-colors"
+                    onClick={handleEditTitle}
+                    title="Click to edit title"
                   >
                     {notebooks[0]?.title || 'Notebook'}
                   </span>
@@ -1699,6 +1736,28 @@ export function MLNotebookIntegrated() {
           </div>
 
           <div className="flex items-center gap-3">
+            <div className="hidden xl:flex items-center gap-2">
+              <Input
+                value={kernelServerUrl}
+                onChange={(e) => setKernelServerUrl(e.target.value)}
+                placeholder="Kernel server URL"
+                className="h-9 w-64 bg-[#1a2840] border-[#2a3441] text-gray-300 text-sm"
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleUpdateKernel}
+                disabled={loading}
+                className="h-9 border-[#2a3441] bg-background text-foreground hover:bg-background hover:text-foreground"
+              >
+                Connect Kernel
+              </Button>
+              {kernelStatus && (
+                <span className="text-xs text-gray-400 max-w-[200px] truncate">
+                  {kernelStatus}
+                </span>
+              )}
+            </div>
             {/* <Select value={runtime} onValueChange={setRuntime}>
               <SelectTrigger className="w-32 h-9 bg-[#1a2840] border-[#2a3441] text-gray-300">
                 <SelectValue />

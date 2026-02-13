@@ -81,15 +81,18 @@ interface TableData {
   type?: string;
 }
 
+const DATABASE_SESSION_KEY = 'database_session_id';
+
 interface TableViewerProps {
   onNavigate: (page: string, params?: any) => void;
   connectionId?: string;
   connectionName?: string;
   dbType?: string;
   tableName?: string;
+  session_id?: string;
 }
 
-export function TableViewer({ onNavigate, connectionId, connectionName, dbType, tableName }: TableViewerProps) {
+export function TableViewer({ onNavigate, connectionId, connectionName, dbType, tableName, session_id: sessionIdProp }: TableViewerProps) {
   const [tableData, setTableData] = useState<TableData>({
     name: tableName || 'table',
     rowCount: 0,
@@ -119,9 +122,11 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
       setIsLoading(true);
 
       try {
+        const sessionId = sessionIdProp ?? localStorage.getItem(DATABASE_SESSION_KEY) ?? undefined;
         const details: TableDetailsResponse = await connectionsService.getTableDetails(
           connectionId,
-          tableName
+          tableName,
+          sessionId ? { session_id: sessionId } : undefined
         );
 
         setTableData({
@@ -133,8 +138,8 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
             name: col.name,
             type: col.type,
             nullable: col.nullable,
-            primaryKey: col.constraints?.includes('PRIMARY KEY') ?? false,
-            defaultValue: col.default || undefined,
+            primaryKey: col.constraints?.includes('PRIMARY_KEY') ?? false,
+            defaultValue: col.default ?? undefined,
           })),
         });
 
@@ -148,16 +153,18 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
     };
 
     load();
-  }, [connectionId, tableName]);
+  }, [connectionId, tableName, sessionIdProp]);
 
   const handleRefresh = async () => {
     if (!connectionId || !tableName) return;
 
     toast.loading('Refreshing table data...');
     try {
+      const sessionId = sessionIdProp ?? localStorage.getItem(DATABASE_SESSION_KEY) ?? undefined;
       const details: TableDetailsResponse = await connectionsService.getTableDetails(
         connectionId,
-        tableName
+        tableName,
+        sessionId ? { session_id: sessionId } : undefined
       );
 
       setTableData((prev) => ({
@@ -167,8 +174,8 @@ export function TableViewer({ onNavigate, connectionId, connectionName, dbType, 
           name: col.name,
           type: col.type,
           nullable: col.nullable,
-          primaryKey: col.constraints?.includes('PRIMARY KEY') ?? false,
-          defaultValue: col.default || undefined,
+          primaryKey: col.constraints?.includes('PRIMARY_KEY') ?? false,
+          defaultValue: col.default ?? undefined,
         })),
       }));
 
