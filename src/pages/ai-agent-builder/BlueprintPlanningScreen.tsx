@@ -3,9 +3,152 @@ import type { ReactNode } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
-import { ChevronRight, ChevronLeft, Loader2 } from 'lucide-react';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '../../components/ui/accordion';
+import { ChevronRight, ChevronLeft, Loader2, FileText, List, Zap, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 import { aiAgentApi } from '../../api/services/ai-ml/aiAgentApi';
+
+/** One section contract from the blueprint (section_id, purpose, required_content_elements, etc.) */
+interface SectionContract {
+  section_id?: string;
+  purpose?: string;
+  required_content_elements?: string[];
+  heading_requirements?: { level?: number; text?: string; required?: boolean };
+  animation_rules?: { allowed?: boolean; type?: string; reduced_motion_fallback?: boolean };
+  accessibility_rules?: {
+    aria_labels?: string[];
+    keyboard_navigation?: boolean;
+    screen_reader_text?: string;
+  };
+  [key: string]: unknown;
+}
+
+function parseSectionContracts(value: unknown): SectionContract[] | null {
+  if (Array.isArray(value) && value.length > 0) {
+    const first = value[0];
+    if (typeof first === 'object' && first !== null && 'section_id' in first) {
+      return value as SectionContract[];
+    }
+    if (typeof first === 'string') {
+      const parsed: SectionContract[] = [];
+      for (const item of value) {
+        try {
+          const obj = JSON.parse(item as string) as SectionContract;
+          if (obj && typeof obj === 'object' && 'section_id' in obj) parsed.push(obj);
+        } catch {
+          // skip invalid JSON
+        }
+      }
+      return parsed.length > 0 ? parsed : null;
+    }
+  }
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const entries = Object.values(value);
+    if (entries.length > 0 && entries.some((v) => typeof v === 'object' && v !== null && 'section_id' in v)) {
+      return entries as SectionContract[];
+    }
+  }
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return parseSectionContracts(parsed);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function SectionContractsAccordion({ contracts }: { contracts: SectionContract[] }) {
+  return (
+    <Accordion type="multiple" className="w-full" defaultValue={[]}>
+      {contracts.map((section, idx) => {
+        const id = section.section_id ?? `section-${idx}`;
+        const title = section.section_id ? formatKey(section.section_id) : `Section ${idx + 1}`;
+        return (
+          <AccordionItem key={id} value={id} className="border border-gray-200 rounded-lg mb-2 overflow-hidden">
+            <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-gray-50 data-[state=open]:bg-gray-50">
+              <span className="font-semibold text-gray-900">{title}</span>
+            </AccordionTrigger>
+            <AccordionContent className="px-4 pb-4 pt-0">
+              <div className="space-y-4 text-sm">
+                {section.purpose && (
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                      <FileText className="w-3.5 h-3.5" /> Purpose
+                    </div>
+                    <p className="text-gray-700 leading-relaxed">{section.purpose}</p>
+                  </div>
+                )}
+                {section.required_content_elements && section.required_content_elements.length > 0 && (
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+                      <List className="w-3.5 h-3.5" /> Required content elements
+                    </div>
+                    <ul className="space-y-1.5 pl-4 list-disc text-gray-700">
+                      {section.required_content_elements.slice(0, 15).map((el: string, i: number) => (
+                        <li key={i} className="leading-relaxed wrap-break-word">{el}</li>
+                      ))}
+                      {section.required_content_elements.length > 15 && (
+                        <li className="text-gray-500">+{section.required_content_elements.length - 15} more</li>
+                      )}
+                    </ul>
+                  </div>
+                )}
+                {section.heading_requirements && (
+                  <div>
+                    <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Heading</div>
+                    <p className="text-gray-700">
+                      Level {section.heading_requirements.level} — {section.heading_requirements.text ?? '—'}
+                      {section.heading_requirements.required && ' (required)'}
+                    </p>
+                  </div>
+                )}
+                {section.animation_rules && (
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                      <Zap className="w-3.5 h-3.5" /> Animation
+                    </div>
+                    <p className="text-gray-700 wrap-break-word">
+                      {section.animation_rules.type ?? (section.animation_rules.allowed ? 'Allowed' : 'Not specified')}
+                    </p>
+                  </div>
+                )}
+                {section.accessibility_rules && (
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                      <Shield className="w-3.5 h-3.5" /> Accessibility
+                    </div>
+                    {section.accessibility_rules.screen_reader_text && (
+                      <p className="text-gray-700 wrap-break-word mb-2">
+                        {section.accessibility_rules.screen_reader_text}
+                      </p>
+                    )}
+                    {section.accessibility_rules.aria_labels && section.accessibility_rules.aria_labels.length > 0 && (
+                      <ul className="space-y-1 pl-4 list-disc text-gray-600">
+                        {section.accessibility_rules.aria_labels.slice(0, 5).map((label: string, i: number) => (
+                          <li key={i}>{label}</li>
+                        ))}
+                        {section.accessibility_rules.aria_labels.length > 5 && (
+                          <li className="text-gray-500">+{section.accessibility_rules.aria_labels.length - 5} more</li>
+                        )}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            </AccordionContent>
+          </AccordionItem>
+        );
+      })}
+    </Accordion>
+  );
+}
 
 interface BlueprintPlanningScreenProps {
   agentData: any;
@@ -62,16 +205,22 @@ function renderValue(value: unknown): ReactNode {
   }
   if (typeof value === 'object' && value !== null) {
     return (
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {Object.entries(value).map(([k, v]) => {
           if (v === null || v === undefined) return null;
           const formatted = typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)
             ? new Date(v).toLocaleString()
             : formatValue(v);
+          const isLongString = typeof formatted === 'string' && formatted.length > 50;
           return (
-            <div key={k}>
+            <div
+              key={k}
+              className={`min-w-0 ${isLongString ? 'sm:col-span-2 lg:col-span-1' : ''}`}
+            >
               <div className="text-xs text-gray-500 uppercase tracking-wider mb-1">{formatKey(k)}</div>
-              <div className="text-gray-900 text-sm font-medium">{formatted}</div>
+              <div className="text-gray-900 text-sm font-medium wrap-break-word break-all min-w-0">
+                {formatted}
+              </div>
             </div>
           );
         })}
@@ -109,7 +258,10 @@ export function BlueprintPlanningScreen({ agentData, onComplete, onBack }: Bluep
     }
   };
 
-  const skipKeys = new Set(['agent_id', 'blueprint_id', 'blueprint_version', 'validation_status']);
+  const skipKeys = new Set([
+    'agent_id', 'blueprint_id', 'blueprint_version', 'validation_status',
+    'intent_id', 'immutability_hash', 'intentId', 'immutabilityHash',
+  ]);
   const topLevelKeys = blueprint ? Object.keys(blueprint).filter((k) => !skipKeys.has(k) && !isEmpty(blueprint[k])) : [];
 
   return (
@@ -145,9 +297,7 @@ export function BlueprintPlanningScreen({ agentData, onComplete, onBack }: Bluep
             <div className="space-y-4">
               {(blueprint.blueprint_id || blueprint.blueprint_version || blueprint.validation_status) && (
                 <div className="flex items-center gap-4 text-sm text-gray-500 flex-wrap">
-                  {blueprint.blueprint_id && (
-                    <span>Blueprint ID: <span className="font-mono text-gray-700">{blueprint.blueprint_id}</span></span>
-                  )}
+                 
                   {blueprint.blueprint_version && (
                     <span>Version: <span className="font-mono text-gray-700">{blueprint.blueprint_version}</span></span>
                   )}
@@ -162,7 +312,15 @@ export function BlueprintPlanningScreen({ agentData, onComplete, onBack }: Bluep
               {topLevelKeys.map((key) => {
                 const value = blueprint[key];
                 if (isEmpty(value)) return null;
-                const content = renderValue(value);
+                const isSectionContractsKey =
+                  key === 'section_contracts' || key === 'sectionContracts';
+                const sectionContracts = isSectionContractsKey ? parseSectionContracts(value) : null;
+                const content =
+                  sectionContracts && sectionContracts.length > 0 ? (
+                    <SectionContractsAccordion contracts={sectionContracts} />
+                  ) : (
+                    renderValue(value)
+                  );
                 if (!content) return null;
                 return (
                   <Card key={key} className="bg-white border-gray-200 p-6 shadow-sm">
@@ -175,7 +333,7 @@ export function BlueprintPlanningScreen({ agentData, onComplete, onBack }: Bluep
               <Button
                 onClick={handleApprove}
                 disabled={isSubmitting}
-                className="w-full bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white border-0 h-12 font-medium disabled:opacity-70"
+                className="w-full bg-linear-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white border-0 h-12 font-medium disabled:opacity-70"
               >
                 {isSubmitting ? (
                   <>

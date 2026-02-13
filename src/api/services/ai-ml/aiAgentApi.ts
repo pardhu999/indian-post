@@ -35,24 +35,54 @@ export interface AiSuggestedInputs {
   recommended_sources: RecommendedSource[];
 }
 
+export interface RequiredSection {
+  section_id: string;
+  purpose: string;
+  priority: string;
+}
+
+export interface ContentHints {
+  has_forms?: boolean;
+  has_blog?: boolean;
+  has_ecommerce?: boolean;
+  has_multimedia?: boolean;
+  internationalization_needed?: boolean;
+}
+
 export interface IntentUnderstandingResponse {
+  /** Used for planning/codegen; not displayed in UI */
   agent_id: string;
-  intent_type: string;
-  description: string;
-  requirements: string[];
-  constraints: string[];
-  success_criteria: string[];
-  estimated_complexity: string;
-  resource_requirements?: ResourceRequirements;
-  validation_status: string;
+  app_type?: string;
+  website_purpose?: string;
+  target_audience?: string;
+  primary_value_proposition?: string;
+  desired_tone?: string;
+  required_sections?: RequiredSection[];
+  interaction_level?: string;
+  animation_expectation?: string;
+  three_d_expectation?: string;
+  performance_priority?: string;
+  accessibility_expectation?: string;
+  seo_expectation?: string;
+  content_hints?: ContentHints;
+  extraction_confidence?: number;
+  validation_status?: string;
   gaps_identified?: string[];
   ai_suggested_inputs?: AiSuggestedInputs;
-  session_id: string | null;
-  current_step: string | null;
-  next_step: string | null;
-  can_proceed: boolean;
-  ready_for_planning: boolean;
-  interaction_message: string | null;
+  /** Legacy/optional fields for backward compatibility */
+  intent_type?: string;
+  description?: string;
+  requirements?: string[];
+  constraints?: string[];
+  success_criteria?: string[];
+  estimated_complexity?: string;
+  resource_requirements?: ResourceRequirements;
+  session_id?: string | null;
+  current_step?: string | null;
+  next_step?: string | null;
+  can_proceed?: boolean;
+  ready_for_planning?: boolean;
+  interaction_message?: string | null;
 }
 
 export interface PlanningGenerateRequest {
@@ -74,7 +104,42 @@ export interface CodeGenerateRequest {
   app_type?: string;
 }
 
+export interface GeneratedFileItem {
+  filename: string;
+  content: string;
+  type?: string;
+  metadata?: {
+    chunks_generated?: number;
+    retries_used?: number;
+    validation_passed?: boolean;
+    generation_method?: string;
+  };
+}
+
+export interface CodeGenResults {
+  status?: string;
+  generation_id?: string;
+  files_generated?: number;
+  generated_files?: GeneratedFileItem[];
+}
+
 export interface CodeGenerateResponse {
+  agent_id?: string;
+  generation_id?: string;
+  status?: string;
+  files_generated?: number;
+  generation_metadata?: {
+    agent_id?: string;
+    tenant_id?: string;
+    stage?: string;
+    status?: string;
+    results?: CodeGenResults;
+    sub_agents_executed?: unknown[];
+  };
+  /** Legacy: top-level file arrays */
+  generated_files?: GeneratedFileItem[];
+  configuration_files?: GeneratedFileItem[];
+  deployment_artifacts?: GeneratedFileItem[];
   [key: string]: unknown;
 }
 

@@ -44,101 +44,41 @@ export function SCMScreen({ agentData, onComplete }: SCMScreenProps) {
           </Card>
         ) : (
           <>
-            {/* Header: agent_id, commit_id */}
-            {(scmResponse.agent_id || scmResponse.commit_id) && (
-              <div className="flex flex-wrap gap-4 text-sm text-gray-500">
-                {scmResponse.agent_id && (
-                  <span>Agent ID: <span className="font-mono text-gray-700">{scmResponse.agent_id}</span></span>
-                )}
-                {scmResponse.commit_id && (
-                  <span>Commit ID: <span className="font-mono text-gray-700">{scmResponse.commit_id}</span></span>
-                )}
-              </div>
-            )}
-
-            {/* Repository Details */}
-            <Card className="bg-white border-gray-200 p-6 shadow-sm">
-              <h3 className="text-gray-900 font-semibold mb-4">Repository Details</h3>
-              <div className="space-y-3">
-                {scmResponse.commit_hash && (
-                  <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
-                    <span className="text-gray-600 text-sm">Commit Hash</span>
-                    <span className="text-[#3B82F6] font-mono text-sm">{scmResponse.commit_hash}</span>
-                  </div>
-                )}
-                {scmResponse.branch && (
+            {/* Branch only */}
+            {(() => {
+              const branch = scmResponse.branch ?? scmResponse.commit_metadata?.branch;
+              return branch ? (
+                <Card className="bg-white border-gray-200 p-6 shadow-sm">
+                  <h3 className="text-gray-900 font-semibold mb-3">Branch</h3>
                   <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
                     <span className="text-gray-600 text-sm">Branch</span>
-                    <span className="text-gray-900 font-mono text-sm">{scmResponse.branch}</span>
+                    <span className="text-gray-900 font-mono text-sm font-medium">{branch}</span>
                   </div>
-                )}
-                {scmResponse.repository_url && (
-                  <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
-                    <div className="text-gray-600 text-sm mb-1">Repository URL</div>
-                    <span className="text-gray-700 font-mono text-xs break-all">{scmResponse.repository_url}</span>
-                  </div>
-                )}
-                {(scmResponse.commit_metadata?.repository_path ?? scmResponse.repository_path) && (
-                  <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
-                    <div className="text-gray-600 text-sm mb-1">Repository Path</div>
-                    <span className="text-gray-700 font-mono text-xs break-all">
-                      {scmResponse.commit_metadata?.repository_path ?? scmResponse.repository_path}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </Card>
+                </Card>
+              ) : null;
+            })()}
 
-            {/* Files Committed */}
-            {!isEmpty(scmResponse.files_committed) && (
-              <Card className="bg-white border-gray-200 p-6 shadow-sm">
-                <h3 className="text-gray-900 font-semibold mb-4">Files Committed</h3>
-                <div className="flex flex-wrap gap-2">
-                  {scmResponse.files_committed.map((file: string, i: number) => (
-                    <Badge key={i} className="bg-gray-100 text-gray-700 border-gray-300 font-mono text-xs">
-                      {file}
-                    </Badge>
-                  ))}
-                </div>
-              </Card>
-            )}
-
-            {/* Commit Metadata */}
-            {scmResponse.commit_metadata && !isEmpty(scmResponse.commit_metadata) && (
-              <Card className="bg-white border-gray-200 p-6 shadow-sm">
-                <h3 className="text-gray-900 font-semibold mb-4">Commit Metadata</h3>
-                <div className="space-y-3">
-                  {scmResponse.commit_metadata.commit_hash && (
-                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
-                      <span className="text-gray-600 text-sm">Commit Hash</span>
-                      <span className="font-mono text-sm">{scmResponse.commit_metadata.commit_hash}</span>
-                    </div>
-                  )}
-                  {scmResponse.commit_metadata.branch && (
-                    <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
-                      <span className="text-gray-600 text-sm">Branch</span>
-                      <span className="font-mono text-sm">{scmResponse.commit_metadata.branch}</span>
-                    </div>
-                  )}
-                  {!isEmpty(scmResponse.commit_metadata.files) && (
-                    <div>
-                      <div className="text-gray-600 text-sm mb-2">Files</div>
-                      <div className="flex flex-wrap gap-2">
-                        {scmResponse.commit_metadata.files.map((file: string, i: number) => (
-                          <Badge key={i} className="bg-gray-100 text-gray-700 border-gray-300 font-mono text-xs">
-                            {file}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </Card>
-            )}
+            {/* Files Committed only (from files_committed or commit_metadata.files) */}
+            {(() => {
+              const files = scmResponse.files_committed ?? scmResponse.commit_metadata?.files;
+              if (isEmpty(files)) return null;
+              return (
+                <Card className="bg-white border-gray-200 p-6 shadow-sm">
+                  <h3 className="text-gray-900 font-semibold mb-3">Files Committed</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {(files as string[]).map((file: string, i: number) => (
+                      <Badge key={i} className="bg-gray-100 text-gray-700 border-gray-300 font-mono text-xs">
+                        {file}
+                      </Badge>
+                    ))}
+                  </div>
+                </Card>
+              );
+            })()}
 
             <Button
               onClick={handleContinue}
-              className="w-full bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white border-0 h-12 font-medium"
+              className="w-full bg-linear-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white border-0 h-12 font-medium"
             >
               Proceed to Build & Deploy
               <ChevronRight className="w-4 h-4 ml-2" />

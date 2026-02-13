@@ -17,7 +17,8 @@ import {
   Eye
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { aiAgentApi, IntentUnderstandingResponse, RecommendedSource } from '../../api/services/ai-ml/aiAgentApi';
+import { DotLottieReact } from '@lottiefiles/dotlottie-react';
+import { aiAgentApi, IntentUnderstandingResponse, RecommendedSource, RequiredSection } from '../../api/services/ai-ml/aiAgentApi';
 
 interface IntentUnderstandingScreenProps {
   onComplete: (data: any) => void;
@@ -33,7 +34,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
   const [currentView, setCurrentView] = useState<'input' | 'analysis' | 'sources' | 'review'>('input');
   const [selectedSourcePreview, setSelectedSourcePreview] = useState<RecommendedSource | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [selectedAgentType, setSelectedAgentType] = useState<'app' | 'static' | 'agent' | 'ai-powered'>('app');
+  const [selectedAgentType, setSelectedAgentType] = useState<'app' | 'static' | 'agent' | 'ai-powered'>('static');
 
   const handleAnalyze = async () => {
     if (!prompt.trim()) {
@@ -150,22 +151,24 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
                   <h3 className="text-lg font-bold text-slate-900 mb-0.5">Agent Description</h3>
                   <p className="text-xs text-slate-500">Be as detailed as possible for best results</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                 
                   {[
-                    { id: 'app' as const, label: 'app' },
-                    { id: 'static' as const, label: 'static' },
-                    { id: 'agent' as const, label: 'agent' },
+                    { id: 'app' as const, label: 'App' },
+                    { id: 'static' as const, label: 'Static' },
+                    { id: 'agent' as const, label: 'Agent' },
                   ].map((opt) => {
-                    const isSelected = selectedAgentType === opt.id;
+                    const isStatic = opt.id === 'static';
                     return (
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setSelectedAgentType(opt.id)}
-                        className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium border-2 transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-blue-50 text-blue-600 border-blue-200'
-                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
+                        onClick={() => isStatic && setSelectedAgentType('static')}
+                        title={isStatic ? 'app_type: static (selected)' : 'Only Static site is available'}
+                        className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium border-2 transition-all ${
+                          isStatic
+                            ? 'bg-blue-50 text-blue-600 border-blue-200 cursor-default'
+                            : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-70'
                         }`}
                       >
                         {opt.label}
@@ -261,21 +264,20 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
     );
   }
 
-  // ANALYSIS VIEW
+  // ANALYSIS VIEW — Lottie animation when analyzing (replaces brain/mindi animation)
   if (currentView === 'analysis') {
     if (!intentResult) {
       return (
-        <div className="h-full flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-blue-50/20">
-          <div className="text-center">
-            <div className="relative w-24 h-24 mx-auto mb-6">
-              <div className="absolute inset-0 rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 animate-ping opacity-20" />
-              <div className="relative w-24 h-24 rounded-full bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-500 flex items-center justify-center">
-                <Brain className="w-12 h-12 text-white animate-pulse" />
-              </div>
-            </div>
-            <h3 className="text-2xl font-bold text-slate-900 mb-2">Analyzing Requirements</h3>
-            <p className="text-slate-600">AI is processing your description...</p>
+        <div className="h-full flex flex-col items-center justify-center bg-slate-50 overflow-hidden min-h-[85vh] p-4">
+          <div className="w-[500px] h-[500px] flex items-center justify-center">
+            <DotLottieReact
+              src="https://lottie.host/4a7d63d3-ff52-439c-88bf-8ae0201f5e64/F8q5HCPbk5.lottie"
+              loop
+              autoplay
+              className="w-full h-full"
+            />
           </div>
+          <p className="mt-4 text-slate-600 font-medium">Analyzing your requirements...</p>
         </div>
       );
     }
@@ -292,121 +294,208 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
               Analysis Complete!
             </h1>
             <p className="text-lg text-slate-600">
-              We've extracted {(intentResult.success_criteria?.length || 0) + (intentResult.requirements?.length || 0)} requirements from your description
+              {intentResult.required_sections?.length != null
+                ? `We've identified ${intentResult.required_sections.length} sections and key insights from your description`
+                : `We've extracted ${(intentResult.success_criteria?.length || 0) + (intentResult.requirements?.length || 0)} requirements from your description`}
             </p>
           </div>
 
-          {/* Agent IDs */}
-          <div className="grid grid-cols-2 gap-6 mb-8">
-            <Card className="border-0 shadow-lg rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 p-6">
-              <div className="text-xs font-semibold text-blue-600 uppercase tracking-wider mb-2">Agent ID</div>
-              <div className="text-blue-900 font-mono text-lg font-bold">{intentResult.agent_id}</div>
-            </Card>
-            <Card className="border-0 shadow-lg rounded-2xl bg-gradient-to-br from-violet-50 to-purple-50 p-6">
-              <div className="text-xs font-semibold text-violet-600 uppercase tracking-wider mb-2">Intent Type</div>
-              <div className="text-violet-900 font-mono text-lg font-bold">{intentResult.intent_type}</div>
-            </Card>
-          </div>
-
-          {/* Summary */}
+          {/* Website Purpose / Agent Summary */}
           <Card className="border-0 shadow-xl rounded-3xl bg-white mb-6 overflow-hidden">
-            <div className="bg-gradient-to-r from-blue-500 to-indigo-500 px-6 py-4">
+            <div className="bg-linear-to-r from-blue-500 to-indigo-500 px-6 py-4">
               <div className="flex items-center gap-3">
                 <Target className="w-5 h-5 text-white" />
-                <h3 className="text-white font-bold text-lg">Agent Summary</h3>
+                <h3 className="text-white font-bold text-lg">Website Purpose / Agent Summary</h3>
               </div>
             </div>
             <div className="p-6">
-              <p className="text-slate-700 text-lg leading-relaxed">{intentResult.description}</p>
+              <p className="text-slate-700 text-lg leading-relaxed">
+                {intentResult.website_purpose ?? intentResult.description ?? '—'}
+              </p>
             </div>
           </Card>
 
-          {/* Goals & Constraints Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-            {/* Goals */}
-            <Card className="border-0 shadow-xl rounded-3xl bg-white overflow-hidden">
-              <div className="bg-gradient-to-r from-green-500 to-emerald-500 px-6 py-4">
+          {/* Target Audience */}
+          {intentResult.target_audience && (
+            <Card className="border-0 shadow-xl rounded-3xl bg-white mb-6 overflow-hidden">
+              <div className="bg-linear-to-r from-slate-600 to-slate-700 px-6 py-4">
                 <div className="flex items-center gap-3">
-                  <Target className="w-5 h-5 text-white" />
-                  <h3 className="text-white font-bold text-lg">Success Criteria</h3>
-                  <Badge className="ml-auto bg-white/20 text-white border-white/30">
-                    {intentResult.success_criteria?.length || 0}
-                  </Badge>
+                  <Eye className="w-5 h-5 text-white" />
+                  <h3 className="text-white font-bold text-lg">Target Audience</h3>
                 </div>
               </div>
               <div className="p-6">
-                <div className="space-y-3">
-                  {intentResult.success_criteria?.map((criteria: string, idx: number) => (
-                    <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-green-50 border border-green-100">
-                      <div className="w-6 h-6 rounded-lg bg-green-500 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <CheckCircle2 className="w-4 h-4 text-white" />
-                      </div>
-                      <span className="text-slate-700 leading-relaxed">{criteria}</span>
-                    </div>
-                  )) || []}
-                </div>
+                <p className="text-slate-700 text-lg leading-relaxed">{intentResult.target_audience}</p>
               </div>
             </Card>
+          )}
 
-            {/* Constraints */}
-            <Card className="border-0 shadow-xl rounded-3xl bg-white overflow-hidden">
-              <div className="bg-gradient-to-r from-amber-500 to-orange-500 px-6 py-4">
+          {/* Primary Value Proposition */}
+          {intentResult.primary_value_proposition && (
+            <Card className="border-0 shadow-xl rounded-3xl bg-white mb-6 overflow-hidden">
+              <div className="bg-linear-to-r from-indigo-600 to-violet-600 px-6 py-4">
                 <div className="flex items-center gap-3">
-                  <Shield className="w-5 h-5 text-white" />
-                  <h3 className="text-white font-bold text-lg">Constraints</h3>
-                  <Badge className="ml-auto bg-white/20 text-white border-white/30">
-                    {intentResult.constraints?.length || 0}
-                  </Badge>
+                  <Sparkles className="w-5 h-5 text-white" />
+                  <h3 className="text-white font-bold text-lg">Primary Value Proposition</h3>
                 </div>
               </div>
               <div className="p-6">
-                <div className="space-y-3">
-                  {intentResult.constraints?.map((constraint: string, idx: number) => (
-                    <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-amber-50 border border-amber-100">
-                      <div className="w-6 h-6 rounded-lg bg-amber-500 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <Shield className="w-4 h-4 text-white" />
-                      </div>
-                      <span className="text-slate-700 leading-relaxed">{constraint}</span>
-                    </div>
-                  )) || []}
-                </div>
+                <p className="text-slate-700 text-lg leading-relaxed">{intentResult.primary_value_proposition}</p>
               </div>
             </Card>
+          )}
+
+          {/* Desired Tone & Expectations row */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            {intentResult.desired_tone && (
+              <Card className="border-0 shadow-lg rounded-2xl bg-white p-6">
+                <div className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-2">Desired Tone</div>
+                <p className="text-slate-800 font-medium">{intentResult.desired_tone}</p>
+              </Card>
+            )}
+            {(intentResult.performance_priority ?? intentResult.accessibility_expectation ?? intentResult.seo_expectation) && (
+              <Card className="border-0 shadow-lg rounded-2xl bg-white p-6">
+                <div className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-2">Expectations</div>
+                <div className="space-y-1.5 text-sm text-slate-700">
+                  {intentResult.performance_priority && <div><span className="text-slate-500">Performance:</span> {intentResult.performance_priority}</div>}
+                  {intentResult.accessibility_expectation && <div><span className="text-slate-500">Accessibility:</span> {intentResult.accessibility_expectation}</div>}
+                  {intentResult.seo_expectation && <div><span className="text-slate-500">SEO:</span> {intentResult.seo_expectation}</div>}
+                </div>
+              </Card>
+            )}
           </div>
 
-          {/* Tasks */}
-          <Card className="border-0 shadow-xl rounded-3xl bg-white overflow-hidden mb-6">
-            <div className="bg-gradient-to-r from-violet-500 to-purple-500 px-6 py-4">
-              <div className="flex items-center gap-3">
-                <List className="w-5 h-5 text-white" />
-                <h3 className="text-white font-bold text-lg">Requirements</h3>
-                <Badge className="ml-auto bg-white/20 text-white border-white/30">
-                  {intentResult.requirements?.length || 0}
-                </Badge>
+          {/* Required Sections from API */}
+          {intentResult.required_sections && intentResult.required_sections.length > 0 && (
+            <Card className="border-0 shadow-xl rounded-3xl bg-white overflow-hidden mb-6">
+              <div className="bg-linear-to-r from-violet-500 to-purple-500 px-6 py-4">
+                <div className="flex items-center gap-3">
+                  <List className="w-5 h-5 text-white" />
+                  <h3 className="text-white font-bold text-lg">Required Sections</h3>
+                  <Badge className="ml-auto bg-white/20 text-white border-white/30">
+                    {intentResult.required_sections.length}
+                  </Badge>
+                </div>
               </div>
-            </div>
-            <div className="p-6">
-              <div className="space-y-3">
-                {intentResult.requirements?.map((requirement: string, idx: number) => (
-                  <div key={idx} className="flex items-start gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
-                    <div className="w-1.5 h-1.5 bg-purple-400 rounded-full mt-2 flex-shrink-0" />
-                    <span className="text-slate-700 leading-relaxed">{requirement}</span>
-                  </div>
-                )) || []}
+              <div className="p-6">
+                <div className="space-y-3">
+                  {intentResult.required_sections.map((section: RequiredSection, idx: number) => (
+                    <div key={section.section_id ?? idx} className="flex items-start gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                      <div className="shrink-0 w-8 h-8 rounded-lg bg-violet-500 flex items-center justify-center text-white text-xs font-bold">
+                        {section.priority === 'critical' ? '!' : section.priority === 'high' ? 'H' : section.priority === 'medium' ? 'M' : 'L'}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-mono text-sm text-violet-700 mb-1">{section.section_id}</div>
+                        <p className="text-slate-700 leading-relaxed">{section.purpose}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          </Card>
+            </Card>
+          )}
 
-          {/* Metrics & Resource Requirements from API response */}
+          {/* Success Criteria & Constraints (legacy API) — only when present */}
+          {((intentResult.success_criteria?.length ?? 0) > 0 || (intentResult.constraints?.length ?? 0) > 0) && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+              {intentResult.success_criteria && intentResult.success_criteria.length > 0 && (
+                <Card className="border-0 shadow-xl rounded-3xl bg-white overflow-hidden">
+                  <div className="bg-linear-to-r from-green-500 to-emerald-500 px-6 py-4">
+                    <div className="flex items-center gap-3">
+                      <Target className="w-5 h-5 text-white" />
+                      <h3 className="text-white font-bold text-lg">Success Criteria</h3>
+                      <Badge className="ml-auto bg-white/20 text-white border-white/30">
+                        {intentResult.success_criteria.length}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="p-6">
+                    <div className="space-y-3">
+                      {intentResult.success_criteria.map((criteria: string, idx: number) => (
+                        <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-green-50 border border-green-100">
+                          <div className="w-6 h-6 rounded-lg bg-green-500 flex items-center justify-center shrink-0 mt-0.5">
+                            <CheckCircle2 className="w-4 h-4 text-white" />
+                          </div>
+                          <span className="text-slate-700 leading-relaxed">{criteria}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </Card>
+              )}
+              {intentResult.constraints && intentResult.constraints.length > 0 && (
+                <Card className="border-0 shadow-xl rounded-3xl bg-white overflow-hidden">
+                  <div className="bg-linear-to-r from-amber-500 to-orange-500 px-6 py-4">
+                    <div className="flex items-center gap-3">
+                      <Shield className="w-5 h-5 text-white" />
+                      <h3 className="text-white font-bold text-lg">Constraints</h3>
+                      <Badge className="ml-auto bg-white/20 text-white border-white/30">
+                        {intentResult.constraints.length}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="p-6">
+                    <div className="space-y-3">
+                      {intentResult.constraints.map((constraint: string, idx: number) => (
+                        <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-amber-50 border border-amber-100">
+                          <div className="w-6 h-6 rounded-lg bg-amber-500 flex items-center justify-center shrink-0 mt-0.5">
+                            <Shield className="w-4 h-4 text-white" />
+                          </div>
+                          <span className="text-slate-700 leading-relaxed">{constraint}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </Card>
+              )}
+            </div>
+          )}
+
+          {/* Requirements (legacy API) — only when present */}
+          {intentResult.requirements && intentResult.requirements.length > 0 && (
+            <Card className="border-0 shadow-xl rounded-3xl bg-white overflow-hidden mb-6">
+              <div className="bg-linear-to-r from-violet-500 to-purple-500 px-6 py-4">
+                <div className="flex items-center gap-3">
+                  <List className="w-5 h-5 text-white" />
+                  <h3 className="text-white font-bold text-lg">Requirements</h3>
+                  <Badge className="ml-auto bg-white/20 text-white border-white/30">
+                    {intentResult.requirements.length}
+                  </Badge>
+                </div>
+              </div>
+              <div className="p-6">
+                <div className="space-y-3">
+                  {intentResult.requirements.map((requirement: string, idx: number) => (
+                    <div key={idx} className="flex items-start gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                      <div className="w-1.5 h-1.5 bg-purple-400 rounded-full mt-2 shrink-0" />
+                      <span className="text-slate-700 leading-relaxed">{requirement}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Card>
+          )}
+
+          {/* Metrics from API response */}
           <div className="grid grid-cols-2 gap-6 mb-6">
-            <Card className="border-0 shadow-lg rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 p-6">
-              <div className="text-sm font-semibold text-blue-600 mb-2">Complexity</div>
-              <div className="text-3xl font-bold text-blue-900">{intentResult.estimated_complexity}</div>
-            </Card>
-            <Card className="border-0 shadow-lg rounded-2xl bg-gradient-to-br from-green-50 to-emerald-50 p-6">
-              <div className="text-sm font-semibold text-green-600 mb-2">Validation Status</div>
-              <div className="text-3xl font-bold text-green-900">{intentResult.validation_status}</div>
-            </Card>
+            {intentResult.extraction_confidence != null && (
+              <Card className="border-0 shadow-lg rounded-2xl bg-linear-to-br from-blue-50 to-indigo-50 p-6">
+                <div className="text-sm font-semibold text-blue-600 mb-2">Extraction Confidence</div>
+                <div className="text-3xl font-bold text-blue-900">{Math.round((intentResult.extraction_confidence ?? 0) * 100)}%</div>
+              </Card>
+            )}
+            {intentResult.validation_status && (
+              <Card className="border-0 shadow-lg rounded-2xl bg-linear-to-br from-green-50 to-emerald-50 p-6">
+                <div className="text-sm font-semibold text-green-600 mb-2">Validation Status</div>
+                <div className="text-3xl font-bold text-green-900">{intentResult.validation_status}</div>
+              </Card>
+            )}
+            {intentResult.estimated_complexity && (
+              <Card className="border-0 shadow-lg rounded-2xl bg-linear-to-br from-slate-50 to-slate-100 p-6">
+                <div className="text-sm font-semibold text-slate-600 mb-2">Complexity</div>
+                <div className="text-3xl font-bold text-slate-900">{intentResult.estimated_complexity}</div>
+              </Card>
+            )}
           </div>
           {intentResult.resource_requirements && (
             <Card className="border-0 shadow-lg rounded-2xl bg-slate-50 border border-slate-200 p-6 mb-6">
@@ -432,7 +521,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
           {/* AI Suggested Inputs from API response */}
           {intentResult.ai_suggested_inputs && (
             <Card className="border-0 shadow-xl rounded-3xl bg-white overflow-hidden mb-6">
-              <div className="bg-gradient-to-r from-indigo-500 to-violet-500 px-6 py-4">
+              <div className="bg-linear-to-r from-indigo-500 to-violet-500 px-6 py-4">
                 <div className="flex items-center gap-3">
                   <Brain className="w-5 h-5 text-white" />
                   <h3 className="text-white font-bold text-lg">AI Suggested Inputs</h3>
@@ -499,7 +588,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
           <div className="flex justify-center">
             <Button
               onClick={handleDiscoverInputs}
-              className="bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-500 hover:from-blue-600 hover:via-indigo-600 hover:to-violet-600 text-white px-8 py-6 text-base font-semibold rounded-xl shadow-lg shadow-blue-500/25 transition-all hover:shadow-xl"
+              className="bg-linear-to-r from-blue-500 via-indigo-500 to-violet-500 hover:from-blue-600 hover:via-indigo-600 hover:to-violet-600 text-white px-8 py-6 text-base font-semibold rounded-xl shadow-lg shadow-blue-500/25 transition-all hover:shadow-xl"
             >
               Continue
               <ArrowRight className="w-5 h-5 ml-2" />

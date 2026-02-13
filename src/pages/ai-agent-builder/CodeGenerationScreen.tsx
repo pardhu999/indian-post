@@ -26,22 +26,35 @@ interface CodeFile {
   source: 'generated' | 'configuration' | 'deployment';
 }
 
+function mapFileTypeToSource(type: string | undefined): CodeFile['source'] {
+  if (!type) return 'generated';
+  const t = type.toLowerCase();
+  if (t === 'config' || t === 'configuration') return 'configuration';
+  if (t === 'deployment' || t === 'public') return 'deployment';
+  return 'generated';
+}
+
 function buildFilesFromResponse(codegenResponse: any): CodeFile[] {
   if (!codegenResponse) return [];
   const files: CodeFile[] = [];
-  const add = (arr: ApiFile[] | undefined, source: CodeFile['source']) => {
+  const add = (arr: ApiFile[] | undefined, source?: CodeFile['source']) => {
     if (!Array.isArray(arr)) return;
     for (const f of arr) {
       const content = typeof f.content === 'string' ? f.content : JSON.stringify(f.content);
+      const inferredSource = source ?? mapFileTypeToSource(f.type);
       files.push({
         path: f.filename || 'unknown',
         content,
         type: f.type || 'unknown',
         lines: content.split('\n').length,
-        source,
+        source: inferredSource,
       });
     }
   };
+  const fromResults = codegenResponse.generation_metadata?.results?.generated_files;
+  if (Array.isArray(fromResults)) {
+    add(fromResults);
+  }
   add(codegenResponse.generated_files, 'generated');
   add(codegenResponse.configuration_files, 'configuration');
   add(codegenResponse.deployment_artifacts, 'deployment');
@@ -151,28 +164,43 @@ export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGene
               </Card>
             ) : (
               <>
-                {/* Header: agent_id, generation_id */}
-                {(codegenResponse.agent_id || codegenResponse.generation_id) && (
-                  <div className="flex flex-wrap gap-4 text-sm text-gray-500">
-                    {codegenResponse.agent_id && (
-                      <span>Agent ID: <span className="font-mono text-gray-700">{codegenResponse.agent_id}</span></span>
-                    )}
-                    {codegenResponse.generation_id && (
-                      <span>Generation ID: <span className="font-mono text-gray-700">{codegenResponse.generation_id}</span></span>
-                    )}
-                  </div>
-                )}
+                {/* Status & IDs from codegen response */}
+                <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                  {codegenResponse.status && (
+                    <Badge
+                      className={
+                        codegenResponse.status === 'completed'
+                          ? 'bg-green-100 text-green-800 border-green-200'
+                          : codegenResponse.status === 'failed'
+                            ? 'bg-red-100 text-red-800 border-red-200'
+                            : 'bg-amber-100 text-amber-800 border-amber-200'
+                      }
+                    >
+                      {String(codegenResponse.status)}
+                    </Badge>
+                  )}
+                  
+                  
+                </div>
 
-                {/* Summary: Total Files, Total Lines */}
-                <div className="grid grid-cols-2 gap-4">
+                {/* Summary: Total Files (from API or list), Total Lines */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                   <Card className="bg-white border-gray-200 p-4 shadow-sm">
                     <div className="text-gray-500 text-xs mb-1">Total Files</div>
-                    <div className="text-2xl font-bold text-gray-900">{files.length}</div>
+                    <div className="text-2xl font-bold text-gray-900">
+                      {codegenResponse.files_generated ?? codegenResponse.generation_metadata?.results?.files_generated ?? files.length}
+                    </div>
                   </Card>
                   <Card className="bg-white border-gray-200 p-4 shadow-sm">
                     <div className="text-gray-500 text-xs mb-1">Total Lines</div>
                     <div className="text-2xl font-bold text-[#3B82F6]">{totalLines}</div>
                   </Card>
+                  {codegenResponse.generation_metadata?.stage && (
+                    <Card className="bg-white border-gray-200 p-4 shadow-sm">
+                      <div className="text-gray-500 text-xs mb-1">Stage</div>
+                      <div className="text-sm font-medium text-gray-900">{codegenResponse.generation_metadata.stage}</div>
+                    </Card>
+                  )}
                 </div>
 
                 {/* File Preview */}
@@ -191,7 +219,7 @@ export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGene
                       </Badge>
                     </div>
                     <div className="bg-gray-900 rounded-lg p-4 border border-gray-200 max-h-80 overflow-auto">
-                      <pre className="text-gray-200 text-xs font-mono whitespace-pre-wrap break-words">
+                      <pre className="text-gray-200 text-xs font-mono whitespace-pre-wrap wrap-break-word">
                         {selectedFile.content}
                       </pre>
                     </div>
@@ -211,7 +239,7 @@ export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGene
                 <Button
                   onClick={handleContinue}
                   disabled={isSubmitting}
-                  className="w-full bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white border-0 h-12 font-medium disabled:opacity-70"
+                  className="w-full bg-linear-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white border-0 h-12 font-medium disabled:opacity-70"
                 >
                   {isSubmitting ? (
                     <>
