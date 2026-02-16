@@ -37,8 +37,72 @@ export interface AiSuggestedInputs {
 
 export interface RequiredSection {
   section_id: string;
+  order?: number;
   purpose: string;
   priority: string;
+  layout_hint?: string;
+}
+
+export interface BusinessContext {
+  company_name?: string;
+  industry?: string;
+  sub_domain?: string;
+  business_model_type?: string;
+  target_audience?: string[];
+}
+
+export interface WebsiteObjective {
+  website_purpose?: string;
+  primary_value_proposition?: string;
+  content_depth_level?: string;
+}
+
+export interface DesignPreferences {
+  tone?: string;
+  style_direction?: string;
+  visual_theme?: string;
+  color_suggestion?: string;
+  layout_preference?: string;
+  visual_density?: string;
+}
+
+export interface IntentClassification {
+  primary_intent?: string;
+  secondary_intent?: string;
+  confidence_score?: number;
+}
+
+export interface ExperienceConfiguration {
+  interaction_level?: string;
+  animation_expectation?: string;
+  three_d_expectation?: string;
+  multimedia_usage?: boolean;
+}
+
+export interface TechnicalConstraints {
+  rendering_mode?: string;
+  performance_priority?: string;
+  seo_expectation?: string;
+  accessibility_expectation?: string;
+  internationalization_needed?: boolean;
+}
+
+export interface ContentFeatures {
+  has_forms?: boolean;
+  has_blog?: boolean;
+  has_ecommerce?: boolean;
+}
+
+export interface DesignSystemHints {
+  ui_complexity_level?: number;
+  component_reusability_expected?: boolean;
+  responsive_required?: boolean;
+  mobile_first?: boolean;
+}
+
+export interface NextStage {
+  recommended_agent?: string;
+  handoff_payload_ready?: boolean;
 }
 
 export interface ContentHints {
@@ -50,14 +114,29 @@ export interface ContentHints {
 }
 
 export interface IntentUnderstandingResponse {
-  /** Used for planning/codegen; not displayed in UI */
   agent_id: string;
+  intent_version?: string;
   app_type?: string;
+  /** Nested structures from /intent/understand API */
+  intent_classification?: IntentClassification;
+  business_context?: BusinessContext;
+  website_objective?: WebsiteObjective;
+  design_preferences?: DesignPreferences;
+  experience_configuration?: ExperienceConfiguration;
+  technical_constraints?: TechnicalConstraints;
+  content_features?: ContentFeatures;
+  required_sections?: RequiredSection[];
+  design_system_hints?: DesignSystemHints;
+  extraction_confidence?: number;
+  validation_status?: string;
+  gaps_identified?: string[];
+  ai_suggested_inputs?: AiSuggestedInputs;
+  next_stage?: NextStage;
+  /** Flat fields (legacy or when API returns both) */
   website_purpose?: string;
   target_audience?: string;
   primary_value_proposition?: string;
   desired_tone?: string;
-  required_sections?: RequiredSection[];
   interaction_level?: string;
   animation_expectation?: string;
   three_d_expectation?: string;
@@ -65,11 +144,6 @@ export interface IntentUnderstandingResponse {
   accessibility_expectation?: string;
   seo_expectation?: string;
   content_hints?: ContentHints;
-  extraction_confidence?: number;
-  validation_status?: string;
-  gaps_identified?: string[];
-  ai_suggested_inputs?: AiSuggestedInputs;
-  /** Legacy/optional fields for backward compatibility */
   intent_type?: string;
   description?: string;
   requirements?: string[];

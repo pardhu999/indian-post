@@ -40,13 +40,14 @@ function buildFilesFromResponse(codegenResponse: any): CodeFile[] {
   const add = (arr: ApiFile[] | undefined, source?: CodeFile['source']) => {
     if (!Array.isArray(arr)) return;
     for (const f of arr) {
-      const content = typeof f.content === 'string' ? f.content : JSON.stringify(f.content);
-      const inferredSource = source ?? mapFileTypeToSource(f.type);
+      const raw = f?.content;
+      const content = typeof raw === 'string' ? raw : (raw != null ? JSON.stringify(raw) : '');
+      const inferredSource = source ?? mapFileTypeToSource(f?.type);
       files.push({
-        path: f.filename || 'unknown',
+        path: f?.filename || 'unknown',
         content,
-        type: f.type || 'unknown',
-        lines: content.split('\n').length,
+        type: f?.type || 'unknown',
+        lines: (content || '').split('\n').length,
         source: inferredSource,
       });
     }

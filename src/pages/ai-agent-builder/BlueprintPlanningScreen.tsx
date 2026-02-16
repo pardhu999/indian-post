@@ -266,6 +266,8 @@ export function BlueprintPlanningScreen({ agentData, onComplete, onBack }: Bluep
   const skipKeys = new Set([
     'agent_id', 'blueprint_id', 'blueprint_version', 'validation_status',
     'intent_id', 'immutability_hash', 'intentId', 'immutabilityHash',
+    'global_constraints', 'tech_stack_lock', 'file_system_map',
+    'globalConstraints', 'techStackLock', 'fileSystemMap',
   ]);
   const topLevelKeys = blueprint ? Object.keys(blueprint).filter((k) => !skipKeys.has(k) && !isEmpty(blueprint[k])) : [];
 

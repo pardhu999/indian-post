@@ -14,7 +14,9 @@ import {
   List,
   Brain,
   ChevronLeft,
-  Eye
+  Eye,
+  Building2,
+  Palette
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DotLottieReact } from '@lottiefiles/dotlottie-react';
@@ -106,10 +108,11 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
       });
       setShowConfirmProceedAnimation(false);
       toast.success('Configuration confirmed! Proceeding to Blueprint Planning');
+      const summary = intentResult.website_objective?.website_purpose ?? intentResult.website_purpose ?? intentResult.description;
       onComplete({
         intentId: intentResult.agent_id,
         agentId: intentResult.agent_id,
-        summary: intentResult.description,
+        summary: summary ?? '',
         goals: intentResult.success_criteria || [],
         constraints: intentResult.constraints || [],
         tasks: intentResult.requirements || [],
@@ -321,23 +324,83 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
             </p>
           </div>
 
-          {/* Website Purpose / Agent Summary */}
-          <Card className="border-0 shadow-xl rounded-3xl bg-white mb-6 overflow-hidden">
-            <div className="bg-linear-to-r from-blue-500 to-indigo-500 px-6 py-4">
-              <div className="flex items-center gap-3">
-                <Target className="w-5 h-5 text-white" />
-                <h3 className="text-white font-bold text-lg">Website Purpose / Agent Summary</h3>
+          {/* Website Purpose / Agent Summary — from website_objective or flat */}
+          {(intentResult.website_objective?.website_purpose ?? intentResult.website_purpose ?? intentResult.description) && (
+            <Card className="border-0 shadow-xl rounded-3xl bg-white mb-6 overflow-hidden">
+              <div className="bg-linear-to-r from-blue-500 to-indigo-500 px-6 py-4">
+                <div className="flex items-center gap-3">
+                  <Target className="w-5 h-5 text-white" />
+                  <h3 className="text-white font-bold text-lg">Website Purpose / Agent Summary</h3>
+                </div>
               </div>
-            </div>
-            <div className="p-6">
-              <p className="text-slate-700 text-lg leading-relaxed">
-                {intentResult.website_purpose ?? intentResult.description ?? '—'}
-              </p>
-            </div>
-          </Card>
+              <div className="p-6">
+                <p className="text-slate-700 text-lg leading-relaxed">
+                  {intentResult.website_objective?.website_purpose ?? intentResult.website_purpose ?? intentResult.description ?? '—'}
+                </p>
+                {intentResult.website_objective?.content_depth_level && (
+                  <p className="mt-3 text-sm text-slate-500">
+                    Content depth: <span className="font-medium text-slate-700">{intentResult.website_objective.content_depth_level}</span>
+                  </p>
+                )}
+              </div>
+            </Card>
+          )}
 
-          {/* Target Audience */}
-          {intentResult.target_audience && (
+          {/* Business Context — from API business_context */}
+          {intentResult.business_context && (intentResult.business_context.company_name || intentResult.business_context.industry || (intentResult.business_context.target_audience?.length ?? 0) > 0) && (
+            <Card className="border-0 shadow-xl rounded-3xl bg-white mb-6 overflow-hidden">
+              <div className="bg-linear-to-r from-slate-600 to-slate-700 px-6 py-4">
+                <div className="flex items-center gap-3">
+                  <Building2 className="w-5 h-5 text-white" />
+                  <h3 className="text-white font-bold text-lg">Business Context</h3>
+                </div>
+              </div>
+              <div className="p-6 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {intentResult.business_context.company_name && (
+                    <div>
+                      <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Company</div>
+                      <p className="text-slate-800 font-medium">{intentResult.business_context.company_name}</p>
+                    </div>
+                  )}
+                  {intentResult.business_context.industry && (
+                    <div>
+                      <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Industry</div>
+                      <p className="text-slate-800 font-medium">{intentResult.business_context.industry}</p>
+                    </div>
+                  )}
+                  {intentResult.business_context.sub_domain && (
+                    <div>
+                      <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Sub-domain</div>
+                      <p className="text-slate-800 font-medium">{intentResult.business_context.sub_domain}</p>
+                    </div>
+                  )}
+                  {intentResult.business_context.business_model_type && (
+                    <div>
+                      <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Business model</div>
+                      <p className="text-slate-800 font-medium">{intentResult.business_context.business_model_type}</p>
+                    </div>
+                  )}
+                </div>
+                {intentResult.business_context.target_audience && intentResult.business_context.target_audience.length > 0 && (
+                  <div>
+                    <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Target audience</div>
+                    <ul className="space-y-1.5">
+                      {intentResult.business_context.target_audience.map((aud: string, idx: number) => (
+                        <li key={idx} className="flex items-start gap-2 text-slate-700">
+                          <span className="text-slate-400 mt-0.5">•</span>
+                          <span>{aud}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
+
+          {/* Target Audience (flat fallback when no business_context) */}
+          {!intentResult.business_context?.target_audience?.length && intentResult.target_audience && (
             <Card className="border-0 shadow-xl rounded-3xl bg-white mb-6 overflow-hidden">
               <div className="bg-linear-to-r from-slate-600 to-slate-700 px-6 py-4">
                 <div className="flex items-center gap-3">
@@ -351,8 +414,8 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
             </Card>
           )}
 
-          {/* Primary Value Proposition */}
-          {intentResult.primary_value_proposition && (
+          {/* Primary Value Proposition — from website_objective or flat */}
+          {(intentResult.website_objective?.primary_value_proposition ?? intentResult.primary_value_proposition) && (
             <Card className="border-0 shadow-xl rounded-3xl bg-white mb-6 overflow-hidden">
               <div className="bg-linear-to-r from-indigo-600 to-violet-600 px-6 py-4">
                 <div className="flex items-center gap-3">
@@ -361,26 +424,86 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
                 </div>
               </div>
               <div className="p-6">
-                <p className="text-slate-700 text-lg leading-relaxed">{intentResult.primary_value_proposition}</p>
+                <p className="text-slate-700 text-lg leading-relaxed">
+                  {intentResult.website_objective?.primary_value_proposition ?? intentResult.primary_value_proposition}
+                </p>
               </div>
             </Card>
           )}
 
-          {/* Desired Tone & Expectations row */}
+          {/* Design Preferences — from API design_preferences */}
+          {intentResult.design_preferences && (
+            <Card className="border-0 shadow-xl rounded-3xl bg-white mb-6 overflow-hidden">
+              <div className="bg-linear-to-r from-violet-600 to-purple-600 px-6 py-4">
+                <div className="flex items-center gap-3">
+                  <Palette className="w-5 h-5 text-white" />
+                  <h3 className="text-white font-bold text-lg">Design Preferences</h3>
+                </div>
+              </div>
+              <div className="p-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {(intentResult.design_preferences.tone ?? intentResult.desired_tone) && (
+                    <div>
+                      <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Tone</div>
+                      <p className="text-slate-800 font-medium">{intentResult.design_preferences.tone ?? intentResult.desired_tone}</p>
+                    </div>
+                  )}
+                  {intentResult.design_preferences.style_direction && (
+                    <div>
+                      <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Style</div>
+                      <p className="text-slate-800 font-medium">{intentResult.design_preferences.style_direction}</p>
+                    </div>
+                  )}
+                  {intentResult.design_preferences.visual_theme && (
+                    <div>
+                      <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Visual theme</div>
+                      <p className="text-slate-800 font-medium">{intentResult.design_preferences.visual_theme}</p>
+                    </div>
+                  )}
+                  {intentResult.design_preferences.color_suggestion && (
+                    <div>
+                      <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Color suggestion</div>
+                      <p className="text-slate-800 font-medium">{intentResult.design_preferences.color_suggestion}</p>
+                    </div>
+                  )}
+                  {intentResult.design_preferences.layout_preference && (
+                    <div>
+                      <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Layout</div>
+                      <p className="text-slate-800 font-medium">{intentResult.design_preferences.layout_preference}</p>
+                    </div>
+                  )}
+                  {intentResult.design_preferences.visual_density && (
+                    <div>
+                      <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Visual density</div>
+                      <p className="text-slate-800 font-medium">{intentResult.design_preferences.visual_density}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </Card>
+          )}
+
+          {/* Legacy Desired Tone (only when no design_preferences) & Technical expectations */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-            {intentResult.desired_tone && (
+            {intentResult.desired_tone && !intentResult.design_preferences && (
               <Card className="border-0 shadow-lg rounded-2xl bg-white p-6">
                 <div className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-2">Desired Tone</div>
                 <p className="text-slate-800 font-medium">{intentResult.desired_tone}</p>
               </Card>
             )}
-            {(intentResult.performance_priority ?? intentResult.accessibility_expectation ?? intentResult.seo_expectation) && (
+            {(intentResult.technical_constraints?.performance_priority ?? intentResult.technical_constraints?.seo_expectation ?? intentResult.technical_constraints?.accessibility_expectation ?? intentResult.performance_priority ?? intentResult.accessibility_expectation ?? intentResult.seo_expectation) && (
               <Card className="border-0 shadow-lg rounded-2xl bg-white p-6">
-                <div className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-2">Expectations</div>
+                <div className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-2">Technical expectations</div>
                 <div className="space-y-1.5 text-sm text-slate-700">
-                  {intentResult.performance_priority && <div><span className="text-slate-500">Performance:</span> {intentResult.performance_priority}</div>}
-                  {intentResult.accessibility_expectation && <div><span className="text-slate-500">Accessibility:</span> {intentResult.accessibility_expectation}</div>}
-                  {intentResult.seo_expectation && <div><span className="text-slate-500">SEO:</span> {intentResult.seo_expectation}</div>}
+                  {(intentResult.technical_constraints?.performance_priority ?? intentResult.performance_priority) && (
+                    <div><span className="text-slate-500">Performance:</span> {intentResult.technical_constraints?.performance_priority ?? intentResult.performance_priority}</div>
+                  )}
+                  {(intentResult.technical_constraints?.accessibility_expectation ?? intentResult.accessibility_expectation) && (
+                    <div><span className="text-slate-500">Accessibility:</span> {intentResult.technical_constraints?.accessibility_expectation ?? intentResult.accessibility_expectation}</div>
+                  )}
+                  {(intentResult.technical_constraints?.seo_expectation ?? intentResult.seo_expectation) && (
+                    <div><span className="text-slate-500">SEO:</span> {intentResult.technical_constraints?.seo_expectation ?? intentResult.seo_expectation}</div>
+                  )}
                 </div>
               </Card>
             )}
@@ -400,14 +523,19 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
               </div>
               <div className="p-6">
                 <div className="space-y-3">
-                  {intentResult.required_sections.map((section: RequiredSection, idx: number) => (
+                  {[...intentResult.required_sections]
+                    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+                    .map((section: RequiredSection, idx: number) => (
                     <div key={section.section_id ?? idx} className="flex items-start gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
                       <div className="shrink-0 w-8 h-8 rounded-lg bg-violet-500 flex items-center justify-center text-white text-xs font-bold">
-                        {section.priority === 'critical' ? '!' : section.priority === 'high' ? 'H' : section.priority === 'medium' ? 'M' : 'L'}
+                        {section.order ?? (section.priority === 'critical' ? '!' : section.priority === 'high' ? 'H' : section.priority === 'medium' ? 'M' : 'L')}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="font-mono text-sm text-violet-700 mb-1">{section.section_id}</div>
                         <p className="text-slate-700 leading-relaxed">{section.purpose}</p>
+                        {section.layout_hint && (
+                          <p className="mt-2 text-xs text-slate-500 italic">{section.layout_hint}</p>
+                        )}
                       </div>
                     </div>
                   ))}
