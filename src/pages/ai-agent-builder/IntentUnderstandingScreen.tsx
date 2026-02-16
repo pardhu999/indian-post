@@ -35,6 +35,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
   const [selectedSourcePreview, setSelectedSourcePreview] = useState<RecommendedSource | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedAgentType, setSelectedAgentType] = useState<'app' | 'static' | 'agent' | 'ai-powered'>('static');
+  const [showConfirmProceedAnimation, setShowConfirmProceedAnimation] = useState(false);
 
   const handleAnalyze = async () => {
     if (!prompt.trim()) {
@@ -95,6 +96,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
   const handleConfirmAndProceed = async () => {
     if (!intentResult) return;
     setIsSubmitting(true);
+    setShowConfirmProceedAnimation(true);
     try {
       const user_provided_inputs = (discoveredInputs ?? []).filter((s) => selectedSources.includes(s.id));
       const planningResponse = await aiAgentApi.generatePlanning({
@@ -102,6 +104,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
         user_provided_inputs,
         app_type: selectedAgentType,
       });
+      setShowConfirmProceedAnimation(false);
       toast.success('Configuration confirmed! Proceeding to Blueprint Planning');
       onComplete({
         intentId: intentResult.agent_id,
@@ -116,6 +119,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
         app_type: selectedAgentType,
       });
     } catch (error) {
+      setShowConfirmProceedAnimation(false);
       const err = error as { response?: { data?: { detail?: string } }; message?: string };
       const msg = typeof err.response?.data?.detail === 'string' ? err.response.data.detail : err.message;
       toast.error(msg || 'Failed to generate planning. Please try again.');
@@ -123,6 +127,23 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
       setIsSubmitting(false);
     }
   };
+
+  // CONFIRM & PROCEED — Lottie animation while generating planning
+  if (showConfirmProceedAnimation) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center bg-white overflow-hidden min-h-[85vh] p-4">
+        <div className="w-[500px] h-[500px] flex items-center justify-center">
+          <DotLottieReact
+            src="https://lottie.host/bf4f54b9-97c5-4993-bb3a-769a0c5aee19/Zru0dyPG9g.lottie"
+            loop
+            autoplay
+            className="w-full h-full"
+          />
+        </div>
+        <p className="mt-4 text-slate-600 font-medium">Proceeding to Blueprint Planning...</p>
+      </div>
+    );
+  }
 
   // INPUT VIEW
   if (currentView === 'input') {
@@ -268,7 +289,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
   if (currentView === 'analysis') {
     if (!intentResult) {
       return (
-        <div className="h-full flex flex-col items-center justify-center bg-slate-50 overflow-hidden min-h-[85vh] p-4">
+        <div className="h-full flex flex-col items-center justify-center bg-white overflow-hidden min-h-[85vh] p-4">
           <div className="w-[500px] h-[500px] flex items-center justify-center">
             <DotLottieReact
               src="https://lottie.host/4a7d63d3-ff52-439c-88bf-8ae0201f5e64/F8q5HCPbk5.lottie"

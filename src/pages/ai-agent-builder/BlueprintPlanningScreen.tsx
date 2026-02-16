@@ -11,6 +11,7 @@ import {
 } from '../../components/ui/accordion';
 import { ChevronRight, ChevronLeft, Loader2, FileText, List, Zap, Shield } from 'lucide-react';
 import { toast } from 'sonner';
+import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { aiAgentApi } from '../../api/services/ai-ml/aiAgentApi';
 
 /** One section contract from the blueprint (section_id, purpose, required_content_elements, etc.) */
@@ -234,6 +235,7 @@ function renderValue(value: unknown): ReactNode {
 export function BlueprintPlanningScreen({ agentData, onComplete, onBack }: BlueprintPlanningScreenProps) {
   const blueprint = agentData?.planningResponse || null;
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showBlueprintLottie, setShowBlueprintLottie] = useState(false);
 
   const handleApprove = async () => {
     if (!blueprint?.agent_id || !blueprint?.blueprint_id) {
@@ -241,15 +243,18 @@ export function BlueprintPlanningScreen({ agentData, onComplete, onBack }: Bluep
       return;
     }
     setIsSubmitting(true);
+    setShowBlueprintLottie(true);
     try {
       const codegenResponse = await aiAgentApi.generateCode({
         agent_id: blueprint.agent_id,
         blueprint_id: blueprint.blueprint_id,
         app_type: agentData?.app_type,
       });
+      setShowBlueprintLottie(false);
       toast.success('Code generation complete! Proceeding to Code Generation');
       onComplete({ blueprint: agentData?.planningResponse, codegenResponse });
     } catch (error) {
+      setShowBlueprintLottie(false);
       const err = error as { response?: { data?: { detail?: string } }; message?: string };
       const msg = typeof err.response?.data?.detail === 'string' ? err.response.data.detail : err.message;
       toast.error(msg || 'Failed to generate code. Please try again.');
@@ -263,6 +268,23 @@ export function BlueprintPlanningScreen({ agentData, onComplete, onBack }: Bluep
     'intent_id', 'immutability_hash', 'intentId', 'immutabilityHash',
   ]);
   const topLevelKeys = blueprint ? Object.keys(blueprint).filter((k) => !skipKeys.has(k) && !isEmpty(blueprint[k])) : [];
+
+  // Lottie animation when "Approve Blueprint & Continue" is clicked
+  if (showBlueprintLottie) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center bg-white overflow-hidden min-h-[85vh] p-4">
+        <div className="w-[500px] h-[500px] flex items-center justify-center">
+          <DotLottieReact
+            src="https://lottie.host/bf4f54b9-97c5-4993-bb3a-769a0c5aee19/Zru0dyPG9g.lottie"
+            loop
+            autoplay
+            className="w-full h-full"
+          />
+        </div>
+        <p className="mt-4 text-gray-600 font-medium">Generating Code...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="h-full flex flex-col bg-gray-50">
