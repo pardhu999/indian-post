@@ -199,8 +199,14 @@ export interface CodeGenResults {
 
 export interface CodeGenerateResponse {
   agent_id?: string;
+  blueprint_id?: string;
+  tenant_id?: string;
   generation_id?: string;
+  stage?: string;
   status?: string;
+  file_count?: number;
+  /** API shape: path -> content map (e.g. from /codegen/generate) */
+  files?: Record<string, string>;
   files_generated?: number;
   generation_metadata?: {
     agent_id?: string;
@@ -226,6 +232,36 @@ export interface ScmCommitRequest {
 }
 
 export interface ScmCommitResponse {
+  commit_hash?: string;
+  [key: string]: unknown;
+}
+
+export interface BuildRequest {
+  agent_id: string;
+  tenant_id?: string;
+  commit_hash: string;
+}
+
+export interface BuildResponse {
+  [key: string]: unknown;
+}
+
+export interface DeployRequest {
+  agent_id: string;
+  tenant_id?: string;
+  user_id?: string;
+  app_id: string;
+  app_type?: string;
+  image_name: string;
+  image_tag: string;
+  cpu?: number;
+  memory?: string;
+  max_replicas?: number;
+  target_port?: number;
+  ingress_type?: string;
+}
+
+export interface DeployResponse {
   [key: string]: unknown;
 }
 
@@ -318,6 +354,63 @@ export const aiAgentApi = {
       };
       const response = await axios.post<ScmCommitResponse>(
         `${API_BASE_URL}/scm/commit`,
+        payload,
+        {
+          headers: {
+            'accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+      return response.data;
+    } catch (error: unknown) {
+      throw error;
+    }
+  },
+
+  async build(request: BuildRequest): Promise<BuildResponse> {
+    try {
+      const { tenant_id } = getIntentRequestContext();
+      const payload = {
+        agent_id: request.agent_id,
+        tenant_id: request.tenant_id ?? tenant_id,
+        commit_hash: request.commit_hash,
+      };
+      const response = await axios.post<BuildResponse>(
+        `${API_BASE_URL}/build/build`,
+        payload,
+        {
+          headers: {
+            'accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+      return response.data;
+    } catch (error: unknown) {
+      throw error;
+    }
+  },
+
+  async deploy(request: DeployRequest): Promise<DeployResponse> {
+    try {
+      const { tenant_id, user_id } = getIntentRequestContext();
+      const payload = {
+        agent_id: request.agent_id,
+        tenant_id: request.tenant_id ?? tenant_id,
+        user_id: request.user_id ?? user_id,
+        app_id: request.app_id,
+        app_type: request.app_type ?? 'static',
+        image_name: request.image_name,
+        image_tag: request.image_tag,
+        cpu: request.cpu ?? 0.25,
+        memory: request.memory ?? '0.5Gi',
+        max_replicas: request.max_replicas ?? 1,
+        target_port: request.target_port ?? 80,
+        ingress_type: request.ingress_type ?? 'external',
+      };
+      const response = await axios.post<DeployResponse>(
+        `${API_BASE_URL}/deployment/deploy`,
         payload,
         {
           headers: {

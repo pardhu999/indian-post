@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '../../components/ui/button';
 import { Textarea } from '../../components/ui/textarea';
 import { Card } from '../../components/ui/card';
@@ -27,6 +27,26 @@ interface IntentUnderstandingScreenProps {
   onBack?: () => void;
 }
 
+// One message shown at a time while analyzing (cycle, don't show all)
+const ANALYZING_MESSAGES = [
+  'Reading your description and understanding your goals...',
+  'Identifying sections and content structure for your agent...',
+  'Checking business context and target audience...',
+  'Mapping design preferences and technical constraints...',
+  'Preparing recommendations — almost there!',
+  'This usually takes a few seconds. Thanks for your patience.',
+];
+
+// Cycling messages for "Proceeding to Blueprint Planning" (one at a time)
+const BLUEPRINT_MESSAGES = [
+  'Getting things ready for you… just a moment.',
+  'Setting up your agent. This won\'t take long.',
+  'Preparing the next step… hang tight.',
+  'Almost there! We\'re organizing everything.',
+  'Loading the essentials… just a few seconds.',
+  'Your intelligent agent is on the way.',
+];
+
 export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUnderstandingScreenProps) {
   const [prompt, setPrompt] = useState('');
   const [intentResult, setIntentResult] = useState<IntentUnderstandingResponse | null>(null);
@@ -38,6 +58,26 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedAgentType, setSelectedAgentType] = useState<'app' | 'static' | 'agent' | 'ai-powered'>('static');
   const [showConfirmProceedAnimation, setShowConfirmProceedAnimation] = useState(false);
+  const [analyzingMessageIndex, setAnalyzingMessageIndex] = useState(0);
+  const [blueprintMessageIndex, setBlueprintMessageIndex] = useState(0);
+
+  // Cycle one message at a time while analyzing (only one visible, next replaces current)
+  useEffect(() => {
+    if (currentView !== 'analysis' || intentResult) return;
+    const interval = setInterval(() => {
+      setAnalyzingMessageIndex((prev) => (prev + 1) % ANALYZING_MESSAGES.length);
+    }, 2800);
+    return () => clearInterval(interval);
+  }, [currentView, intentResult]);
+
+  // Cycle messages while "Proceeding to Blueprint Planning" is shown
+  useEffect(() => {
+    if (!showConfirmProceedAnimation) return;
+    const interval = setInterval(() => {
+      setBlueprintMessageIndex((prev) => (prev + 1) % BLUEPRINT_MESSAGES.length);
+    }, 2800);
+    return () => clearInterval(interval);
+  }, [showConfirmProceedAnimation]);
 
   const handleAnalyze = async () => {
     if (!prompt.trim()) {
@@ -46,6 +86,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
     }
 
     setIsProcessing(true);
+    setAnalyzingMessageIndex(0);
     setCurrentView('analysis');
     toast.info('Analyzing your requirements...');
 
@@ -98,6 +139,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
   const handleConfirmAndProceed = async () => {
     if (!intentResult) return;
     setIsSubmitting(true);
+    setBlueprintMessageIndex(0);
     setShowConfirmProceedAnimation(true);
     try {
       const user_provided_inputs = (discoveredInputs ?? []).filter((s) => selectedSources.includes(s.id));
@@ -143,7 +185,11 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
             className="w-full h-full"
           />
         </div>
-        <p className="mt-4 text-slate-600 font-medium">Proceeding to Blueprint Planning...</p>
+        <div className="mt-3 w-full max-w-xl mx-auto min-h-[3.5rem] flex items-center justify-center  px-5 py-4 ">
+          <p key={blueprintMessageIndex} className="text-sm text-slate-600 text-center animate-fade-in">
+            {BLUEPRINT_MESSAGES[blueprintMessageIndex]}
+          </p>
+        </div>
       </div>
     );
   }
@@ -302,12 +348,18 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
             />
           </div>
           <p className="mt-4 text-slate-600 font-medium">Analyzing your requirements...</p>
+          {/* Only one message visible at a time; cycles every ~2.8s */}
+          <div className="mt-2 w-full max-w-xl mx-auto min-h-[3rem] flex items-center justify-center  bg-white border-slate-200/60 px-4 py-3">
+            <p key={analyzingMessageIndex} className="text-sm text-slate-600 text-center animate-fade-in">
+              {ANALYZING_MESSAGES[analyzingMessageIndex]}
+            </p>
+          </div>
         </div>
       );
     }
 
     return (
-      <div className="h-full overflow-y-auto bg-gradient-to-br from-slate-50 via-white to-blue-50/20">
+      <div className="h-full overflow-y-auto bg-white">
         <div className="max-w-6xl mx-auto px-8 py-12">
           {/* Success Header */}
           <div className="text-center mb-12">
@@ -491,22 +543,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
                 <p className="text-slate-800 font-medium">{intentResult.desired_tone}</p>
               </Card>
             )}
-            {(intentResult.technical_constraints?.performance_priority ?? intentResult.technical_constraints?.seo_expectation ?? intentResult.technical_constraints?.accessibility_expectation ?? intentResult.performance_priority ?? intentResult.accessibility_expectation ?? intentResult.seo_expectation) && (
-              <Card className="border-0 shadow-lg rounded-2xl bg-white p-6">
-                <div className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-2">Technical expectations</div>
-                <div className="space-y-1.5 text-sm text-slate-700">
-                  {(intentResult.technical_constraints?.performance_priority ?? intentResult.performance_priority) && (
-                    <div><span className="text-slate-500">Performance:</span> {intentResult.technical_constraints?.performance_priority ?? intentResult.performance_priority}</div>
-                  )}
-                  {(intentResult.technical_constraints?.accessibility_expectation ?? intentResult.accessibility_expectation) && (
-                    <div><span className="text-slate-500">Accessibility:</span> {intentResult.technical_constraints?.accessibility_expectation ?? intentResult.accessibility_expectation}</div>
-                  )}
-                  {(intentResult.technical_constraints?.seo_expectation ?? intentResult.seo_expectation) && (
-                    <div><span className="text-slate-500">SEO:</span> {intentResult.technical_constraints?.seo_expectation ?? intentResult.seo_expectation}</div>
-                  )}
-                </div>
-              </Card>
-            )}
+           
           </div>
 
           {/* Required Sections from API */}
@@ -751,7 +788,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
   // SOURCES VIEW
   if (currentView === 'sources') {
     return (
-      <div className="h-full overflow-y-auto bg-gradient-to-br from-slate-50 via-white to-blue-50/20">
+      <div className="h-full overflow-y-auto bg-white">
         <div className="max-w-6xl mx-auto px-8 py-6">
           {/* Header */}
           <div className="text-center mb-6">
@@ -914,7 +951,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
   // REVIEW VIEW
   if (currentView === 'review') {
     return (
-      <div className="h-full overflow-y-auto bg-gradient-to-br from-slate-50 via-white to-blue-50/20">
+      <div className="h-full overflow-y-auto bg-white">
         <div className="max-w-5xl mx-auto px-8 py-12">
           {/* Header */}
           <div className="text-center mb-12">
@@ -931,13 +968,13 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
 
           {/* Summary Card */}
           <Card className="border-0 shadow-2xl rounded-3xl bg-gradient-to-br from-blue-500 via-indigo-500 to-violet-500 p-8 mb-8 text-white">
-            <div className="grid grid-cols-3 gap-6">
+            <div className="grid grid-cols-3 gap-6 ">
               <div>
-                <div className="text-sm opacity-80 mb-2">Goals</div>
-                <div className="text-4xl font-bold">{intentResult?.success_criteria?.length || 0}</div>
+                {/* <div className="text-sm opacity-80 mb-2">Goals</div> */}
+                {/* <div className="text-4xl font-bold">{intentResult?.success_criteria?.length || 0}</div> */}
               </div>
               <div>
-                <div className="text-sm opacity-80 mb-2">Data Sources</div>
+                <div className="text-sm opacity-80  mb-2">Data Sources</div>
                 <div className="text-4xl font-bold">{selectedSources.length}</div>
               </div>
               <div>
@@ -948,13 +985,13 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
           </Card>
 
           {/* Quick Summary */}
-          <Card className="border-0 shadow-xl rounded-3xl bg-white p-8 mb-8">
-            <h3 className="text-xl font-bold text-slate-900 mb-4">Agent Summary</h3>
-            <p className="text-slate-700 text-lg leading-relaxed">{intentResult?.description || 'No description available'}</p>
-          </Card>
+          {/* <Card className="border-0 shadow-xl rounded-3xl bg-white p-8 mb-8"> */}
+            {/* <h3 className="text-xl font-bold text-slate-900 mb-4">Agent Summary</h3> */}
+            {/* <p className="text-slate-700 text-lg leading-relaxed">{intentResult?.description || 'No description available'}</p> */}
+          {/* </Card> */}
 
           {/* Goals Preview */}
-          <Card className="border-0 shadow-xl rounded-3xl bg-white p-8 mb-8">
+          {/* <Card className="border-0 shadow-xl rounded-3xl bg-white p-8 mb-8">
             <h3 className="text-xl font-bold text-slate-900 mb-6">Key Goals</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {(intentResult?.success_criteria || []).slice(0, 4).map((goal: string, idx: number) => (
@@ -969,7 +1006,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
                 +{(intentResult?.success_criteria?.length || 0) - 4} more goals
               </p>
             )}
-          </Card>
+          </Card> */}
 
           {/* Selected Sources - full card details from API recommended_sources */}
           <Card className="border-0 shadow-xl rounded-3xl bg-white p-8 mb-8">

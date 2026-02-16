@@ -4,7 +4,8 @@ import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { FileCode2, ChevronRight, CheckCircle2, Eye, ChevronLeft, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { aiAgentApi } from '../../api/services/ai-ml/aiAgentApi';
+import { DotLottieReact } from '@lottiefiles/dotlottie-react';
+import { aiAgentApi, type CodeGenerateResponse } from '../../api/services/ai-ml/aiAgentApi';
 
 interface CodeGenerationScreenProps {
   agentData: any;
@@ -37,6 +38,25 @@ function mapFileTypeToSource(type: string | undefined): CodeFile['source'] {
 function buildFilesFromResponse(codegenResponse: any): CodeFile[] {
   if (!codegenResponse) return [];
   const files: CodeFile[] = [];
+
+  // Dynamic API shape: files as Record<path, content> (e.g. /codegen/generate)
+  const filesMap = codegenResponse.files;
+  if (filesMap && typeof filesMap === 'object' && !Array.isArray(filesMap)) {
+    for (const [path, content] of Object.entries(filesMap)) {
+      const contentStr = typeof content === 'string' ? content : (content != null ? JSON.stringify(content) : '');
+      const ext = path.split('.').pop()?.toLowerCase() || '';
+      const type = ext === 'json' ? 'config' : ext === 'html' || ext === 'astro' ? 'generated' : ext;
+      files.push({
+        path,
+        content: contentStr,
+        type,
+        lines: (contentStr || '').split('\n').length,
+        source: mapFileTypeToSource(type),
+      });
+    }
+    return files;
+  }
+
   const add = (arr: ApiFile[] | undefined, source?: CodeFile['source']) => {
     if (!Array.isArray(arr)) return;
     for (const f of arr) {
@@ -63,28 +83,61 @@ function buildFilesFromResponse(codegenResponse: any): CodeFile[] {
 }
 
 export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGenerationScreenProps) {
-  const codegenResponse = agentData?.codegenResponse;
+  const codegenFromParent = agentData?.codegenResponse;
+  const [localCodegenResponse, setLocalCodegenResponse] = useState<CodeGenerateResponse | null>(null);
+  const codegenResponse = codegenFromParent ?? localCodegenResponse;
   const files = useMemo(() => buildFilesFromResponse(codegenResponse), [codegenResponse]);
   const [selectedFile, setSelectedFile] = useState<CodeFile | null>(null);
 
   const totalLines = files.reduce((s, f) => s + f.lines, 0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const blueprint = agentData?.blueprint ?? agentData?.planningResponse;
+  const agentId = blueprint?.agent_id;
+  const blueprintId = blueprint?.blueprint_id;
+  const canTriggerCodegen = Boolean(agentId && blueprintId && !codegenResponse);
+
+  const handleGenerateCode = async () => {
+    if (!agentId || !blueprintId) return;
+    setIsGenerating(true);
+    try {
+      const response = await aiAgentApi.generateCode({
+        agent_id: agentId,
+        blueprint_id: blueprintId,
+        app_type: agentData?.app_type,
+      });
+      setLocalCodegenResponse(response);
+      toast.success('Code generation complete');
+    } catch (error) {
+      const err = error as { response?: { data?: { detail?: string } }; message?: string };
+      const msg = typeof err.response?.data?.detail === 'string' ? err.response.data.detail : err.message;
+      toast.error(msg || 'Code generation failed. Please try again.');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   const handleContinue = async () => {
-    const agentId = codegenResponse?.agent_id;
+    const genAgentId = codegenResponse?.agent_id ?? agentId;
     const generationId = codegenResponse?.generation_id;
-    if (!agentId || !generationId) {
+    if (!genAgentId || !generationId) {
       toast.error('Missing agent_id or generation_id. Cannot commit to SCM.');
       return;
     }
     setIsSubmitting(true);
+    const minAnimationMs = 5000;
+    const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     try {
-      const scmResponse = await aiAgentApi.scmCommit({
-        generation_id: generationId,
-        agent_id: agentId,
-        commit_message: `${agentId} initial codebase`,
-        branch_name: 'main',
-      });
+      const [scmResponse] = await Promise.all([
+        aiAgentApi.scmCommit({
+          generation_id: generationId,
+          agent_id: genAgentId,
+          commit_message: `${agentId} initial codebase`,
+          branch_name: 'main',
+        }),
+        delay(minAnimationMs),
+      ]);
       toast.success('Code committed to SCM successfully');
       onComplete({ codeFiles: files, scmResponse });
     } catch (error) {
@@ -95,6 +148,23 @@ export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGene
       setIsSubmitting(false);
     }
   };
+
+  // Lottie overlay when "Commit to SCM" is clicked — show until API response
+  if (isSubmitting) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center bg-white overflow-hidden min-h-[85vh] p-4">
+        <div className="w-[500px] h-[500px] flex items-center justify-center">
+          <DotLottieReact
+            src="https://lottie.host/4e0713f1-2218-483f-a4bb-d5836b895c97/tqUrHsP5K3.lottie"
+            loop
+            autoplay
+            className="w-full h-full"
+          />
+        </div>
+        <p className="mt-4 text-gray-600 font-medium">Committing to SCM...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="h-full flex flex-col">
@@ -159,8 +229,28 @@ export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGene
                   <Eye className="w-12 h-12 text-gray-400 mx-auto" />
                   <div>
                     <p className="text-gray-600">No code generation data available</p>
-                    <p className="text-gray-400 text-sm mt-1">Complete Blueprint Planning and approve to generate code</p>
+                    <p className="text-gray-400 text-sm mt-1">
+                      {canTriggerCodegen
+                        ? 'Generate code from the current blueprint to preview and commit.'
+                        : 'Complete Blueprint Planning and approve to generate code'}
+                    </p>
                   </div>
+                  {canTriggerCodegen && (
+                    <Button
+                      onClick={handleGenerateCode}
+                      disabled={isGenerating}
+                      className="bg-[#3B82F6] hover:bg-[#2563EB] text-white"
+                    >
+                      {isGenerating ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Generating...
+                        </>
+                      ) : (
+                        <>Generate code</>
+                      )}
+                    </Button>
+                  )}
                 </div>
               </Card>
             ) : (
@@ -180,26 +270,29 @@ export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGene
                       {String(codegenResponse.status)}
                     </Badge>
                   )}
-                  
-                  
+                  {codegenResponse.generation_id && (
+                    <span className="text-xs text-gray-500 font-mono">{codegenResponse.generation_id}</span>
+                  )}
                 </div>
 
-                {/* Summary: Total Files (from API or list), Total Lines */}
+                {/* Summary: Total Files (from API or list), Total Lines, Stage */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                   <Card className="bg-white border-gray-200 p-4 shadow-sm">
                     <div className="text-gray-500 text-xs mb-1">Total Files</div>
                     <div className="text-2xl font-bold text-gray-900">
-                      {codegenResponse.files_generated ?? codegenResponse.generation_metadata?.results?.files_generated ?? files.length}
+                      {codegenResponse.file_count ?? codegenResponse.files_generated ?? codegenResponse.generation_metadata?.results?.files_generated ?? files.length}
                     </div>
                   </Card>
                   <Card className="bg-white border-gray-200 p-4 shadow-sm">
                     <div className="text-gray-500 text-xs mb-1">Total Lines</div>
                     <div className="text-2xl font-bold text-[#3B82F6]">{totalLines}</div>
                   </Card>
-                  {codegenResponse.generation_metadata?.stage && (
+                  {(codegenResponse.stage ?? codegenResponse.generation_metadata?.stage) && (
                     <Card className="bg-white border-gray-200 p-4 shadow-sm">
                       <div className="text-gray-500 text-xs mb-1">Stage</div>
-                      <div className="text-sm font-medium text-gray-900">{codegenResponse.generation_metadata.stage}</div>
+                      <div className="text-sm font-medium text-gray-900">
+                        {codegenResponse.stage ?? codegenResponse.generation_metadata?.stage}
+                      </div>
                     </Card>
                   )}
                 </div>

@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
-import { GitCommit, ChevronRight } from 'lucide-react';
+import { GitCommit, ChevronRight, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { aiAgentApi } from '../../api/services/ai-ml/aiAgentApi';
 
 interface SCMScreenProps {
   agentData: any;
@@ -17,9 +20,37 @@ function isEmpty(value: unknown): boolean {
 
 export function SCMScreen({ agentData, onComplete }: SCMScreenProps) {
   const scmResponse = agentData?.scmResponse;
+  const [isBuilding, setIsBuilding] = useState(false);
 
-  const handleContinue = () => {
-    onComplete({ scmData: scmResponse });
+  const handleContinue = async () => {
+    const commitHash = scmResponse?.commit_hash ?? (scmResponse as any)?.commit_metadata?.commit_hash;
+    const agentId = agentData?.codegenResponse?.agent_id ?? agentData?.agentId ?? scmResponse?.agent_id;
+
+    if (!commitHash) {
+      toast.error('Missing commit_hash from SCM. Cannot proceed to build.');
+      return;
+    }
+    if (!agentId) {
+      toast.error('Missing agent_id. Cannot proceed to build.');
+      return;
+    }
+
+    setIsBuilding(true);
+    try {
+      // Do not pass tenant_id: build API uses getIntentRequestContext() (same as SCM commit), so payload gets "23" not "ip-tenant-001"
+      const buildResponse = await aiAgentApi.build({
+        agent_id: agentId,
+        commit_hash: commitHash,
+      });
+      toast.success('Build triggered successfully');
+      onComplete({ scmData: scmResponse, buildResponse });
+    } catch (error) {
+      const err = error as { response?: { data?: { detail?: string } }; message?: string };
+      const msg = typeof err.response?.data?.detail === 'string' ? err.response.data.detail : err.message;
+      toast.error(msg || 'Build failed. Please try again.');
+    } finally {
+      setIsBuilding(false);
+    }
   };
 
   return (
@@ -78,10 +109,20 @@ export function SCMScreen({ agentData, onComplete }: SCMScreenProps) {
 
             <Button
               onClick={handleContinue}
-              className="w-full bg-linear-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white border-0 h-12 font-medium"
+              disabled={isBuilding}
+              className="w-full bg-linear-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white border-0 h-12 font-medium disabled:opacity-70"
             >
-              Proceed to Build & Deploy
-              <ChevronRight className="w-4 h-4 ml-2" />
+              {isBuilding ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Building...
+                </>
+              ) : (
+                <>
+                  Proceed to Build & Deploy
+                  <ChevronRight className="w-4 h-4 ml-2" />
+                </>
+              )}
             </Button>
           </>
         )}

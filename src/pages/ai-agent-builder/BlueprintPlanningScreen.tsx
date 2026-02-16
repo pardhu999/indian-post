@@ -268,6 +268,7 @@ export function BlueprintPlanningScreen({ agentData, onComplete, onBack }: Bluep
     'intent_id', 'immutability_hash', 'intentId', 'immutabilityHash',
     'global_constraints', 'tech_stack_lock', 'file_system_map',
     'globalConstraints', 'techStackLock', 'fileSystemMap',
+    'next_stage', 'nextStage',
   ]);
   const topLevelKeys = blueprint ? Object.keys(blueprint).filter((k) => !skipKeys.has(k) && !isEmpty(blueprint[k])) : [];
 
@@ -277,7 +278,7 @@ export function BlueprintPlanningScreen({ agentData, onComplete, onBack }: Bluep
       <div className="h-full flex flex-col items-center justify-center bg-white overflow-hidden min-h-[85vh] p-4">
         <div className="w-[500px] h-[500px] flex items-center justify-center">
           <DotLottieReact
-            src="https://lottie.host/bf4f54b9-97c5-4993-bb3a-769a0c5aee19/Zru0dyPG9g.lottie"
+            src="https://lottie.host/228f9131-da52-48b5-95d4-12952811462c/nJMBN9V01E.lottie"
             loop
             autoplay
             className="w-full h-full"
