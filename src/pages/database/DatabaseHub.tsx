@@ -697,6 +697,7 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
     account: '',
     warehouse: '',
     schema: '',
+    role: '',
     credentialsJson: '',
     projectId: '',
     username: '',
@@ -787,6 +788,7 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
       account: '',
       warehouse: '',
       schema: '',
+      role: '',
       credentialsJson: '',
       projectId: '',
       username: '',
@@ -803,7 +805,7 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
     setShowConnectDialog(true);
   };
 
-  // Form validation
+  // Form validation - field-specific required messages
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
 
@@ -850,7 +852,7 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
 
     if (isSnowflake) {
       if (!connectionForm.username.trim()) {
-        errors.username = 'User is required';
+        errors.username = 'Username is required';
       }
       if (!connectionForm.password.trim()) {
         errors.password = 'Password is required';
@@ -924,7 +926,7 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
         errors.projectId = 'Project ID is required';
       }
     }
-    
+
     if (isFirestore) {
       if (!connectionForm.projectId.trim()) {
         errors.projectId = 'Project ID is required';
@@ -938,7 +940,7 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
   // Simulate connection test with realistic steps
   const handleTestConnection = async () => {
     if (!validateForm()) {
-      toast.error('Please fix the form errors before testing');
+      toast.error('Please fill the required fields');
       return;
     }
 
@@ -1067,7 +1069,7 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
   // Handle actual connection (save via backend API)
   const handleConnect = async () => {
     if (!validateForm()) {
-      toast.error('Please fix the form errors before connecting');
+      toast.error('Please fill the required fields');
       return;
     }
 
@@ -1096,12 +1098,14 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
           : (selectedDatabase.defaultPort && selectedDatabase.defaultPort !== 'N/A'
               ? parseInt(selectedDatabase.defaultPort, 10)
               : undefined),
-        database: !isSnowflake ? (connectionForm.database || undefined) : undefined,
+        database: connectionForm.database || undefined,
         username: connectionForm.username || undefined,
         password: connectionForm.password || undefined,
         ssl: connectionForm.useSSL,
-        // Snowflake-specific: only account is included (warehouse, schema, and database are not used)
         account: isSnowflake ? (connectionForm.account || undefined) : undefined,
+        warehouse: isSnowflake ? (connectionForm.warehouse || undefined) : undefined,
+        schema: isSnowflake ? (connectionForm.schema || undefined) : undefined,
+        role: isSnowflake ? (connectionForm.role || undefined) : undefined,
         // Apache Solr-specific: collection field
         collection: isSolr ? (connectionForm.collection || undefined) : undefined,
         // Elasticsearch-specific: index field
@@ -1172,6 +1176,7 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
         account: '',
         warehouse: '',
         schema: '',
+        role: '',
         credentialsJson: '',
         projectId: '',
         username: '',
@@ -1208,6 +1213,7 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
         account: '',
         warehouse: '',
         schema: '',
+        role: '',
         credentialsJson: '',
         projectId: '',
         username: '',
@@ -2186,8 +2192,9 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
             {/* Host / Region / URL (not used for SQLite, Snowflake, or BigQuery) */}
             {!isSQLite && !isDynamoDB && !isSnowflake && !isBigQuery && (
               <div>
-                <Label htmlFor="host" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                  {isInflux ? 'URL *' : isFirestore ? 'Host / Server Address' : 'Host / Server Address *'}
+                <Label htmlFor="host" className={`text-sm font-medium mb-2 block ${formErrors.host ? 'text-red-600' : 'text-[#1A1A1A]'}`}>
+                  {isInflux ? 'URL' : isFirestore ? 'Host / Server Address' : 'Host / Server Address'}
+                  {!isFirestore && <span className="text-red-500 ml-0.5">*</span>}
                 </Label>
                 <Input
                   id="host"
@@ -2215,8 +2222,8 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
            {/* Cassandra Keyspace - separate field */}
            {selectedDatabase?.id === 'cassandra' && (
              <div>
-               <Label htmlFor="keyspace" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                 Keyspace *
+               <Label htmlFor="keyspace" className={`text-sm font-medium mb-2 block ${formErrors.database ? 'text-red-600' : 'text-[#1A1A1A]'}`}>
+                 Keyspace <span className="text-red-500 ml-0.5">*</span>
                </Label>
                <Input
                  id="keyspace"
@@ -2242,8 +2249,8 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
             {/* DynamoDB Region */}
             {isDynamoDB && (
               <div>
-                <Label htmlFor="region" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                  Region *
+                <Label htmlFor="region" className={`text-sm font-medium mb-2 block ${formErrors.host ? 'text-red-600' : 'text-[#1A1A1A]'}`}>
+                  Region <span className="text-red-500 ml-0.5">*</span>
                 </Label>
                 <Input
                   id="region"
@@ -2300,8 +2307,8 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
             {/* Port (not used for SQLite or Snowflake) */}
             {!isSQLite && !isDynamoDB && !isSnowflake && selectedDatabase?.defaultPort !== 'N/A' && (
               <div>
-                <Label htmlFor="port" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                  Port *
+                <Label htmlFor="port" className={`text-sm font-medium mb-2 block ${formErrors.port ? 'text-red-600' : 'text-[#1A1A1A]'}`}>
+                  Port <span className="text-red-500 ml-0.5">*</span>
                 </Label>
                 <Input
                   id="port"
@@ -2329,16 +2336,17 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
             {/* Database Name / Service Name / File Path / Org */}
             {selectedDatabase?.requiresDatabase && !isDynamoDB && !isSnowflake && (
               <div>
-                <Label htmlFor="database" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                <Label htmlFor="database" className={`text-sm font-medium mb-2 block ${formErrors.database ? 'text-red-600' : 'text-[#1A1A1A]'}`}>
                   {isSQLite
-                    ? 'Database File Path *'
+                    ? 'Database File Path'
                     : isOracle
-                      ? 'Service Name *'
+                      ? 'Service Name'
                       : isNeo4j
                         ? 'Database Name'
                         : isInflux
-                          ? 'Org *'
-                          : 'Database Name *'}
+                          ? 'Org'
+                          : 'Database Name'}
+                  {!isNeo4j && <span className="text-red-500 ml-0.5">*</span>}
                 </Label>
                 <Input
                   id="database"
@@ -2374,8 +2382,8 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
             {/* InfluxDB Bucket field */}
             {isInflux && (
               <div>
-                <Label htmlFor="bucket" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                  Bucket *
+                <Label htmlFor="bucket" className={`text-sm font-medium mb-2 block ${formErrors.bucket ? 'text-red-600' : 'text-[#1A1A1A]'}`}>
+                  Bucket <span className="text-red-500 ml-0.5">*</span>
                 </Label>
                 <Input
                   id="bucket"
@@ -2403,8 +2411,8 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
             {/* Apache Solr Collection field */}
             {isSolr && (
               <div>
-                <Label htmlFor="collection" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                  Collection *
+                <Label htmlFor="collection" className={`text-sm font-medium mb-2 block ${formErrors.collection ? 'text-red-600' : 'text-[#1A1A1A]'}`}>
+                  Collection <span className="text-red-500 ml-0.5">*</span>
                 </Label>
                 <Input
                   id="collection"
@@ -2458,31 +2466,85 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
               </div>
             )}
 
-            {/* Snowflake-specific fields */}
+            {/* Snowflake-specific fields - single column, one by one */}
             {isSnowflake && (
-              <div>
-                <Label htmlFor="sf-account" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                  Account *
-                </Label>
-                <Input
-                  id="sf-account"
-                  autoComplete="off"
-                  value={connectionForm.account}
-                  onChange={(e) => {
-                    setConnectionForm({ ...connectionForm, account: e.target.value });
-                    if (formErrors.account) setFormErrors({ ...formErrors, account: '' });
-                  }}
-                  placeholder="myaccount"
-                  className={`border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807] ${
-                    formErrors.account ? 'border-red-500' : ''
-                  }`}
-                />
-                {formErrors.account && (
-                  <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
-                    <AlertCircle className="w-3 h-3" />
-                    {formErrors.account}
-                  </p>
-                )}
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="sf-account" className={`text-sm font-medium mb-2 block ${formErrors.account ? 'text-red-600' : 'text-[#1A1A1A]'}`}>
+                    Account Identifier <span className="text-red-500 ml-0.5">*</span>
+                  </Label>
+                  <Input
+                    id="sf-account"
+                    autoComplete="off"
+                    value={connectionForm.account}
+                    onChange={(e) => {
+                      setConnectionForm({ ...connectionForm, account: e.target.value });
+                      if (formErrors.account) setFormErrors({ ...formErrors, account: '' });
+                    }}
+                    placeholder="xy12345.ap-south-1.aws or orgname-account"
+                    className={`w-full border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807] ${
+                      formErrors.account ? 'border-red-500' : ''
+                    }`}
+                  />
+                  {formErrors.account && (
+                    <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+                      <AlertCircle className="w-3 h-3" />
+                      {formErrors.account}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <Label htmlFor="sf-warehouse" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                    Warehouse
+                  </Label>
+                  <Input
+                    id="sf-warehouse"
+                    autoComplete="off"
+                    value={connectionForm.warehouse}
+                    onChange={(e) => setConnectionForm({ ...connectionForm, warehouse: e.target.value })}
+                    placeholder="COMPUTE_WH"
+                    className="w-full border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807]"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="sf-database" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                    Database
+                  </Label>
+                  <Input
+                    id="sf-database"
+                    autoComplete="off"
+                    value={connectionForm.database}
+                    onChange={(e) => setConnectionForm({ ...connectionForm, database: e.target.value })}
+                    placeholder="MY_DB"
+                    className="w-full border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807]"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="sf-schema" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                    Schema
+                  </Label>
+                  <Input
+                    id="sf-schema"
+                    autoComplete="off"
+                    value={connectionForm.schema}
+                    onChange={(e) => setConnectionForm({ ...connectionForm, schema: e.target.value })}
+                    placeholder="PUBLIC"
+                    className="w-full border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807]"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="sf-role" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
+                    Role
+                  </Label>
+                  <Input
+                    id="sf-role"
+                    autoComplete="off"
+                    value={connectionForm.role}
+                    onChange={(e) => setConnectionForm({ ...connectionForm, role: e.target.value })}
+                    placeholder="ACCOUNTADMIN"
+                    className="w-full border-[#E0E3E6] focus:border-[#C21807] focus:ring-[#C21807]"
+                  />
+                </div>
               </div>
             )}
 
@@ -2492,8 +2554,9 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
                 {/* For Influx, this is Token */}
                 {!isRedis && !isBigQuery && !isFirestore && (
                   <div>
-                    <Label htmlFor="username" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                      {isDynamoDB ? 'Access Key ID' : isInflux ? 'Token *' : isSolr || isElasticsearch || isCouchDB || isCassandra || isMongoDB ? 'Username' : 'Username *'}
+                    <Label htmlFor="username" className={`text-sm font-medium mb-2 block ${formErrors.username ? 'text-red-600' : 'text-[#1A1A1A]'}`}>
+                      {isDynamoDB ? 'Access Key ID' : isInflux ? 'Token' : isSolr || isElasticsearch || isCouchDB || isCassandra || isMongoDB ? 'Username' : 'Username'}
+                      {(isDynamoDB || isInflux || isSnowflake || !(isSolr || isElasticsearch || isCouchDB || isCassandra || isMongoDB)) && <span className="text-red-500 ml-0.5">*</span>}
                     </Label>
                     <Input
                       id="username"
@@ -2523,8 +2586,9 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
                 {(isBigQuery || isFirestore) && (
                   <>
                     <div>
-                    <Label htmlFor="bq-credentials" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                        {isBigQuery ? 'Credential *' : 'Credential'}
+                    <Label htmlFor="bq-credentials" className={`text-sm font-medium mb-2 block ${formErrors.credentialsJson ? 'text-red-600' : 'text-[#1A1A1A]'}`}>
+                        {isBigQuery ? 'Credential' : 'Credential'}
+                        {isBigQuery && <span className="text-red-500 ml-0.5">*</span>}
                       </Label>
                       <Input
                         id="bq-credentials"
@@ -2547,8 +2611,8 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
                       )}
                     </div>
                     <div>
-                      <Label htmlFor="bq-project" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                        Project ID *
+                      <Label htmlFor="bq-project" className={`text-sm font-medium mb-2 block ${formErrors.projectId ? 'text-red-600' : 'text-[#1A1A1A]'}`}>
+                        Project ID <span className="text-red-500 ml-0.5">*</span>
                       </Label>
                       <Input
                         id="bq-project"
@@ -2578,8 +2642,9 @@ export function DatabaseHub({ onNavigate }: DatabaseHubProps = {}) {
             {/* Password / Secret Access Key (hidden for BigQuery, Firestore, Influx & Redis) */}
             {selectedDatabase?.requiresAuth && !isBigQuery && !isFirestore && !isInflux && !isRedis && (
               <div>
-                <Label htmlFor="password" className="text-sm font-medium text-[#1A1A1A] mb-2 block">
-                   {isDynamoDB ? 'Secret Access Key' : isSolr || isElasticsearch || isCouchDB || isCassandra || isMongoDB ? 'Password' : 'Password *'}
+                <Label htmlFor="password" className={`text-sm font-medium mb-2 block ${formErrors.password ? 'text-red-600' : 'text-[#1A1A1A]'}`}>
+                   {isDynamoDB ? 'Secret Access Key' : isSolr || isElasticsearch || isCouchDB || isCassandra || isMongoDB ? 'Password' : 'Password'}
+                   {(isDynamoDB || isSnowflake || !(isSolr || isElasticsearch || isCouchDB || isCassandra || isMongoDB)) && <span className="text-red-500 ml-0.5">*</span>}
                 </Label>
                 <Input
                   id="password"

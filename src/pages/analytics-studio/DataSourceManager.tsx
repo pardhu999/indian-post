@@ -201,6 +201,7 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling',
       location: 'location',
       account: 'account',
       warehouse: 'warehouse',
+      schema: 'schema',
       role: 'role',
       api_key: 'api_key',
       service_name: 'service_name',
@@ -618,11 +619,11 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling',
                 </div>
               </div>
 
-              {/* Dialog Content */}
-              <div className="flex-1 overflow-y-auto p-6">
+              {/* Dialog Content - single scroll for entire modal body */}
+              <div className="flex-1 overflow-y-auto p-6 min-h-0">
                 {!selectedSourceType ? (
-                  // Source Selection Grid - 21 Databases + CSV
-                  <div className="space-y-6 max-h-[60vh] overflow-y-auto pr-2">
+                  // Source Selection Grid - 21 Databases + CSV (no inner scroll)
+                  <div className="space-y-6">
                     {/* Popular Sources */}
                     <div>
                       <div className="flex items-center gap-2 mb-4">
@@ -776,7 +777,7 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling',
                       const config = getSelectedConfig();
                       if (!config) return null;
                       const isPasswordField = (k: string) => k === 'password' || k === 'secret_access_key' || k === 'token' || k === 'api_key';
-                      const isTextarea = (k: string) => k === 'credentials_json' || k === 'connection_string';
+                      const isTextarea = (f: { type: string; key: string }) => f.type === 'textarea';
                       const isCheckbox = (f: { type: string; key: string }) => f.type === 'checkbox' || f.key === 'ssl';
                       return (
                         <div className="space-y-4">
@@ -796,7 +797,7 @@ export function DataSourceManager({ onSourceSelected, onBack, mode = 'modeling',
                                     {formFields[field.key] === 'true' ? 'Enabled' : 'Disabled'}
                                   </span>
                                 </div>
-                              ) : isTextarea(field.key) ? (
+                              ) : isTextarea(field) ? (
                                 <textarea
                                   value={formFields[field.key] ?? ''}
                                   onChange={(e) => setFormField(field.key, e.target.value)}
