@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
@@ -13,6 +13,17 @@ import { ChevronRight, ChevronLeft, Loader2, FileText, List, Zap, Shield } from 
 import { toast } from 'sonner';
 import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { aiAgentApi } from '../../api/services/ai-ml/aiAgentApi';
+
+// Cycling messages for "Generating Code..." (one at a time, like blueprint)
+const CODE_GEN_MESSAGES = [
+  'AI is generating your code...',
+  'Understanding your requirements...',
+  'Building smart components for you...',
+  'Setting everything up smoothly...',
+  'Adding the final touches...',
+  'Your project is almost ready!',
+  'Just a few more seconds...',
+];
 
 /** One section contract from the blueprint (section_id, purpose, required_content_elements, etc.) */
 interface SectionContract {
@@ -236,6 +247,15 @@ export function BlueprintPlanningScreen({ agentData, onComplete, onBack }: Bluep
   const blueprint = agentData?.planningResponse || null;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showBlueprintLottie, setShowBlueprintLottie] = useState(false);
+  const [codeGenMessageIndex, setCodeGenMessageIndex] = useState(0);
+
+  useEffect(() => {
+    if (!showBlueprintLottie) return;
+    const interval = setInterval(() => {
+      setCodeGenMessageIndex((prev) => (prev + 1) % CODE_GEN_MESSAGES.length);
+    }, 2800);
+    return () => clearInterval(interval);
+  }, [showBlueprintLottie]);
 
   const handleApprove = async () => {
     if (!blueprint?.agent_id || !blueprint?.blueprint_id) {
@@ -243,6 +263,7 @@ export function BlueprintPlanningScreen({ agentData, onComplete, onBack }: Bluep
       return;
     }
     setIsSubmitting(true);
+    setCodeGenMessageIndex(0);
     setShowBlueprintLottie(true);
     try {
       const codegenResponse = await aiAgentApi.generateCode({
@@ -285,6 +306,11 @@ export function BlueprintPlanningScreen({ agentData, onComplete, onBack }: Bluep
           />
         </div>
         <p className="mt-4 text-gray-600 font-medium">Generating Code...</p>
+        <div className="mt-2 w-full max-w-xl mx-auto min-h-[3rem] flex items-center justify-center  px-5 py-4 ">
+          <p key={codeGenMessageIndex} className="text-sm text-slate-600 text-center animate-fade-in">
+            {CODE_GEN_MESSAGES[codeGenMessageIndex]}
+          </p>
+        </div>
       </div>
     );
   }

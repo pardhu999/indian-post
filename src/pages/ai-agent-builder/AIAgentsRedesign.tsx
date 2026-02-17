@@ -218,16 +218,20 @@ export default function AIAgentsRedesign() {
                     <div className="absolute left-8 top-12 bottom-0 w-0.5 bg-gradient-to-b from-green-500 to-emerald-500 z-0" />
                   )}
 
-                  {/* Step Item */}
+                  {/* Step Item: only allow going to current or completed steps; never jump to a pending (future) step */}
                   <div 
                     onClick={() => {
+                      const canGoToStep = step.status === 'active' || step.status === 'completed';
+                      if (!canGoToStep) return;
                       setCurrentStep(index);
                       setSteps(prevSteps => prevSteps.map((s, i) => ({
                         ...s,
                         status: i < index ? 'completed' : i === index ? 'active' : 'pending'
                       })));
                     }}
-                    className={`relative flex items-start gap-4 p-4 rounded-xl transition-all cursor-pointer ${
+                    className={`relative flex items-start gap-4 p-4 rounded-xl transition-all ${
+                      step.status === 'pending' ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'
+                    } ${
                       isActive 
                         ? 'bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 shadow-md shadow-blue-500/10' 
                         : isCompleted

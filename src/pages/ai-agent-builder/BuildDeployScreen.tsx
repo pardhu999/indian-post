@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -12,6 +13,15 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { aiAgentApi } from '../../api/services/ai-ml/aiAgentApi';
+
+// Cycling messages for "Loading deployment details..." (one at a time)
+const DEPLOY_DETAILS_MESSAGES = [
+  'Setting up your deployment view…',
+  'Just a moment—loading details…',
+  "We're getting your deployment ready…",
+  'Almost there—loading deployment info…',
+  'Preparing everything for you…',
+];
 
 interface BuildDeployScreenProps {
   agentData: any;
@@ -33,6 +43,16 @@ export function BuildDeployScreen({ agentData, onComplete }: BuildDeployScreenPr
   const [appName, setAppName] = useState('');
   const [logsExpanded, setLogsExpanded] = useState(true);
   const [isDeploying, setIsDeploying] = useState(false);
+  const [deployMessageIndex, setDeployMessageIndex] = useState(0);
+
+  useEffect(() => {
+    if (!isDeploying) return;
+    setDeployMessageIndex(0);
+    const interval = setInterval(() => {
+      setDeployMessageIndex((prev) => (prev + 1) % DEPLOY_DETAILS_MESSAGES.length);
+    }, 2800);
+    return () => clearInterval(interval);
+  }, [isDeploying]);
 
   const handleContinue = async () => {
     const agentId = buildResponse?.agent_id ?? agentData?.codegenResponse?.agent_id ?? agentData?.agentId;
@@ -85,6 +105,28 @@ export function BuildDeployScreen({ agentData, onComplete }: BuildDeployScreenPr
   const buildLogs = Array.isArray(buildResponse?.build_logs) ? buildResponse.build_logs : [];
   const buildMetadata = buildResponse?.build_metadata;
 
+  // Lottie overlay when "View Deployment Details" is clicked (deploy in progress)
+  if (isDeploying) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center bg-white overflow-hidden min-h-[85vh] p-4">
+        <div className="w-[400px] h-[400px] flex items-center justify-center">
+          <DotLottieReact
+            src="https://lottie.host/8ce825ac-859f-4731-a0a4-219b6f9c6220/zM0A9jp4Ww.lottie"
+            loop
+            autoplay
+            className="w-full h-full"
+          />
+        </div>
+        <p className="mt-4 text-gray-600 font-medium">Loading deployment details...</p>
+        <div className="mt-6 w-full max-w-xl mx-auto min-h-12 flex items-center justify-center px-5 py-4 ">
+          <p key={deployMessageIndex} className="text-sm text-slate-600 text-center animate-fade-in">
+            {DEPLOY_DETAILS_MESSAGES[deployMessageIndex]}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="h-full p-4 sm:p-6 lg:p-8 overflow-y-auto bg-gray-50">
       <div className="max-w-5xl mx-auto space-y-4 sm:space-y-6">
@@ -103,7 +145,7 @@ export function BuildDeployScreen({ agentData, onComplete }: BuildDeployScreenPr
             </div>
             <div>
               <h3 className="text-gray-900 font-semibold">Name Your Agent</h3>
-              <p className="text-gray-500 text-xs">Choose a memorable name for your AI agent (used for deployment)</p>
+              <p className="text-gray-500 text-xs">Use hyphenated format (e.g. app-name). Spaces and special characters are converted to hyphens for deployment.</p>
             </div>
           </div>
           <div className="space-y-2">
@@ -111,7 +153,7 @@ export function BuildDeployScreen({ agentData, onComplete }: BuildDeployScreenPr
             <Input
               value={appName}
               onChange={(e) => setAppName(e.target.value)}
-              placeholder="e.g., Customer Support Agent, Order Tracker Bot"
+              placeholder="e.g., customer-support-agent, order-tracker-bot"
               className="bg-gray-50 border-gray-300 text-gray-900 text-sm focus:border-[#3B82F6] focus:ring-[#3B82F6]"
             />
           </div>
@@ -145,11 +187,15 @@ export function BuildDeployScreen({ agentData, onComplete }: BuildDeployScreenPr
                   <ChevronRight className={`w-5 h-5 text-gray-400 transition-transform ${logsExpanded ? 'rotate-90' : ''}`} />
                 </button>
                 {logsExpanded && (
-                  <div className="bg-gray-900 border border-gray-200 rounded-lg p-4 max-h-80 overflow-y-auto">
+                  <div
+                    className="bg-gray-900 border border-gray-200 rounded-lg p-4 max-h-80 overflow-y-auto select-none"
+                    onContextMenu={(e) => e.preventDefault()}
+                    onCopy={(e) => e.preventDefault()}
+                  >
                     <div className="space-y-1 font-mono text-xs text-gray-300">
                       {buildLogs.map((log: string, i: number) => (
                         <div key={i} className="whitespace-pre-wrap break-words">
-                          <span className="text-gray-500 select-none mr-2">{i + 1}</span>
+                          <span className="text-gray-500 mr-2">{i + 1}</span>
                           {log}
                         </div>
                       ))}

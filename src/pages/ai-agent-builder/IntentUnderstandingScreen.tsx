@@ -222,29 +222,12 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
                   <p className="text-xs text-slate-500">Be as detailed as possible for best results</p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
-                 
-                  {[
-                    { id: 'app' as const, label: 'App' },
-                    { id: 'static' as const, label: 'Static' },
-                    { id: 'agent' as const, label: 'Agent' },
-                  ].map((opt) => {
-                    const isStatic = opt.id === 'static';
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => isStatic && setSelectedAgentType('static')}
-                        title={isStatic ? 'app_type: static (selected)' : 'Only Static site is available'}
-                        className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium border-2 transition-all ${
-                          isStatic
-                            ? 'bg-blue-50 text-blue-600 border-blue-200 cursor-default'
-                            : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-70'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
+                  <span
+                    title="app_type: static"
+                    className="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium border-2 bg-blue-50 text-blue-600 border-blue-200"
+                  >
+                    Static
+                  </span>
                 </div>
               </div>
 

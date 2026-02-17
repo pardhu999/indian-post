@@ -1,10 +1,20 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { GitCommit, ChevronRight, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { aiAgentApi } from '../../api/services/ai-ml/aiAgentApi';
+
+// Cycling messages for "Proceeding to Build & Deploy..." (one at a time)
+const BUILD_DEPLOY_MESSAGES = [
+  'Getting your project ready to go live…',
+  "We're building and deploying your app…",
+  'Almost there—deploying your project…',
+  'Your app is on its way to deployment…',
+  'Making everything ready for launch…',
+];
 
 interface SCMScreenProps {
   agentData: any;
@@ -21,6 +31,16 @@ function isEmpty(value: unknown): boolean {
 export function SCMScreen({ agentData, onComplete }: SCMScreenProps) {
   const scmResponse = agentData?.scmResponse;
   const [isBuilding, setIsBuilding] = useState(false);
+  const [buildMessageIndex, setBuildMessageIndex] = useState(0);
+
+  useEffect(() => {
+    if (!isBuilding) return;
+    setBuildMessageIndex(0);
+    const interval = setInterval(() => {
+      setBuildMessageIndex((prev) => (prev + 1) % BUILD_DEPLOY_MESSAGES.length);
+    }, 2800);
+    return () => clearInterval(interval);
+  }, [isBuilding]);
 
   const handleContinue = async () => {
     const commitHash = scmResponse?.commit_hash ?? (scmResponse as any)?.commit_metadata?.commit_hash;
@@ -52,6 +72,28 @@ export function SCMScreen({ agentData, onComplete }: SCMScreenProps) {
       setIsBuilding(false);
     }
   };
+
+  // Lottie overlay when "Proceed to Build & Deploy" is clicked
+  if (isBuilding) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center bg-white overflow-hidden min-h-[85vh] p-4">
+        <div className="w-[400px] h-[400px] flex items-center justify-center">
+          <DotLottieReact
+            src="https://lottie.host/9a494468-0d22-4c47-81a3-537419b106a9/KDkDndKsNc.lottie"
+            loop
+            autoplay
+            className="w-full h-full"
+          />
+        </div>
+        <p className="mt-4 text-gray-600 font-medium">Proceeding to Build & Deploy...</p>
+        <div className="mt-2 w-full max-w-xl mx-auto min-h-12 flex items-center justify-center  px-5 py-4 ">
+          <p key={buildMessageIndex} className="text-sm text-slate-600 text-center animate-fade-in">
+            {BUILD_DEPLOY_MESSAGES[buildMessageIndex]}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-full p-4 sm:p-6 lg:p-8 overflow-y-auto bg-gray-50">

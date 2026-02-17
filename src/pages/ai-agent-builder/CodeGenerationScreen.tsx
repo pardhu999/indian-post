@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
@@ -6,6 +6,15 @@ import { FileCode2, ChevronRight, CheckCircle2, Eye, ChevronLeft, Loader2 } from
 import { toast } from 'sonner';
 import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { aiAgentApi, type CodeGenerateResponse } from '../../api/services/ai-ml/aiAgentApi';
+
+// Cycling messages for "Committing to SCM..." (one at a time)
+const SCM_COMMIT_MESSAGES = [
+  'Saving everything for you…',
+  'Your code is being stored safely…',
+  'Securing your latest changes…',
+  'Almost done—saving your work…',
+  'Putting the final commit in place…',
+];
 
 interface CodeGenerationScreenProps {
   agentData: any;
@@ -92,6 +101,16 @@ export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGene
   const totalLines = files.reduce((s, f) => s + f.lines, 0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [scmMessageIndex, setScmMessageIndex] = useState(0);
+
+  useEffect(() => {
+    if (!isSubmitting) return;
+    setScmMessageIndex(0);
+    const interval = setInterval(() => {
+      setScmMessageIndex((prev) => (prev + 1) % SCM_COMMIT_MESSAGES.length);
+    }, 2800);
+    return () => clearInterval(interval);
+  }, [isSubmitting]);
 
   const blueprint = agentData?.blueprint ?? agentData?.planningResponse;
   const agentId = blueprint?.agent_id;
@@ -162,6 +181,11 @@ export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGene
           />
         </div>
         <p className="mt-4 text-gray-600 font-medium">Committing to SCM...</p>
+        <div className="mt-6 w-full max-w-xl mx-auto min-h-12 flex items-center justify-center  px-5 py-4 ">
+          <p key={scmMessageIndex} className="text-sm text-slate-600 text-center animate-fade-in">
+            {SCM_COMMIT_MESSAGES[scmMessageIndex]}
+          </p>
+        </div>
       </div>
     );
   }
