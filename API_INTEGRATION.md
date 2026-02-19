@@ -7,7 +7,7 @@ This document describes the API integration architecture for the India Post Inte
 The API layer is built with a **service-oriented architecture** that provides:
 
 - **Gateway-based routing** - Centralized API gateway at `http://192.168.100.212:8000`
-- **AI Agent Builder API** - Dedicated service at `http://20.62.136.115` for intent understanding, planning, code generation, and SCM
+- **AI Agent Builder API** - Dedicated service at `http://20.62.136.115` for intent, planning, code generation, SCM, build, and deploy
 - **Domain-driven services** - Services organized by business domain
 - **Type-safe integration** - Full TypeScript support with custom React hooks
 - **Centralized error handling** - Consistent error management across the platform
@@ -47,15 +47,15 @@ src/api/
 ├── services/                   # Domain-organized API services
 │   ├── core/                  # Core platform services
 │   │   └── dashboard.service.ts
-│   ├── ai-ml/                 # AI/ML services
-│   │   └── agents.service.ts
+│   ├── ai-ml/                 # AI/ML services (agents.service.ts, aiAgentApi.ts: intent, planning, codegen, scm, build, deploy)
+│   │   ├── agents.service.ts
+│   │   └── aiAgentApi.ts
 │   ├── database/              # Database management services
 │   │   └── connections.service.ts
 │   ├── customer-hrms/         # Customer & HRMS services
 │   │   └── complaints.service.ts
 │   ├── credential/            # External integration services
 │   │   └── integrationapi.ts
-│   ├── aiAgentApi.ts          # AI Agent Builder APIs (intent, planning, codegen, scm)
 │   ├── rag/                   # RAG console services
 │   │   └── ragconsoleapi.ts
 │   ├── mlnote/                # ML Notebook services
@@ -192,6 +192,18 @@ await aiAgentApi.scmCommit({
   commit_message: "{agent_id} initial codebase",
   branch_name: "main"
 });
+
+// Build - Trigger build from commit (SCMScreen → Build & Deploy)
+await aiAgentApi.build({ agent_id: "...", commit_hash: "..." });
+
+// Deploy - Deploy app (BuildDeployScreen → Deployment Details)
+await aiAgentApi.deploy({
+  agent_id: "...",
+  app_id: "app-name",
+  app_type: "static",
+  image_name: "...",
+  image_tag: "..."
+});
 ```
 
 **Endpoints:**
@@ -199,6 +211,8 @@ await aiAgentApi.scmCommit({
 - `POST /planning/generate` - Generate architectural blueprint
 - `POST /codegen/generate` - Generate source code and artifacts
 - `POST /scm/commit` - Commit code to version control
+- `POST /build/build` - Trigger build from commit
+- `POST /deployment/deploy` - Deploy app to container
 
 **Context:** `tenant_id` and `user_id` are sourced from `localStorage` or env vars (`VITE_TENANT_ID`, `VITE_USER_ID`).
 

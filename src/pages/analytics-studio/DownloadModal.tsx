@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Download, FileImage, FileSpreadsheet, FileJson, FileText, CheckCircle2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { useState } from 'react';
@@ -102,7 +103,8 @@ function svgToPngBlob(svgString: string, width: number, height: number): Promise
         canvas.toBlob(
           (b) => {
             URL.revokeObjectURL(url);
-            resolve(b ?? new Blob());
+            if (b) resolve(b);
+            else reject(new Error('Canvas export failed (possibly tainted)'));
           },
           'image/png',
           1
@@ -239,7 +241,15 @@ export function DownloadModal({
         return;
       }
 
-      const el = chartContainerRef?.current;
+      // Capture container at click time so we export the correct card (ref can be null if unmounted)
+      const el = chartContainerRef?.current ?? null;
+      if ((selectedFormat === 'png' || selectedFormat === 'svg') && !el && (resultType === 'chart' || resultType === 'kpi')) {
+        toast.error('Chart not available for export. Close and open the download again, or use CSV/Excel.');
+        setIsDownloading(false);
+        onClose();
+        setSelectedFormat(null);
+        return;
+      }
       const chartSvg = el ? getChartSvg(el) : null;
 
       if (selectedFormat === 'svg' && chartSvg) {
@@ -250,6 +260,7 @@ export function DownloadModal({
         return;
       }
       if (selectedFormat === 'svg' && !chartSvg) {
+        toast.error('Could not capture chart for SVG. Ensure the chart is visible and try again, or use CSV/Excel.');
         setIsDownloading(false);
         onClose();
         setSelectedFormat(null);
@@ -275,6 +286,7 @@ export function DownloadModal({
         return;
       }
       if (selectedFormat === 'png') {
+        toast.error('Could not capture chart for PNG. Ensure the chart is visible and try again, or use CSV/Excel.');
         setIsDownloading(false);
         onClose();
         setSelectedFormat(null);
@@ -366,6 +378,7 @@ export function DownloadModal({
           downloadBlob(pdfBlob, `${safeTitle}.pdf`);
           done();
         } else {
+          toast.error('Could not generate PDF. Try again or use CSV/Excel.');
           setIsDownloading(false);
           setDownloadComplete(false);
           onClose();
@@ -375,7 +388,9 @@ export function DownloadModal({
       }
 
       done();
-    } catch {
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Export failed';
+      toast.error(`${msg}. Try CSV/Excel or try again.`);
       done();
     }
   };

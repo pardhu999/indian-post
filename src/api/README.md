@@ -11,7 +11,7 @@ api/
 │   └── constants.ts     # API endpoints and configuration
 ├── services/            # API service files organized by domain
 │   ├── core/           # Core services (dashboard, analytics)
-│   ├── ai-ml/          # AI/ML services
+│   ├── ai-ml/          # AI/ML services (agents.service, aiAgentApi: intent, planning, codegen, scm, build, deploy)
 │   ├── database/       # Database services
 │   ├── mail-logistics/ # Mail & Logistics services
 │   ├── banking-finance/# Banking & Finance services
@@ -163,6 +163,18 @@ const newAgent = await agentsService.create({
 
 // Deploy agent
 const deployed = await agentsService.deploy(newAgent.id);
+```
+
+### Example: AI Agent Builder API (aiAgentApi)
+
+Used by the AI Agent Builder workflow (Intent → Blueprint → Code Gen → SCM → Build & Deploy → Deployment):
+
+```typescript
+import { aiAgentApi } from '@/api/services/ai-ml/aiAgentApi';
+
+// understandIntent, generatePlanning, generateCode, scmCommit, build, deploy
+const buildRes = await aiAgentApi.build({ agent_id, commit_hash });
+const deployRes = await aiAgentApi.deploy({ agent_id, app_id, app_type, image_name, image_tag });
 ```
 
 ## Error Handling
