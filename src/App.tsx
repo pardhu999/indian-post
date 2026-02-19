@@ -22,7 +22,10 @@ import { DocumentGenerator } from './pages/ai-ml/DocumentGenerator';
 import { FraudDetection } from './pages/ai-ml/FraudDetection';
 import { AppBuilder } from './pages/ai-ml/AppBuilder';
 
-// AI Redesign Pages
+//analytics pages
+
+
+// ai-agent-builder Pages
 import { BlueprintPlanningScreen } from './pages/ai-agent-builder/BlueprintPlanningScreen';
 import { BuildDeployScreen } from './pages/ai-agent-builder/BuildDeployScreen';
 import { CodeGenerationScreen } from './pages/ai-agent-builder/CodeGenerationScreen';
@@ -167,9 +170,14 @@ function NavigationWrapper({ children }: { children: (navigate: (page: string, p
   const handleNavigate = (page: string, params?: any) => {
     // Define pages that should show loading screen with their specific loaders
     const loadingPages = ['mlnotebook', 'agents', 'database'];
-    
-    // Build URL with params
+
+    // Analytics backend requires session_id in query - use from URL/params or backend response format
     let url = `/${page}`;
+    if (page === 'analytics') {
+      const fromUrl = new URLSearchParams(location.search).get('session_id');
+      const sid = params?.session_id ?? fromUrl ?? 'pg_sess';
+      params = { ...params, session_id: sid };
+    }
     if (params) {
       const searchParams = new URLSearchParams();
       Object.entries(params).forEach(([key, value]) => {
@@ -300,6 +308,7 @@ function DbManagerRoute() {
               dbTypeId={searchParams.get('dbTypeId') || undefined}
               host={searchParams.get('host') || undefined}
               port={searchParams.get('port') || undefined}
+              session_id={searchParams.get('session_id') || undefined}
             />
           </PageWrapper>
         </MainLayout>
@@ -322,6 +331,7 @@ function TableViewerRoute() {
               connectionName={searchParams.get('connectionName') || undefined}
               dbType={searchParams.get('dbType') || undefined}
               tableName={searchParams.get('tableName') || undefined}
+              session_id={searchParams.get('session_id') || undefined}
             />
           </PageWrapper>
         </MainLayout>

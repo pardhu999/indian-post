@@ -18,8 +18,8 @@ export { complaintsService } from './customer-hrms/complaints.service';
 // ML Notebook API
 export { mlNotebookApi } from './mlnote/mlnotebookapi';
 
-// Analytics API
-export { analyticsApi } from './analyticsapi';
+// Quick Insights API (analytics)
+export { quickInsightsApi } from '../analytics/quickInsightsApi';
 
 // Integration API
 export { integrationApi } from './credential/integrationapi';

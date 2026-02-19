@@ -29,6 +29,13 @@ The India Post Intelligent Platform (IP²) is a unified web application that con
 - **SCM Commit**: Commit to version control (`aiAgentApi.scmCommit`)
 - Screens: IntentUnderstandingScreen, BlueprintPlanningScreen, CodeGenerationScreen, SCMScreen (see `src/api/services/ai-ml/aiAgentApi.ts`)
 
+### 🧪 **ML Notebook**
+- Integrated notebook environment for experiments
+- Code, markdown, and output cells
+- Dataset upload and preview
+- Inline charts and visualizations
+- Model training and evaluation workspace
+
 ### 🗄️ **Database Connections Hub**
 - Centralized database management
 - Real-time health monitoring
@@ -184,15 +191,16 @@ The application uses a sidebar navigation system. Click on any menu item to navi
 
 1. **Home Dashboard** - Overview of all operations
 2. **AI Agent Studio** - Build and deploy AI agents
-3. **Database Hub** - Manage data connections
-4. **Complaints** - Monitor and resolve complaints
-5. **Analytics** - Generate insights from data
-6. **Documents** - Create official documents
-7. **RAG Console** - Conversational knowledge search
-8. **Fraud Detection** - Monitor anomalies
-9. **App Builder** - Create internal tools
-10. **Governance** - Manage access and permissions
-11. **Settings** - Configure preferences
+3. **ML Notebook** - Experiment with models and data
+4. **Database Hub** - Manage data connections
+5. **Complaints** - Monitor and resolve complaints
+6. **Analytics** - Generate insights from data
+7. **Documents** - Create official documents
+8. **RAG Console** - Conversational knowledge search
+9. **Fraud Detection** - Monitor anomalies
+10. **App Builder** - Create internal tools
+11. **Governance** - Manage access and permissions
+12. **Settings** - Configure preferences
 
 ## Key Features
 
