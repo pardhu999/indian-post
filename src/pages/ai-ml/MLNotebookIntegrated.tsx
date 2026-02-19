@@ -40,12 +40,13 @@ export function MLNotebookIntegrated() {
   const [kernelStatus, setKernelStatus] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [notebookName] = useState('');
-  const [isEditingTitle, setIsEditingTitle] = useState(false);
-  const [editingTitle, setEditingTitle] = useState('');
-  const titleInputRef = useRef<HTMLInputElement | null>(null);
   const [editingNotebookId, setEditingNotebookId] = useState<number | string | null>(null);
   const [editingNotebookTitle, setEditingNotebookTitle] = useState('');
   const notebookTitleInputRefs = useRef<Map<number | string, HTMLInputElement>>(new Map());
+  const hasRestoredNotebook = useRef(false);
+  const lastOpenedNotebookRef = useRef<string | null>(null);
+
+  const LAST_NOTEBOOK_STORAGE_KEY = 'ml-notebook:last-opened-session-id';
 
   const sanitizeNotebookTitleInput = (value: string) => value.replace(/[^A-Za-z ]/g, '');
 
@@ -174,6 +175,37 @@ export function MLNotebookIntegrated() {
 
     void fetchNotebooks();
   }, []);
+
+  // Restore last opened notebook on mount once notebooks list is available
+  useEffect(() => {
+    if (hasRestoredNotebook.current) {
+      return;
+    }
+
+    if (loading) {
+      return;
+    }
+
+    if (!notebooks || notebooks.length === 0) {
+      return;
+    }
+
+    const lastNotebookId = localStorage.getItem(LAST_NOTEBOOK_STORAGE_KEY);
+    if (!lastNotebookId) {
+      hasRestoredNotebook.current = true;
+      return;
+    }
+
+    const match = notebooks.find((n) => n.session_id === lastNotebookId);
+    if (!match) {
+      localStorage.removeItem(LAST_NOTEBOOK_STORAGE_KEY);
+      hasRestoredNotebook.current = true;
+      return;
+    }
+
+    hasRestoredNotebook.current = true;
+    void loadNotebookBySessionId(match.session_id as string, match);
+  }, [notebooks, loading]);
 
 
   /**
@@ -932,16 +964,6 @@ export function MLNotebookIntegrated() {
     }
   };
 
-  const handleEditTitle = () => {
-    const currentTitle = notebooks[0]?.title || 'Notebook';
-    setEditingTitle(currentTitle);
-    setIsEditingTitle(true);
-    setTimeout(() => {
-      titleInputRef.current?.focus();
-      titleInputRef.current?.select();
-    }, 0);
-  };
-
   const handleUpdateKernel = async () => {
     const trimmedUrl = kernelServerUrl.trim();
     if (!trimmedUrl) {
@@ -969,59 +991,6 @@ export function MLNotebookIntegrated() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleSaveTitle = async () => {
-    if (!editingTitle.trim()) {
-      setIsEditingTitle(false);
-      return;
-    }
-
-    const title = editingTitle.trim();
-    const currentNotebook = notebooks[0];
-    const sessionId = currentNotebook?.session_id || currentSessionId;
-
-    if (!sessionId) {
-      setIsEditingTitle(false);
-      return;
-    }
-
-    try {
-      setLoading(true);
-
-      const response = await mlNotebookApi.session({
-        action: 'update_notebook_title',
-        data: {
-          session_id: sessionId,
-          title: title,
-        },
-      });
-
-      if (response.success) {
-        setNotebooks((prev) =>
-          prev.map((n) =>
-            n.session_id === sessionId
-              ? {
-                  ...n,
-                  title: response.title || title,
-                  updated_at: response.updated_at || new Date().toISOString(),
-                }
-              : n,
-          ),
-        );
-      }
-
-      setIsEditingTitle(false);
-    } catch (err: any) {
-      setIsEditingTitle(false);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleCancelEditTitle = () => {
-    setIsEditingTitle(false);
-    setEditingTitle('');
   };
 
   const handleStartEditNotebook = (notebook: NotebookItem, e: React.MouseEvent) => {
@@ -1162,8 +1131,12 @@ export function MLNotebookIntegrated() {
     }
   };
 
-  const handleLoadNotebook = async (notebook: NotebookItem) => {
-    if (!notebook.session_id) {
+  const loadNotebookBySessionId = async (sessionId: string, notebook?: NotebookItem) => {
+    if (!sessionId) {
+      return;
+    }
+
+    if (lastOpenedNotebookRef.current === sessionId) {
       return;
     }
 
@@ -1171,7 +1144,7 @@ export function MLNotebookIntegrated() {
       setLoading(true);
 
       // Use GET notebook API to fetch all notebook data
-      const response = await mlNotebookApi.getNotebook(notebook.session_id);
+      const response = await mlNotebookApi.getNotebook(sessionId);
 
       // Ensure response is treated as an object (not array)
       const responseObj = Array.isArray(response) ? {} : response;
@@ -1227,16 +1200,36 @@ export function MLNotebookIntegrated() {
       }
 
       // Update notebook with API data
-      const updatedNotebook: NotebookItem = {
-        ...notebook,
-        title: (responseObj && typeof responseObj === 'object' && 'title' in responseObj ? responseObj.title : null) || notebook.title,
-        created_at: (responseObj && typeof responseObj === 'object' && 'created_at' in responseObj ? responseObj.created_at : null) || notebook.created_at,
-        updated_at: (responseObj && typeof responseObj === 'object' && 'updated_at' in responseObj ? responseObj.updated_at : null) || notebook.updated_at,
-      };
+      const matchingNotebook = notebook || notebooks.find((n) => n.session_id === sessionId);
+      const updatedNotebook: NotebookItem = matchingNotebook
+        ? {
+            ...matchingNotebook,
+            title:
+              (responseObj && typeof responseObj === 'object' && 'title' in responseObj ? responseObj.title : null) ||
+              matchingNotebook.title,
+            created_at:
+              (responseObj && typeof responseObj === 'object' && 'created_at' in responseObj ? responseObj.created_at : null) ||
+              matchingNotebook.created_at,
+            updated_at:
+              (responseObj && typeof responseObj === 'object' && 'updated_at' in responseObj ? responseObj.updated_at : null) ||
+              matchingNotebook.updated_at,
+          }
+        : {
+            id: Date.now(),
+            session_id: sessionId,
+            title:
+              (responseObj && typeof responseObj === 'object' && 'title' in responseObj ? responseObj.title : null) || 'Notebook',
+            created_at:
+              (responseObj && typeof responseObj === 'object' && 'created_at' in responseObj ? responseObj.created_at : null) ||
+              new Date().toISOString(),
+            updated_at:
+              (responseObj && typeof responseObj === 'object' && 'updated_at' in responseObj ? responseObj.updated_at : null) ||
+              new Date().toISOString(),
+          };
 
       // Store notebook metadata from API
       setNotebookMetadata({
-        session_id: (responseObj && typeof responseObj === 'object' && 'session_id' in responseObj ? responseObj.session_id : null) || notebook.session_id,
+        session_id: (responseObj && typeof responseObj === 'object' && 'session_id' in responseObj ? responseObj.session_id : null) || sessionId,
         title: (responseObj && typeof responseObj === 'object' && 'title' in responseObj ? responseObj.title : null),
         created_at: (responseObj && typeof responseObj === 'object' && 'created_at' in responseObj ? responseObj.created_at : null),
         updated_at: (responseObj && typeof responseObj === 'object' && 'updated_at' in responseObj ? responseObj.updated_at : null),
@@ -1245,19 +1238,21 @@ export function MLNotebookIntegrated() {
         files_count: (responseObj && typeof responseObj === 'object' && 'files' in responseObj && Array.isArray(responseObj.files) ? responseObj.files.length : 0),
       });
 
-      setCurrentSessionId(notebook.session_id);
+      setCurrentSessionId(sessionId);
+      lastOpenedNotebookRef.current = sessionId;
+      localStorage.setItem(LAST_NOTEBOOK_STORAGE_KEY, sessionId);
 
       // Ensure the selected notebook is at the top of the list with updated data
       setNotebooks((prev) => {
         return [
           updatedNotebook,
-          ...prev.filter((n) => n.id !== notebook.id),
+          ...prev.filter((n) => n.session_id !== sessionId),
         ];
       });
     } catch (error) {
       // Fallback: try POST notebook API with get_cells action
       try {
-        const fallbackResponse = await mlNotebookApi.notebook(notebook.session_id, {
+        const fallbackResponse = await mlNotebookApi.notebook(sessionId, {
           action: 'get_cells',
           data: {},
         });
@@ -1294,16 +1289,30 @@ export function MLNotebookIntegrated() {
         // Also set metadata if available
         if (mappedCells.length > 0) {
           setNotebookMetadata({
-            session_id: notebook.session_id,
+            session_id: sessionId,
             cells_count: mappedCells.length,
           });
         }
+
+        setCurrentSessionId(sessionId);
+        lastOpenedNotebookRef.current = sessionId;
+        localStorage.setItem(LAST_NOTEBOOK_STORAGE_KEY, sessionId);
       } catch (fallbackError) {
         setCells([]);
+        setCurrentSessionId(null);
+        localStorage.removeItem(LAST_NOTEBOOK_STORAGE_KEY);
       }
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleLoadNotebook = async (notebook: NotebookItem) => {
+    if (!notebook.session_id) {
+      return;
+    }
+
+    await loadNotebookBySessionId(notebook.session_id, notebook);
   };
 
   // Load data from API when tabs are opened - only fetch data for the active tab
@@ -1421,7 +1430,17 @@ export function MLNotebookIntegrated() {
                 notebooks.map((notebook: NotebookItem) => (
                   <div
                     key={notebook.id}
-                    className={`bg-[#1a2840]/50 border rounded-lg p-3 hover:border-[#C21807]/30 transition-colors ${
+                    onClick={() => handleLoadNotebook(notebook)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleLoadNotebook(notebook);
+                      }
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Open notebook ${notebook.title || notebook.id}`}
+                    className={`bg-[#1a2840]/50 border rounded-lg p-3 hover:border-[#C21807]/30 hover:bg-[#1a2840]/70 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C21807]/60 ${
                       currentSessionId === notebook.session_id
                         ? 'border-[#C21807]/50 bg-[#1a2840]/70'
                         : 'border-[#2a3441]'
@@ -1479,10 +1498,9 @@ export function MLNotebookIntegrated() {
                             </div>
                           ) : (
                             <>
-                              <span 
-                                className="text-sm text-gray-300 font-medium truncate cursor-pointer hover:text-white transition-colors"
-                                onClick={() => handleLoadNotebook(notebook)}
-                                title="Click to load notebook"
+                              <span
+                                className="text-sm text-gray-300 font-medium truncate hover:text-white transition-colors"
+                                title="Click anywhere to open"
                               >
                                 {notebook.title || `Notebook ${notebook.id}`}
                               </span>
@@ -1530,6 +1548,9 @@ export function MLNotebookIntegrated() {
                       </div>
                     </div>
                     <div className="flex flex-col gap-1 text-xs text-gray-500">
+                      <span className="text-[10px] text-gray-400">
+                        Click anywhere on this card to open the notebook
+                      </span>
                       {/* Show API data if available */}
                       {(notebook.cells_count !== undefined || notebook.files_count !== undefined) && (
                         <div className="flex items-center gap-2 mb-1">
@@ -1685,54 +1706,32 @@ export function MLNotebookIntegrated() {
               onChange={handleFileChange}
             />
             <FileCode className="w-5 h-5 text-[#F5C518]" />
-            {isEditingTitle ? (
-              <Input
-                ref={titleInputRef}
-                value={editingTitle}
-                onChange={(e) => setEditingTitle(e.target.value)}
-                onBlur={handleSaveTitle}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    handleSaveTitle();
-                  } else if (e.key === 'Escape') {
-                    handleCancelEditTitle();
-                  }
-                }}
-                className="h-8 w-48 bg-[#1a2840] border-[#2a3441] text-gray-300 text-sm"
-                autoFocus
-              />
-            ) : (
-              <div className="flex flex-col">
-                <div className="flex items-center gap-2">
-                  <span
-                    className="text-gray-300 font-medium px-2 py-1 cursor-pointer hover:text-white transition-colors"
-                    onClick={handleEditTitle}
-                    title="Click to edit title"
-                  >
-                    {notebooks[0]?.title || 'Notebook'}
-                  </span>
-                  {notebookMetadata && (
-                    <div className="flex items-center gap-2">
-                      {notebookMetadata.cells_count !== undefined && (
-                        <span className="text-xs text-gray-500">
-                          {notebookMetadata.cells_count} cells
-                        </span>
-                      )}
-                      {notebookMetadata.files_count !== undefined && notebookMetadata.files_count > 0 && (
-                        <span className="text-xs text-gray-500">
-                          {notebookMetadata.files_count} files
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-                {currentSessionId && (
-                  <span className="text-xs text-gray-500 px-2 font-mono">
-                    Session: {currentSessionId.substring(0, 8)}...
-                  </span>
+            <div className="flex flex-col">
+              <div className="flex items-center gap-2">
+                <span className="text-gray-300 font-medium px-2 py-1">
+                  {notebooks[0]?.title || 'Notebook'}
+                </span>
+                {notebookMetadata && (
+                  <div className="flex items-center gap-2">
+                    {notebookMetadata.cells_count !== undefined && (
+                      <span className="text-xs text-gray-500">
+                        {notebookMetadata.cells_count} cells
+                      </span>
+                    )}
+                    {notebookMetadata.files_count !== undefined && notebookMetadata.files_count > 0 && (
+                      <span className="text-xs text-gray-500">
+                        {notebookMetadata.files_count} files
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
+              {currentSessionId && (
+                <span className="text-xs text-gray-500 px-2 font-mono">
+                  Session: {currentSessionId.substring(0, 8)}...
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center gap-3">
