@@ -1,3 +1,5 @@
+import { useState, useEffect } from 'react';
+import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
@@ -17,9 +19,35 @@ interface DeploymentDetailsScreenProps {
   agentData: any;
 }
 
+const URL_LOADING_DURATION_SEC = 30;
+
 export function DeploymentDetailsScreen({ agentData }: DeploymentDetailsScreenProps) {
   const deployResponse = agentData?.deployResponse;
   const deploymentStatus = agentData?.deploymentStatus;
+  const [urlToOpen, setUrlToOpen] = useState<string | null>(null);
+  const [urlCountdown, setUrlCountdown] = useState(0);
+
+  useEffect(() => {
+    if (!urlToOpen) return;
+    setUrlCountdown(URL_LOADING_DURATION_SEC);
+    const timer = setTimeout(() => {
+      window.open(urlToOpen, '_blank', 'noopener,noreferrer');
+      setUrlToOpen(null);
+    }, URL_LOADING_DURATION_SEC * 1000);
+    const interval = setInterval(() => {
+      setUrlCountdown((c) => (c <= 1 ? 0 : c - 1));
+    }, 1000);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
+  }, [urlToOpen]);
+
+  const handlePublicUrlClick = (e: React.MouseEvent, url: string) => {
+    e.preventDefault();
+    setUrlCountdown(URL_LOADING_DURATION_SEC);
+    setUrlToOpen(url);
+  };
 
   const handleViewObservability = () => {
     window.open('/observability-dashboard', '_blank');
@@ -35,6 +63,24 @@ export function DeploymentDetailsScreen({ agentData }: DeploymentDetailsScreenPr
 
   const resourceConfig = deployResponse?.resource_configuration;
   const deploymentMetadata = deployResponse?.deployment_metadata;
+
+  // Full-screen 30s loading overlay when Public URL is clicked
+  if (urlToOpen) {
+    return (
+      <div className="h-full flex flex-col items-center justify-center bg-white overflow-hidden min-h-[85vh] p-4">
+        <div className="w-[400px] h-[400px] flex items-center justify-center">
+          <DotLottieReact
+            src="https://lottie.host/8ce825ac-859f-4731-a0a4-219b6f9c6220/zM0A9jp4Ww.lottie"
+            loop
+            autoplay
+            className="w-full h-full"
+          />
+        </div>
+        <p className="mt-4 text-gray-600 font-medium">Opening your app...</p>
+        <p className="mt-2 text-gray-500 text-sm">Opening in {urlCountdown} seconds</p>
+      </div>
+    );
+  }
 
   if (!deployResponse && !deploymentStatus) {
     return (
@@ -116,7 +162,8 @@ export function DeploymentDetailsScreen({ agentData }: DeploymentDetailsScreenPr
                   href={displayUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[#3B82F6] font-mono text-sm hover:underline flex items-center gap-2 group break-all"
+                  onClick={(e) => handlePublicUrlClick(e, displayUrl)}
+                  className="text-[#3B82F6] font-mono text-sm hover:underline flex items-center gap-2 group break-all cursor-pointer"
                 >
                   {displayUrl}
                   <ExternalLink className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />

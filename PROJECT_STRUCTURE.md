@@ -25,7 +25,7 @@ india-post/
 │   │   │   │   └── integrationapi.ts
 │   │   │   ├── ai-ml/            # AI/ML services
 │   │   │   │   ├── agents.service.ts
-│   │   │   │   └── aiAgentApi.ts # AI Agent Builder APIs (intent, planning, codegen, scm)
+│   │   │   │   └── aiAgentApi.ts  # AI Agent Builder (intent, planning, codegen, scm, build, deploy)
 │   │   │   ├── rag/              # RAG console integration APIs
 │   │   │   │   └── ragconsoleapi.ts
 │   │   │   ├── mlnote/           # ML Notebook APIs
@@ -126,15 +126,15 @@ india-post/
 │   │   │   ├── MLNotebookIntegrated.tsx
 │   │   │   ├── PYXAgentBuilder.tsx
 │   │   │   └── RAGConsole.tsx
-│   │   ├── ai-agent-builder/     # AI Agent Builder workflow
+│   │   ├── ai-agent-builder/     # AI Agent Builder workflow (Intent → Blueprint → Code → SCM → Build & Deploy → Deployment)
 │   │   │   ├── AgentBuilderFlow.tsx
-│   │   │   ├── AIAgentsRedesign.tsx      # Main orchestrator
+│   │   │   ├── AIAgentsRedesign.tsx      # Main orchestrator; forward-only step navigation after prompt
 │   │   │   ├── IntentUnderstandingScreen.tsx
 │   │   │   ├── BlueprintPlanningScreen.tsx
 │   │   │   ├── CodeGenerationScreen.tsx
 │   │   │   ├── SCMScreen.tsx
-│   │   │   ├── BuildDeployScreen.tsx
-│   │   │   ├── DeploymentDetailsScreen.tsx
+│   │   │   ├── BuildDeployScreen.tsx     # Build logs copy, hyphenated app name, Lottie on View Deployment
+│   │   │   ├── DeploymentDetailsScreen.tsx  # Public URL 30s loading then open in new tab
 │   │   │   ├── ObservabilityScreen.tsx
 │   │   │   └── InteractiveModeDialog.tsx
 │   │   ├── auth/                 # Authentication pages

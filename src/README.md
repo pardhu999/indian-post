@@ -23,11 +23,16 @@ The India Post Intelligent Platform (IP²) is a unified web application that con
 - Performance monitoring
 
 ### 🤖 **AI Agent Builder** (PYX / end-to-end pipeline)
-- **Intent Understanding**: Natural language → requirements, suggested data sources (`aiAgentApi.understandIntent`, `generatePlanning`)
-- **Blueprint Planning**: Architecture and dependencies → code generation request
-- **Code Generation**: Generated source, config, deployment artifacts (`aiAgentApi.generateCode`)
-- **SCM Commit**: Commit to version control (`aiAgentApi.scmCommit`)
-- Screens: IntentUnderstandingScreen, BlueprintPlanningScreen, CodeGenerationScreen, SCMScreen (see `src/api/services/ai-ml/aiAgentApi.ts`)
+End-to-end flow: Intent → Blueprint → Code Gen → SCM → Build & Deploy → Deployment Details. Uses `src/api/services/ai-ml/aiAgentApi.ts`.
+
+- **Intent Understanding**: Natural language → requirements, suggested data sources (`understandIntent`, `generatePlanning`)
+- **Blueprint Planning**: Architecture and dependencies; Lottie + cycling messages while generating blueprint/code
+- **Code Generation**: Generated source, config, deployment artifacts (`generateCode`); Lottie + cycling messages on "Committing to SCM..."
+- **SCM Operations**: Commit to version control (`scmCommit`); Lottie + cycling messages on "Proceed to Build & Deploy"
+- **Build & Deploy**: Name agent (hyphenated format e.g. `app-name`), view build logs (Copy button; selection/copy disabled in log area), trigger deploy; Lottie + cycling messages on "View Deployment Details"
+- **Deployment Details**: Status, Public URL (click opens after 30s loading animation + countdown), deployment metadata, observability link
+
+**Screens:** IntentUnderstandingScreen, BlueprintPlanningScreen, CodeGenerationScreen, SCMScreen, BuildDeployScreen, DeploymentDetailsScreen. **Step navigation:** Forward-only after submitting the prompt (no Back button on Blueprint/Code Gen; sidebar only allows current step; cannot go back to previous steps).
 
 ### 🧪 **ML Notebook**
 - Integrated notebook environment for experiments
@@ -224,6 +229,14 @@ The application uses a sidebar navigation system. Click on any menu item to navi
 - Modular code structure
 - Reusable utilities
 - Clean, maintainable code
+
+## Recent updates (AI Agent Builder)
+
+- **Loading overlays**: Lottie animations on Code Gen (Committing to SCM), SCM (Proceed to Build & Deploy), Build & Deploy (View Deployment Details), with cycling status messages.
+- **Build Logs**: Single "Copy" button copies full log; text selection and context-menu copy disabled in the log area.
+- **App/Agent name**: Helper text and placeholder state hyphenated format (e.g. `customer-support-agent`); `slugifyAppId` converts input to `app_id` for deployment.
+- **Public URL**: Clicking the deployment Public URL shows a 30-second Lottie loading screen with countdown, then opens the URL in a new tab.
+- **Step navigation**: After submitting the prompt (Intent), user cannot go back: no Back button on Blueprint/Code Gen screens; sidebar allows only the current (active) step to be clicked; completed steps are not navigable.
 
 ## Development
 

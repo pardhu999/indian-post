@@ -153,7 +153,9 @@ Multi-step flow: **Mode selection** → **Data source** → **Table selection** 
 
 ### AI Agent Builder
 
-- **ai-agent-builder/** – Intent → Blueprint → Code Gen → SCM; uses `src/api/services/ai-ml/aiAgentApi.ts` and gateway/service registry where configured.
+- **ai-agent-builder/** – Full pipeline: Intent → Blueprint → Code Gen → SCM → Build & Deploy → Deployment Details. Uses `src/api/services/ai-ml/aiAgentApi.ts` (understandIntent, generatePlanning, generateCode, scmCommit, build, deploy) and gateway/service registry where configured.
+- **Screens**: IntentUnderstandingScreen, BlueprintPlanningScreen, CodeGenerationScreen, SCMScreen, BuildDeployScreen, DeploymentDetailsScreen (orchestrator: AIAgentsRedesign.tsx).
+- **UX**: Lottie loading overlays with cycling messages on commit/build/deploy actions; build logs have a single Copy button (selection/copy disabled in log area); app name uses hyphenated format (e.g. `app-name`); Public URL click shows 30s loading then opens in new tab; step navigation is forward-only after the prompt (no Back on Blueprint/Code Gen, sidebar only current step clickable).
 
 ---
 

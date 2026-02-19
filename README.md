@@ -80,7 +80,7 @@ src/
 │   ├── core/               # Dashboard, Analytics, Settings, Integrations
 │   ├── analytics-studio/   # Analytics Studio (mode → data source → tables → studio → pinned)
 │   ├── ai-ml/              # PYX Agent, ML Notebook, RAG, Document Gen, Fraud, App Builder
-│   ├── ai-agent-builder/   # Agent builder workflow (Intent → Blueprint → Code → SCM)
+│   ├── ai-agent-builder/   # Agent builder (Intent → Blueprint → Code → SCM → Build & Deploy → Deployment)
 │   ├── auth/               # Login
 │   ├── database/           # DatabaseHub, TableViewer, DatabaseManagement
 │   ├── mail-logistics/     # Mail sorting, Fleet, Last mile, Route optimization
@@ -111,7 +111,7 @@ src/
 
 ### AI/ML
 
-- **AI Agent Builder** – Intent → Blueprint → Code Generation → SCM
+- **AI Agent Builder** – Intent → Blueprint → Code Gen → SCM → Build & Deploy → Deployment Details; Lottie loading overlays, cycling messages, build logs copy, hyphenated app name, Public URL 30s loading; forward-only step navigation after prompt (see [src/README.md](src/README.md)).
 - **ML Notebook** – Integrated development environment
 - **RAG Console** – Conversational knowledge search
 - **Document Generator**, **Fraud Detection**, **App Builder**

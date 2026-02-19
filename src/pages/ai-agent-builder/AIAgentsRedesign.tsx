@@ -133,9 +133,9 @@ export default function AIAgentsRedesign() {
       case 'intent':
         return <IntentUnderstandingScreen onComplete={(data: any) => handleStepComplete('intent', data)} onBack={currentStep > 0 ? handleGoBack : undefined} />;
       case 'blueprint':
-        return <BlueprintPlanningScreen agentData={agentData} onComplete={(data: any) => handleStepComplete('blueprint', data)} onBack={handleGoBack} />;
+        return <BlueprintPlanningScreen agentData={agentData} onComplete={(data: any) => handleStepComplete('blueprint', data)} onBack={undefined} />;
       case 'codegen':
-        return <CodeGenerationScreen agentData={agentData} onComplete={(data: any) => handleStepComplete('codegen', data)} onBack={handleGoBack} />;
+        return <CodeGenerationScreen agentData={agentData} onComplete={(data: any) => handleStepComplete('codegen', data)} onBack={undefined} />;
       case 'scm':
         return <SCMScreen agentData={agentData} onComplete={(data: any) => handleStepComplete('scm', data)} />;
       case 'build':
@@ -218,10 +218,10 @@ export default function AIAgentsRedesign() {
                     <div className="absolute left-8 top-12 bottom-0 w-0.5 bg-gradient-to-b from-green-500 to-emerald-500 z-0" />
                   )}
 
-                  {/* Step Item: only allow going to current or completed steps; never jump to a pending (future) step */}
+                  {/* Step Item: only allow clicking current (active) step; no back — cannot go to completed or pending steps */}
                   <div 
                     onClick={() => {
-                      const canGoToStep = step.status === 'active' || step.status === 'completed';
+                      const canGoToStep = step.status === 'active';
                       if (!canGoToStep) return;
                       setCurrentStep(index);
                       setSteps(prevSteps => prevSteps.map((s, i) => ({
@@ -230,7 +230,7 @@ export default function AIAgentsRedesign() {
                       })));
                     }}
                     className={`relative flex items-start gap-4 p-4 rounded-xl transition-all ${
-                      step.status === 'pending' ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'
+                      step.status === 'active' ? 'cursor-pointer' : 'cursor-not-allowed opacity-90'
                     } ${
                       isActive 
                         ? 'bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 shadow-md shadow-blue-500/10' 
