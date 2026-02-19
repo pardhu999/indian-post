@@ -40,6 +40,23 @@ Integrated the full AI Agent Builder pipeline with backend APIs at `http://20.62
 
 `tenant_id` and `user_id` are sourced from `localStorage` or environment variables (`VITE_TENANT_ID`, `VITE_USER_ID`) via `getIntentRequestContext()`.
 
+### Build & Deploy APIs (aiAgentApi)
+
+| Method   | Endpoint             | Purpose                                      |
+|----------|----------------------|----------------------------------------------|
+| `build`  | POST `/build/build`  | Trigger build from commit (agent_id, commit_hash) |
+| `deploy` | POST `/deployment/deploy` | Deploy app (agent_id, app_id, app_type, image_name, image_tag) |
+
+- **SCMScreen** calls `build` on "Proceed to Build & Deploy"; **BuildDeployScreen** calls `deploy` on "View Deployment Details". Build response includes `build_logs`, `build_metadata`, `image_name`, `image_tag`; deploy response includes deployment status and `application_url` / `public_url`.
+
+### AI Agent Builder – UI / Frontend (Recent)
+
+- **Loading overlays**: Lottie animations with cycling status messages on Code Gen (Committing to SCM), SCM (Proceed to Build & Deploy), Build & Deploy (View Deployment Details).
+- **Build Logs**: Copy button copies full log; selection and context-menu copy disabled in log area.
+- **App/Agent name**: Hyphenated format (e.g. `app-name`) indicated in UI; `slugifyAppId` used for deployment `app_id`.
+- **Deployment Details**: Clicking Public URL shows 30s Lottie loading + countdown, then opens URL in new tab.
+- **Step navigation**: Forward-only after prompt—no Back on Blueprint/Code Gen; sidebar allows only current (active) step; completed steps not clickable.
+
 ---
 
 ## Analytics API (Previous Update)
