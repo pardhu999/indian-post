@@ -166,6 +166,7 @@ interface BlueprintPlanningScreenProps {
   agentData: any;
   onComplete: (data: any) => void;
   onBack?: () => void;
+  onProceedingToNext?: () => void;
 }
 
 function formatKey(key: string): string {
@@ -243,7 +244,7 @@ function renderValue(value: unknown): ReactNode {
   return str ? <p className="text-gray-700 text-sm">{str}</p> : null;
 }
 
-export function BlueprintPlanningScreen({ agentData, onComplete, onBack }: BlueprintPlanningScreenProps) {
+export function BlueprintPlanningScreen({ agentData, onComplete, onBack, onProceedingToNext }: BlueprintPlanningScreenProps) {
   const blueprint = agentData?.planningResponse || null;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showBlueprintLottie, setShowBlueprintLottie] = useState(false);
@@ -265,6 +266,7 @@ export function BlueprintPlanningScreen({ agentData, onComplete, onBack }: Bluep
     setIsSubmitting(true);
     setCodeGenMessageIndex(0);
     setShowBlueprintLottie(true);
+    onProceedingToNext?.();
     try {
       const codegenResponse = await aiAgentApi.generateCode({
         agent_id: blueprint.agent_id,

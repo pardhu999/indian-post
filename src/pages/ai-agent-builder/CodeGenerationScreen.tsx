@@ -1,25 +1,16 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import { FileCode2, ChevronRight, CheckCircle2, Eye, ChevronLeft, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { DotLottieReact } from '@lottiefiles/dotlottie-react';
 import { aiAgentApi, type CodeGenerateResponse } from '../../api/services/ai-ml/aiAgentApi';
-
-// Cycling messages for "Committing to SCM..." (one at a time)
-const SCM_COMMIT_MESSAGES = [
-  'Saving everything for you…',
-  'Your code is being stored safely…',
-  'Securing your latest changes…',
-  'Almost done—saving your work…',
-  'Putting the final commit in place…',
-];
 
 interface CodeGenerationScreenProps {
   agentData: any;
   onComplete: (data: any) => void;
   onBack?: () => void;
+  onProceedingToNext?: () => void;
 }
 
 interface ApiFile {
@@ -91,7 +82,7 @@ function buildFilesFromResponse(codegenResponse: any): CodeFile[] {
   return files;
 }
 
-export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGenerationScreenProps) {
+export function CodeGenerationScreen({ agentData, onComplete, onBack, onProceedingToNext }: CodeGenerationScreenProps) {
   const codegenFromParent = agentData?.codegenResponse;
   const [localCodegenResponse, setLocalCodegenResponse] = useState<CodeGenerateResponse | null>(null);
   const codegenResponse = codegenFromParent ?? localCodegenResponse;
@@ -101,16 +92,6 @@ export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGene
   const totalLines = files.reduce((s, f) => s + f.lines, 0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [scmMessageIndex, setScmMessageIndex] = useState(0);
-
-  useEffect(() => {
-    if (!isSubmitting) return;
-    setScmMessageIndex(0);
-    const interval = setInterval(() => {
-      setScmMessageIndex((prev) => (prev + 1) % SCM_COMMIT_MESSAGES.length);
-    }, 2800);
-    return () => clearInterval(interval);
-  }, [isSubmitting]);
 
   const blueprint = agentData?.blueprint ?? agentData?.planningResponse;
   const agentId = blueprint?.agent_id;
@@ -145,18 +126,14 @@ export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGene
       return;
     }
     setIsSubmitting(true);
-    const minAnimationMs = 5000;
-    const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    onProceedingToNext?.();
     try {
-      const [scmResponse] = await Promise.all([
-        aiAgentApi.scmCommit({
-          generation_id: generationId,
-          agent_id: genAgentId,
-          commit_message: `${agentId} initial codebase`,
-          branch_name: 'main',
-        }),
-        delay(minAnimationMs),
-      ]);
+      const scmResponse = await aiAgentApi.scmCommit({
+        generation_id: generationId,
+        agent_id: genAgentId,
+        commit_message: `${agentId} initial codebase`,
+        branch_name: 'main',
+      });
       toast.success('Code committed to SCM successfully');
       onComplete({ codeFiles: files, scmResponse });
     } catch (error) {
@@ -167,28 +144,6 @@ export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGene
       setIsSubmitting(false);
     }
   };
-
-  // Lottie overlay when "Commit to SCM" is clicked — show until API response
-  if (isSubmitting) {
-    return (
-      <div className="h-full flex flex-col items-center justify-center bg-white overflow-hidden min-h-[85vh] p-4">
-        <div className="w-[500px] h-[500px] flex items-center justify-center">
-          <DotLottieReact
-            src="https://lottie.host/4e0713f1-2218-483f-a4bb-d5836b895c97/tqUrHsP5K3.lottie"
-            loop
-            autoplay
-            className="w-full h-full"
-          />
-        </div>
-        <p className="mt-4 text-gray-600 font-medium">Committing to SCM...</p>
-        <div className="mt-6 w-full max-w-xl mx-auto min-h-12 flex items-center justify-center  px-5 py-4 ">
-          <p key={scmMessageIndex} className="text-sm text-slate-600 text-center animate-fade-in">
-            {SCM_COMMIT_MESSAGES[scmMessageIndex]}
-          </p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="h-full flex flex-col">
@@ -360,10 +315,7 @@ export function CodeGenerationScreen({ agentData, onComplete, onBack }: CodeGene
                   className="w-full bg-linear-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white border-0 h-12 font-medium disabled:opacity-70"
                 >
                   {isSubmitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Committing to SCM...
-                    </>
+                    'Committing...'
                   ) : (
                     <>
                       Commit to SCM
