@@ -26,6 +26,7 @@ const DEPLOY_DETAILS_MESSAGES = [
 interface BuildDeployScreenProps {
   agentData: any;
   onComplete: (data: any) => void;
+  onProceedingToNext?: () => void;
 }
 
 function slugifyAppId(name: string): string {
@@ -38,7 +39,7 @@ function slugifyAppId(name: string): string {
     .replace(/^-|-$/g, '') || 'ai-agent';
 }
 
-export function BuildDeployScreen({ agentData, onComplete }: BuildDeployScreenProps) {
+export function BuildDeployScreen({ agentData, onComplete, onProceedingToNext }: BuildDeployScreenProps) {
   const buildResponse = agentData?.buildResponse;
   const [appName, setAppName] = useState('');
   const [logsExpanded, setLogsExpanded] = useState(true);
@@ -72,6 +73,7 @@ export function BuildDeployScreen({ agentData, onComplete }: BuildDeployScreenPr
     const appId = slugifyAppId(appName);
 
     setIsDeploying(true);
+    onProceedingToNext?.();
     try {
       const deployResponse = await aiAgentApi.deploy({
         agent_id: agentId,

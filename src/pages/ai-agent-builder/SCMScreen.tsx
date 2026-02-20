@@ -19,6 +19,7 @@ const BUILD_DEPLOY_MESSAGES = [
 interface SCMScreenProps {
   agentData: any;
   onComplete: (data: any) => void;
+  onProceedingToNext?: () => void;
 }
 
 function isEmpty(value: unknown): boolean {
@@ -28,7 +29,7 @@ function isEmpty(value: unknown): boolean {
   return false;
 }
 
-export function SCMScreen({ agentData, onComplete }: SCMScreenProps) {
+export function SCMScreen({ agentData, onComplete, onProceedingToNext }: SCMScreenProps) {
   const scmResponse = agentData?.scmResponse;
   const [isBuilding, setIsBuilding] = useState(false);
   const [buildMessageIndex, setBuildMessageIndex] = useState(0);
@@ -56,6 +57,7 @@ export function SCMScreen({ agentData, onComplete }: SCMScreenProps) {
     }
 
     setIsBuilding(true);
+    onProceedingToNext?.();
     try {
       // Do not pass tenant_id: build API uses getIntentRequestContext() (same as SCM commit), so payload gets "23" not "ip-tenant-001"
       const buildResponse = await aiAgentApi.build({

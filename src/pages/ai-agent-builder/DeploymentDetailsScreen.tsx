@@ -1,57 +1,44 @@
 import { useState, useEffect } from 'react';
-import { DotLottieReact } from '@lottiefiles/dotlottie-react';
-import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
 import {
   ExternalLink,
   Box,
   Globe,
-  Activity,
   CheckCircle2,
-  ChevronRight,
   Server,
   Cpu,
   HardDrive,
+  Loader2,
 } from 'lucide-react';
+
+const URL_GENERATE_SEC = 30;
 
 interface DeploymentDetailsScreenProps {
   agentData: any;
+  onDeploymentStepComplete?: () => void;
 }
 
-const URL_LOADING_DURATION_SEC = 30;
-
-export function DeploymentDetailsScreen({ agentData }: DeploymentDetailsScreenProps) {
+export function DeploymentDetailsScreen({ agentData, onDeploymentStepComplete }: DeploymentDetailsScreenProps) {
   const deployResponse = agentData?.deployResponse;
   const deploymentStatus = agentData?.deploymentStatus;
-  const [urlToOpen, setUrlToOpen] = useState<string | null>(null);
-  const [urlCountdown, setUrlCountdown] = useState(0);
+  const [urlGenerateCountdown, setUrlGenerateCountdown] = useState(URL_GENERATE_SEC);
 
   useEffect(() => {
-    if (!urlToOpen) return;
-    setUrlCountdown(URL_LOADING_DURATION_SEC);
-    const timer = setTimeout(() => {
-      window.open(urlToOpen, '_blank', 'noopener,noreferrer');
-      setUrlToOpen(null);
-    }, URL_LOADING_DURATION_SEC * 1000);
+    const hasData = deployResponse || deploymentStatus;
+    if (!hasData) return;
+    setUrlGenerateCountdown(URL_GENERATE_SEC);
     const interval = setInterval(() => {
-      setUrlCountdown((c) => (c <= 1 ? 0 : c - 1));
+      setUrlGenerateCountdown((c) => (c <= 0 ? 0 : c - 1));
     }, 1000);
-    return () => {
-      clearTimeout(timer);
-      clearInterval(interval);
-    };
-  }, [urlToOpen]);
+    return () => clearInterval(interval);
+  }, [deployResponse, deploymentStatus]);
 
-  const handlePublicUrlClick = (e: React.MouseEvent, url: string) => {
-    e.preventDefault();
-    setUrlCountdown(URL_LOADING_DURATION_SEC);
-    setUrlToOpen(url);
-  };
-
-  const handleViewObservability = () => {
-    window.open('/observability-dashboard', '_blank');
-  };
+  useEffect(() => {
+    if (urlGenerateCountdown === 0 && (deployResponse || deploymentStatus)) {
+      onDeploymentStepComplete?.();
+    }
+  }, [urlGenerateCountdown, deployResponse, deploymentStatus, onDeploymentStepComplete]);
 
   const status = deployResponse?.deployment_status ?? deploymentStatus?.deployment_status ?? deployResponse?.provisioning_state;
   const isSuccess = status === 'deployed' || status === 'Succeeded' || status === 'deploy';
@@ -63,24 +50,6 @@ export function DeploymentDetailsScreen({ agentData }: DeploymentDetailsScreenPr
 
   const resourceConfig = deployResponse?.resource_configuration;
   const deploymentMetadata = deployResponse?.deployment_metadata;
-
-  // Full-screen 30s loading overlay when Public URL is clicked
-  if (urlToOpen) {
-    return (
-      <div className="h-full flex flex-col items-center justify-center bg-white overflow-hidden min-h-[85vh] p-4">
-        <div className="w-[400px] h-[400px] flex items-center justify-center">
-          <DotLottieReact
-            src="https://lottie.host/8ce825ac-859f-4731-a0a4-219b6f9c6220/zM0A9jp4Ww.lottie"
-            loop
-            autoplay
-            className="w-full h-full"
-          />
-        </div>
-        <p className="mt-4 text-gray-600 font-medium">Opening your app...</p>
-        <p className="mt-2 text-gray-500 text-sm">Opening in {urlCountdown} seconds</p>
-      </div>
-    );
-  }
 
   if (!deployResponse && !deploymentStatus) {
     return (
@@ -149,7 +118,20 @@ export function DeploymentDetailsScreen({ agentData }: DeploymentDetailsScreenPr
             URLs
           </h3>
           <div className="space-y-3">
-            {displayUrl && (
+            {urlGenerateCountdown > 0 ? (
+              <div className="p-4 bg-[#3B82F6]/5 rounded-lg border border-[#3B82F6]/20">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-gray-700 text-sm font-medium flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-[#3B82F6]" />
+                    Public URL
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 text-slate-600">
+                  <Loader2 className="w-4 h-4 shrink-0 animate-spin text-[#3B82F6]" />
+                  <span className="text-sm">Generating URL... {urlGenerateCountdown} sec</span>
+                </div>
+              </div>
+            ) : displayUrl ? (
               <div className="p-4 bg-[#3B82F6]/5 rounded-lg border border-[#3B82F6]/20">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-gray-700 text-sm font-medium flex items-center gap-2">
@@ -162,14 +144,13 @@ export function DeploymentDetailsScreen({ agentData }: DeploymentDetailsScreenPr
                   href={displayUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={(e) => handlePublicUrlClick(e, displayUrl)}
                   className="text-[#3B82F6] font-mono text-sm hover:underline flex items-center gap-2 group break-all cursor-pointer"
                 >
                   {displayUrl}
                   <ExternalLink className="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </a>
               </div>
-            )}
+            ) : null}
           </div>
         </Card>
 
@@ -325,29 +306,6 @@ export function DeploymentDetailsScreen({ agentData }: DeploymentDetailsScreenPr
             </div>
           </Card>
         )}
-
-        {/* Observability */}
-        <Card className="bg-gradient-to-br from-[#3B82F6]/5 to-[#2563EB]/5 border-[#3B82F6]/20 p-6 shadow-sm">
-          <div className="flex items-start gap-4 mb-4">
-            <div className="w-10 h-10 rounded-lg bg-[#3B82F6] flex items-center justify-center">
-              <Activity className="w-5 h-5 text-white" />
-            </div>
-            <div className="flex-1">
-              <h3 className="text-gray-900 font-semibold mb-1">Monitor Your Deployment</h3>
-              <p className="text-gray-600 text-sm">
-                Track real-time metrics, logs, and performance analytics in the Observability Dashboard
-              </p>
-            </div>
-          </div>
-          <Button
-            onClick={handleViewObservability}
-            className="w-full bg-gradient-to-r from-[#3B82F6] to-[#2563EB] hover:from-[#2563EB] hover:to-[#1D4ED8] text-white border-0 h-12 font-medium"
-          >
-            <Activity className="w-4 h-4 mr-2" />
-            View Observability Dashboard
-            <ChevronRight className="w-4 h-4 ml-2" />
-          </Button>
-        </Card>
       </div>
     </div>
   );
