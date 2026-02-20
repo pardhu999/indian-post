@@ -40,7 +40,7 @@ export default function AIAgentsRedesign() {
       label: 'Intent Understanding', 
       description: 'Define agent purpose',
       icon: Sparkles,
-      status: 'active',
+      status: 'pending',
       duration: '~2 min'
     },
     { 
@@ -131,17 +131,103 @@ export default function AIAgentsRedesign() {
     
     switch (currentStepData.id) {
       case 'intent':
-        return <IntentUnderstandingScreen onComplete={(data: any) => handleStepComplete('intent', data)} onBack={currentStep > 0 ? handleGoBack : undefined} />;
+        return (
+          <IntentUnderstandingScreen
+            onComplete={(data: any) => handleStepComplete('intent', data)}
+            onBack={currentStep > 0 ? handleGoBack : undefined}
+            onStepStarted={() => {
+              setSteps((prev) => {
+                if (prev[0].status !== 'pending') return prev;
+                const next = [...prev];
+                next[0].status = 'active';
+                return next;
+              });
+            }}
+            onProceedingToNext={() => {
+              setSteps((prev) => {
+                const next = [...prev];
+                next[0].status = 'completed';
+                if (next[1]) next[1].status = 'active';
+                return next;
+              });
+            }}
+          />
+        );
       case 'blueprint':
-        return <BlueprintPlanningScreen agentData={agentData} onComplete={(data: any) => handleStepComplete('blueprint', data)} onBack={undefined} />;
+        return (
+          <BlueprintPlanningScreen
+            agentData={agentData}
+            onComplete={(data: any) => handleStepComplete('blueprint', data)}
+            onBack={undefined}
+            onProceedingToNext={() => {
+              setSteps((prev) => {
+                const next = [...prev];
+                next[1].status = 'completed';
+                if (next[2]) next[2].status = 'active';
+                return next;
+              });
+            }}
+          />
+        );
       case 'codegen':
-        return <CodeGenerationScreen agentData={agentData} onComplete={(data: any) => handleStepComplete('codegen', data)} onBack={undefined} />;
+        return (
+          <CodeGenerationScreen
+            agentData={agentData}
+            onComplete={(data: any) => handleStepComplete('codegen', data)}
+            onBack={undefined}
+            onProceedingToNext={() => {
+              setSteps((prev) => {
+                const next = [...prev];
+                next[2].status = 'completed';
+                if (next[3]) next[3].status = 'active';
+                return next;
+              });
+            }}
+          />
+        );
       case 'scm':
-        return <SCMScreen agentData={agentData} onComplete={(data: any) => handleStepComplete('scm', data)} />;
+        return (
+          <SCMScreen
+            agentData={agentData}
+            onComplete={(data: any) => handleStepComplete('scm', data)}
+            onProceedingToNext={() => {
+              setSteps((prev) => {
+                const next = [...prev];
+                next[3].status = 'completed';
+                if (next[4]) next[4].status = 'active';
+                return next;
+              });
+            }}
+          />
+        );
       case 'build':
-        return <BuildDeployScreen agentData={agentData} onComplete={(data: any) => handleStepComplete('build', data)} />;
+        return (
+          <BuildDeployScreen
+            agentData={agentData}
+            onComplete={(data: any) => handleStepComplete('build', data)}
+            onProceedingToNext={() => {
+              setSteps((prev) => {
+                const next = [...prev];
+                next[4].status = 'completed';
+                if (next[5]) next[5].status = 'active';
+                return next;
+              });
+            }}
+          />
+        );
       case 'deployment':
-        return <DeploymentDetailsScreen agentData={agentData} />;
+        return (
+          <DeploymentDetailsScreen
+            agentData={agentData}
+            onDeploymentStepComplete={() => {
+              setSteps((prev) => {
+                const next = [...prev];
+                if (next[5]) next[5].status = 'completed';
+                return next;
+              });
+            }}
+          />
+        );
       default:
         return null;
     }
@@ -210,6 +296,7 @@ export default function AIAgentsRedesign() {
               const Icon = step.icon;
               const isActive = step.status === 'active';
               const isCompleted = step.status === 'completed';
+              const isCurrentPending = index === currentStep && step.status === 'pending';
 
               return (
                 <div key={step.id} className="relative">
@@ -236,6 +323,8 @@ export default function AIAgentsRedesign() {
                         ? 'bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-200 shadow-md shadow-blue-500/10' 
                         : isCompleted
                         ? 'bg-green-50/50 border-2 border-green-200/50 hover:bg-green-50'
+                        : isCurrentPending
+                        ? 'bg-slate-50 border-2 border-slate-300'
                         : 'bg-white border-2 border-slate-200 hover:bg-slate-50'
                     }`}
                   >

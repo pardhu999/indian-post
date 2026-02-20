@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from '../../components/ui/button';
 import { Textarea } from '../../components/ui/textarea';
 import { Card } from '../../components/ui/card';
@@ -25,6 +25,8 @@ import { aiAgentApi, IntentUnderstandingResponse, RecommendedSource, RequiredSec
 interface IntentUnderstandingScreenProps {
   onComplete: (data: any) => void;
   onBack?: () => void;
+  onStepStarted?: () => void;
+  onProceedingToNext?: () => void;
 }
 
 // One message shown at a time while analyzing (cycle, don't show all)
@@ -47,10 +49,11 @@ const BLUEPRINT_MESSAGES = [
   'Your intelligent agent is on the way.',
 ];
 
-export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUnderstandingScreenProps) {
+export function IntentUnderstandingScreen({ onComplete, onBack, onStepStarted, onProceedingToNext }: IntentUnderstandingScreenProps) {
   const [prompt, setPrompt] = useState('');
   const [intentResult, setIntentResult] = useState<IntentUnderstandingResponse | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const stepStartedRef = useRef(false);
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [discoveredInputs, setDiscoveredInputs] = useState<RecommendedSource[] | null>(null);
   const [currentView, setCurrentView] = useState<'input' | 'analysis' | 'sources' | 'review'>('input');
@@ -85,6 +88,10 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
       return;
     }
 
+    if (onStepStarted && !stepStartedRef.current) {
+      stepStartedRef.current = true;
+      onStepStarted();
+    }
     setIsProcessing(true);
     setAnalyzingMessageIndex(0);
     setCurrentView('analysis');
@@ -141,6 +148,7 @@ export function IntentUnderstandingScreen({ onComplete, onBack }: IntentUndersta
     setIsSubmitting(true);
     setBlueprintMessageIndex(0);
     setShowConfirmProceedAnimation(true);
+    onProceedingToNext?.();
     try {
       const user_provided_inputs = (discoveredInputs ?? []).filter((s) => selectedSources.includes(s.id));
       const planningResponse = await aiAgentApi.generatePlanning({
