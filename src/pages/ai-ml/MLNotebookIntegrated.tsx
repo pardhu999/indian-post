@@ -37,16 +37,21 @@ export function MLNotebookIntegrated() {
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [notebookMetadata, setNotebookMetadata] = useState<any>(null);
   const [kernelServerUrl, setKernelServerUrl] = useState('');
-  const [kernelStatus, setKernelStatus] = useState<string | null>(null);
+  const [kernelUrlError, setKernelUrlError] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const kernelUrlErrorTimeoutRef = useRef<number | null>(null);
   const [notebookName] = useState('');
   const [editingNotebookId, setEditingNotebookId] = useState<number | string | null>(null);
   const [editingNotebookTitle, setEditingNotebookTitle] = useState('');
   const notebookTitleInputRefs = useRef<Map<number | string, HTMLInputElement>>(new Map());
   const hasRestoredNotebook = useRef(false);
   const lastOpenedNotebookRef = useRef<string | null>(null);
+  const [deleteConfirmDialog, setDeleteConfirmDialog] = useState<{ show: boolean; notebook: NotebookItem | null }>({ show: false, notebook: null });
+  const [showRefreshDialog, setShowRefreshDialog] = useState(false);
+  const pendingSessionRef = useRef<string | null>(null);
 
   const LAST_NOTEBOOK_STORAGE_KEY = 'ml-notebook:last-opened-session-id';
+  const PENDING_SESSION_KEY = 'ml-notebook:pending-session';
 
   const sanitizeNotebookTitleInput = (value: string) => value.replace(/[^A-Za-z ]/g, '');
 
@@ -119,6 +124,15 @@ export function MLNotebookIntegrated() {
       document.body.style.backgroundColor = originalBg;
       document.documentElement.style.backgroundColor = '';
     };
+  }, []);
+
+  // Check for pending session on mount
+  useEffect(() => {
+    const pendingSession = sessionStorage.getItem(PENDING_SESSION_KEY);
+    if (pendingSession) {
+      pendingSessionRef.current = pendingSession;
+      setShowRefreshDialog(true);
+    }
   }, []);
 
   // Load notebooks list on mount from API
@@ -723,6 +737,9 @@ export function MLNotebookIntegrated() {
       });
 
       if (response.session_id) {
+        // Store session ID in sessionStorage for refresh detection
+        sessionStorage.setItem(PENDING_SESSION_KEY, response.session_id);
+        
         const newNotebook: NotebookItem = {
           id: Date.now(),
           session_id: response.session_id,
@@ -743,6 +760,63 @@ export function MLNotebookIntegrated() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSaveNewNotebook = async () => {
+    const sessionId = pendingSessionRef.current;
+    if (!sessionId) {
+      setShowRefreshDialog(false);
+      sessionStorage.removeItem(PENDING_SESSION_KEY);
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      // Save the notebook
+      await mlNotebookApi.notebook(sessionId, {
+        action: 'save_notebook',
+        data: {
+          title: 'Notebook',
+          cells: [],
+        },
+      });
+
+      sessionStorage.removeItem(PENDING_SESSION_KEY);
+      setShowRefreshDialog(false);
+      
+      // Reload notebooks list
+      const response = await mlNotebookApi.getNotebooks();
+      let notebooksData: any[] = [];
+      if (response.notebooks && Array.isArray(response.notebooks)) {
+        notebooksData = response.notebooks;
+      } else if (response.data && Array.isArray(response.data)) {
+        notebooksData = response.data;
+      }
+
+      const mappedNotebooks = notebooksData.map((notebook: any) => ({
+        id: notebook.id || Date.now() + Math.random(),
+        session_id: notebook.session_id,
+        title: notebook.title || 'Untitled Notebook',
+        created_at: notebook.created_at,
+        updated_at: notebook.updated_at,
+        cells_count: notebook.cells_count,
+        files_count: notebook.files_count,
+        apiData: notebook,
+      }));
+
+      setNotebooks(mappedNotebooks);
+    } catch (error) {
+      // Handle error silently
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCancelNewNotebook = () => {
+    sessionStorage.removeItem(PENDING_SESSION_KEY);
+    setShowRefreshDialog(false);
+    pendingSessionRef.current = null;
   };
 
   const handleUploadClick = () => {
@@ -965,14 +1039,24 @@ export function MLNotebookIntegrated() {
   };
 
   const handleUpdateKernel = async () => {
+    if (kernelUrlErrorTimeoutRef.current) {
+      window.clearTimeout(kernelUrlErrorTimeoutRef.current);
+      kernelUrlErrorTimeoutRef.current = null;
+    }
+
     const trimmedUrl = kernelServerUrl.trim();
     if (!trimmedUrl) {
-      setKernelStatus('Kernel URL required');
+      setKernelUrlError(true);
+      kernelUrlErrorTimeoutRef.current = window.setTimeout(() => {
+        setKernelUrlError(false);
+        kernelUrlErrorTimeoutRef.current = null;
+      }, 2500);
       return;
     }
 
     try {
       setLoading(true);
+      setKernelUrlError(false);
       const notebookSession = await getOrCreateSession();
       const sessionId = notebookSession.session_id || currentSessionId;
 
@@ -980,14 +1064,8 @@ export function MLNotebookIntegrated() {
         throw new Error('No active session');
       }
 
-      const response = await mlNotebookApi.updateKernel(sessionId, trimmedUrl);
-      setKernelStatus(
-        response?.status
-          ? `Kernel ${response.status}`
-          : 'Kernel updated'
-      );
+      await mlNotebookApi.updateKernel(sessionId, trimmedUrl);
     } catch (error: any) {
-      setKernelStatus(error?.message || 'Kernel update failed');
     } finally {
       setLoading(false);
     }
@@ -1091,10 +1169,15 @@ export function MLNotebookIntegrated() {
       return;
     }
 
-    // Confirm deletion
-    if (!window.confirm(`Are you sure you want to delete "${notebook.title}"? This action cannot be undone.`)) {
-      return;
-    }
+    // Show custom confirmation dialog
+    setDeleteConfirmDialog({ show: true, notebook });
+  };
+
+  const confirmDeleteNotebook = async () => {
+    const notebook = deleteConfirmDialog.notebook;
+    if (!notebook) return;
+
+    setDeleteConfirmDialog({ show: false, notebook: null });
 
     try {
       setLoading(true);
@@ -1129,6 +1212,10 @@ export function MLNotebookIntegrated() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const cancelDeleteNotebook = () => {
+    setDeleteConfirmDialog({ show: false, notebook: null });
   };
 
   const loadNotebookBySessionId = async (sessionId: string, notebook?: NotebookItem) => {
@@ -1504,11 +1591,6 @@ export function MLNotebookIntegrated() {
                               >
                                 {notebook.title || `Notebook ${notebook.id}`}
                               </span>
-                              {notebook.session_id && (
-                                <span className="text-[#F5C518] font-mono text-[10px] truncate" title={notebook.session_id}>
-                                  ID: {notebook.session_id.substring(0, 20)}...
-                                </span>
-                              )}
                             </>
                           )}
                         </div>
@@ -1697,7 +1779,7 @@ export function MLNotebookIntegrated() {
       <div className="flex-1 flex flex-col min-w-0 ml-0 sm:ml-72">
         {/* Toolbar */}
         <div className="h-14 bg-[#0f1f38] border-b border-[#1a2840] flex items-center justify-between px-6 shrink-0 fixed top-[72px] left-0 right-0 sm:left-[22rem] z-30">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <input
               ref={fileInputRef}
               type="file"
@@ -1706,41 +1788,45 @@ export function MLNotebookIntegrated() {
               onChange={handleFileChange}
             />
             <FileCode className="w-5 h-5 text-[#F5C518]" />
-            <div className="flex flex-col">
-              <div className="flex items-center gap-2">
-                <span className="text-gray-300 font-medium px-2 py-1">
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-gray-300 font-medium px-2 py-1 truncate max-w-[220px] sm:max-w-[320px]">
                   {notebooks[0]?.title || 'Notebook'}
                 </span>
                 {notebookMetadata && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     {notebookMetadata.cells_count !== undefined && (
-                      <span className="text-xs text-gray-500">
+                      <span className="text-xs text-gray-500 whitespace-nowrap">
                         {notebookMetadata.cells_count} cells
                       </span>
                     )}
                     {notebookMetadata.files_count !== undefined && notebookMetadata.files_count > 0 && (
-                      <span className="text-xs text-gray-500">
+                      <span className="text-xs text-gray-500 whitespace-nowrap">
                         {notebookMetadata.files_count} files
                       </span>
                     )}
                   </div>
                 )}
               </div>
-              {currentSessionId && (
-                <span className="text-xs text-gray-500 px-2 font-mono">
-                  Session: {currentSessionId.substring(0, 8)}...
-                </span>
-              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="hidden xl:flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden xl:flex items-center gap-2 relative">
               <Input
                 value={kernelServerUrl}
-                onChange={(e) => setKernelServerUrl(e.target.value)}
-                placeholder="Kernel server URL"
-                className="h-9 w-64 bg-[#1a2840] border-[#2a3441] text-gray-300 text-sm"
+                onChange={(e) => {
+                  setKernelServerUrl(e.target.value);
+                  if (kernelUrlError) {
+                    setKernelUrlError(false);
+                  }
+                }}
+                placeholder={kernelUrlError ? 'Kernel URL required' : 'Kernel server URL'}
+                className={`h-9 w-45 bg-[#1a2840] text-gray-300 text-sm ${
+                  kernelUrlError
+                    ? 'border-red-500 ring-1 ring-red-400/50 placeholder:text-red-300'
+                    : 'border-[#2a3441]'
+                }`}
               />
               <Button
                 size="sm"
@@ -1751,11 +1837,6 @@ export function MLNotebookIntegrated() {
               >
                 Connect Kernel
               </Button>
-              {kernelStatus && (
-                <span className="text-xs text-gray-400 max-w-[200px] truncate">
-                  {kernelStatus}
-                </span>
-              )}
             </div>
             {/* <Select value={runtime} onValueChange={setRuntime}>
               <SelectTrigger className="w-32 h-9 bg-[#1a2840] border-[#2a3441] text-gray-300">
@@ -1900,7 +1981,59 @@ export function MLNotebookIntegrated() {
         </div>
       </div>
 
+      {/* Custom Delete Confirmation Dialog */}
+      {deleteConfirmDialog.show && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-[#0f1f38] border border-[#2a3441] rounded-lg p-6 max-w-md w-full mx-4">
+            <h3 className="text-lg font-semibold text-gray-200 mb-4">Delete Notebook</h3>
+            <p className="text-gray-400 mb-6">
+              Are you sure you want to delete "{deleteConfirmDialog.notebook?.title}"? This action cannot be undone.
+            </p>
+            <div className="flex justify-end gap-3">
+              <Button
+                variant="outline"
+                onClick={cancelDeleteNotebook}
+                className="border-[#2a3441] hover:bg-[#1a2840]"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={confirmDeleteNotebook}
+                className="bg-[#C21807] hover:bg-[#C21807]/90 text-white"
+              >
+                OK
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
+      {/* Save Notebook Dialog */}
+      {showRefreshDialog && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-[#0f1f38] border border-[#2a3441] rounded-lg p-6 max-w-md w-full mx-4">
+            <h3 className="text-lg font-semibold text-gray-200 mb-4">Save Notebook?</h3>
+            <p className="text-gray-400 mb-6">
+              You have unsaved changes. Would you like to save your notebook before refreshing?
+            </p>
+            <div className="flex justify-end gap-3">
+              <Button
+                variant="outline"
+                onClick={handleCancelNewNotebook}
+                className="border-[#2a3441] hover:bg-[#1a2840]"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleSaveNewNotebook}
+                className="bg-[#C21807] hover:bg-[#C21807]/90 text-white"
+              >
+                Save
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
