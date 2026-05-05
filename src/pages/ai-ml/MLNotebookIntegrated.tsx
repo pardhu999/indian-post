@@ -49,9 +49,11 @@ export function MLNotebookIntegrated() {
   const [deleteConfirmDialog, setDeleteConfirmDialog] = useState<{ show: boolean; notebook: NotebookItem | null }>({ show: false, notebook: null });
   const [showRefreshDialog, setShowRefreshDialog] = useState(false);
   const pendingSessionRef = useRef<string | null>(null);
+  const pendingNotebookTitleRef = useRef<string>('Notebook');
 
   const LAST_NOTEBOOK_STORAGE_KEY = 'ml-notebook:last-opened-session-id';
   const PENDING_SESSION_KEY = 'ml-notebook:pending-session';
+  const PENDING_TITLE_KEY = 'ml-notebook:pending-title';
 
   const sanitizeNotebookTitleInput = (value: string) => value.replace(/[^A-Za-z ]/g, '');
 
@@ -129,8 +131,10 @@ export function MLNotebookIntegrated() {
   // Check for pending session on mount
   useEffect(() => {
     const pendingSession = sessionStorage.getItem(PENDING_SESSION_KEY);
+    const pendingTitle = sessionStorage.getItem(PENDING_TITLE_KEY);
     if (pendingSession) {
       pendingSessionRef.current = pendingSession;
+      pendingNotebookTitleRef.current = pendingTitle || 'Notebook';
       setShowRefreshDialog(true);
     }
   }, []);
@@ -764,25 +768,28 @@ export function MLNotebookIntegrated() {
 
   const handleSaveNewNotebook = async () => {
     const sessionId = pendingSessionRef.current;
+    const title = pendingNotebookTitleRef.current;
     if (!sessionId) {
       setShowRefreshDialog(false);
       sessionStorage.removeItem(PENDING_SESSION_KEY);
+      sessionStorage.removeItem(PENDING_TITLE_KEY);
       return;
     }
 
     try {
       setLoading(true);
 
-      // Save the notebook
+      // Save the notebook with the edited title
       await mlNotebookApi.notebook(sessionId, {
         action: 'save_notebook',
         data: {
-          title: 'Notebook',
+          title: title,
           cells: [],
         },
       });
 
       sessionStorage.removeItem(PENDING_SESSION_KEY);
+      sessionStorage.removeItem(PENDING_TITLE_KEY);
       setShowRefreshDialog(false);
       
       // Reload notebooks list
@@ -815,8 +822,10 @@ export function MLNotebookIntegrated() {
 
   const handleCancelNewNotebook = () => {
     sessionStorage.removeItem(PENDING_SESSION_KEY);
+    sessionStorage.removeItem(PENDING_TITLE_KEY);
     setShowRefreshDialog(false);
     pendingSessionRef.current = null;
+    pendingNotebookTitleRef.current = 'Notebook';
   };
 
   const handleUploadClick = () => {
@@ -890,6 +899,13 @@ export function MLNotebookIntegrated() {
       if (!sessionId) {
         throw new Error('No active session');
       }
+
+      // Store session ID in sessionStorage for refresh detection
+      sessionStorage.setItem(PENDING_SESSION_KEY, sessionId);
+      // Store current title (or default) for refresh detection
+      const currentTitle = notebookSession.title || notebooks.find(n => n.session_id === sessionId)?.title || 'Notebook';
+      sessionStorage.setItem(PENDING_TITLE_KEY, currentTitle);
+      pendingNotebookTitleRef.current = currentTitle;
 
       // Use the new notebook API endpoint for creating cells
       const response = await mlNotebookApi.notebook(sessionId, {
@@ -1098,6 +1114,10 @@ export function MLNotebookIntegrated() {
       return;
     }
 
+    // Store the edited title in sessionStorage for refresh detection
+    sessionStorage.setItem(PENDING_TITLE_KEY, title);
+    pendingNotebookTitleRef.current = title;
+
     try {
       setLoading(true);
 
@@ -1135,6 +1155,9 @@ export function MLNotebookIntegrated() {
         ),
       );
 
+      // Update the pending title ref to reflect the new title
+      pendingNotebookTitleRef.current = response.title || title;
+
       setEditingNotebookId(null);
     } catch (err: any) {
       // Still update locally even if API fails (optimistic update)
@@ -1149,6 +1172,10 @@ export function MLNotebookIntegrated() {
             : n,
         ),
       );
+      
+      // Update the pending title ref even on error
+      pendingNotebookTitleRef.current = title;
+      
       setEditingNotebookId(null);
     } finally {
       setLoading(false);
